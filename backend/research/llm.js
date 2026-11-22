@@ -15,7 +15,7 @@ const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 // 默认模型不再写死：research/models.js 按用户定的优先级（OpenRouter 最新 Claude Opus/Fable → 最新 Grok）选，
 // 区域受限自动换下一个。显式传 o.model 时（评估、对比）仍用指定模型
-import { resolveModel, BANNED, providerFor } from './models.js';
+import { resolveModel, isAllowedModel, providerFor } from './models.js';
 
 // 每百万 token 美元价（OpenRouter 2026-10-21 实价）。返回的 usage.cost 优先；缺失时按此表估算。
 // 表里没有的模型拒绝调用：不知道价格就无法守预算
@@ -120,8 +120,8 @@ export async function chat(o) {
     // /models 接口给的实价补进价格表（最新模型可能还没写进静态表）
     if (!PRICES[model] && r.price?.in >= 0) PRICES[model] = r.price;
   }
-  // 用户 2026-10-21：DeepSeek / GLM 永久弃用，任何调用路径（含评估）都不放行
-  if (BANNED.test(model)) throw new Error(`model ${model} is not allowed (DeepSeek / GLM permanently dropped 2026-10-21)`);
+  // 用户 2026-11-22：只用 Claude 与 Grok，任何调用路径（含评估）都不放行其他模型
+  if (!isAllowedModel(model)) throw new Error(`model ${model} is not allowed (only Claude and Grok, 2026-11-22)`);
   if (!PRICES[model]) throw new Error(`model ${model} has no price entry; refusing to call without a budget estimate`);
   if (!o.maxTokens) throw new Error('maxTokens is required'); // 不设时 OpenRouter 按模型上限预扣，免费额度账户直接 402
 

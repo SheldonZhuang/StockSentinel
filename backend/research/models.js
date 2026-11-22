@@ -5,7 +5,8 @@
 //      CLAUDE_GATEWAY_URL + CLAUDE_GATEWAY_KEY 的实例上启用（不隐式读取 ANTHROPIC_* 环境变量：那是 Claude Code
 //      自己的凭据，服务进程用不用它要显式决定）；
 //   3) OpenRouter 上最新的 Grok。
-// DeepSeek / GLM 永久弃用（BANNED），任何路径都不放行。
+// 只用 Claude 与 Grok（用户 2026-11-22，白名单取代 10-21 只拦 DeepSeek / GLM 的黑名单）：OpenRouter 只放行
+// anthropic/ 与 x-ai/ 开头的模型，网关只放行 claude-；MiniMax、Qwen、DeepSeek、GLM 等其他厂商任何路径都不放行。
 // "最新"不写死：OpenRouter 按 /models 的 created 取；网关按 /v1/models 的版本号取。每个候选先发 max_tokens=5 的探测，
 // 403/404/503/区域受限就换下一个；结果缓存 24 小时。
 import axios from 'axios';
@@ -13,7 +14,8 @@ import axios from 'axios';
 const OR_BASE = 'https://openrouter.ai/api/v1';
 const CACHE_MS = 24 * 3600 * 1000;
 
-export const BANNED = /^(?:openrouter:|gateway:)?(deepseek|z-ai|thudm|zhipu)\//i;
+const ALLOWED = /^(?:(?:openrouter:)?(?:anthropic|x-ai)\/|gateway:claude-)/i;
+export const isAllowedModel = id => ALLOWED.test(String(id || ''));
 
 // 网关不返回价格：按 Anthropic 官方价估算记账（与 OpenRouter 上同型号一致），预算上限照样生效
 const GATEWAY_PRICES = { opus: { in: 4, out: 20 }, fable: { in: 10, out: 50 } };
@@ -63,7 +65,7 @@ export function buildCandidates(orModels, gwIds) {
   }
   const g = latestOf(orModels, GROK);
   if (g) out.push({ id: g.id, family: 'grok', provider: 'openrouter', price: orPrice(g) });
-  return out.filter(c => !BANNED.test(c.id));
+  return out.filter(c => isAllowedModel(c.id));
 }
 
 /** 探测：返回 { ok } 或 { ok:false, reason }；网络错误、超时抛出（不当成"不可用"） */
@@ -105,7 +107,7 @@ export async function resolveModel({ force = false, prefer = 'claude' } = {}) {
   let candidates = buildCandidates(orModels, gwIds);
   const pinned = process.env.RESEARCH_MODEL;
   if (pinned) {
-    if (BANNED.test(pinned)) throw new Error(`RESEARCH_MODEL ${pinned} is not allowed (DeepSeek / GLM permanently dropped 2026-10-21)`);
+    if (!isAllowedModel(pinned)) throw new Error(`RESEARCH_MODEL ${pinned} is not allowed (only Claude and Grok, 2026-11-22)`);
     candidates = candidates.filter(c => c.id === pinned);
   }
   if (prefer === 'grok') candidates = candidates.filter(c => c.family === 'grok');

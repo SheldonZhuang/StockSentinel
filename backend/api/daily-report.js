@@ -1,10 +1,10 @@
 // AI 日报：每日 cron 后用 LLM 把当日信号快照写成中英双语解读（获客内容引擎）
 // 经 OpenRouter 调用（复用已有 OPENROUTER_API_KEY）。模型按用户 2026-10-21 定的优先级自动选（research/models.js：
-// 最新 Claude Opus/Fable → 最新 Grok，区域受限自动换下一个）；AI_REPORT_MODEL 可显式指定，但 DeepSeek / GLM 一律拒绝
+// 最新 Claude Opus/Fable → 最新 Grok，区域受限自动换下一个）；AI_REPORT_MODEL 可显式指定，但只认 Claude / Grok，其他模型忽略
 // 失败静默跳过——日报是增值内容，不能影响信号主链路
 import axios from 'axios';
 import { saveDailyReport } from '../utils/storage.js';
-import { resolveModel, BANNED, providerFor } from '../research/models.js';
+import { resolveModel, isAllowedModel, providerFor } from '../research/models.js';
 
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
@@ -44,7 +44,7 @@ function parseJsonLoose(text) {
 export async function generateDailyReport(payload, attempt = 1) {
   if (!process.env.OPENROUTER_API_KEY || !payload) return null;
   const pinned = process.env.AI_REPORT_MODEL;
-  const model = pinned && !BANNED.test(pinned) ? pinned : (await resolveModel()).id;
+  const model = pinned && isAllowedModel(pinned) ? pinned : (await resolveModel()).id;
 
   try {
     const p = providerFor(model); // OpenRouter 或 Claude 网关（gateway:前缀）

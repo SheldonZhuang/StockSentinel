@@ -32,13 +32,13 @@ import {
 } from '../utils/storage.js';
 import { sendSignalAlert, sendOpsAlert } from '../utils/mailer.js';
 import { edgarGet, submissionsUrl, archiveBase } from '../utils/edgar-client.js';
-import { resolveModel, resolveOpenRouterModel, BANNED, providerFor } from '../research/models.js';
+import { resolveModel, resolveOpenRouterModel, isAllowedModel, providerFor } from '../research/models.js';
 
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
-// 模型按用户 2026-10-21 定的优先级自动选（research/models.js）；AI_REPORT_MODEL 可显式指定，DeepSeek / GLM 一律拒绝
+// 模型按用户 2026-10-21 定的优先级自动选（research/models.js）；AI_REPORT_MODEL 可显式指定，但只认 Claude / Grok
 const GUIDANCE_MODEL = async () => {
   const pinned = process.env.AI_REPORT_MODEL;
-  return pinned && !BANNED.test(pinned) ? pinned : (await resolveModel()).id;
+  return pinned && isAllowedModel(pinned) ? pinned : (await resolveModel()).id;
 };
 const LOOKBACK_DAYS = 10; // 只看最近10天的申报（每日跑，窗口重叠防漏）
 

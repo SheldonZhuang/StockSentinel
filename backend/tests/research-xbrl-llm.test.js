@@ -127,8 +127,9 @@ describe('LLM 账本与预算', () => {
     expect(llm.checkBudget('eval', 1, { evalRunId: 'run2' })).toBe(null);
   });
 
-  it('没有价格的模型、没有 maxTokens 一律拒绝', async () => {
-    await expect(llm.chat({ pool: 'research', purpose: 't', model: 'x/unknown', messages: msgs, maxTokens: 10 })).rejects.toThrow(/price/);
+  it('非 Claude / Grok、没有价格的模型、没有 maxTokens 一律拒绝', async () => {
+    await expect(llm.chat({ pool: 'research', purpose: 't', model: 'minimax/minimax-m2', messages: msgs, maxTokens: 10 })).rejects.toThrow(/not allowed/);
+    await expect(llm.chat({ pool: 'research', purpose: 't', model: 'anthropic/claude-unpriced-0', messages: msgs, maxTokens: 10 })).rejects.toThrow(/price/);
     await expect(llm.chat({ pool: 'research', purpose: 't', messages: msgs })).rejects.toThrow(/maxTokens/);
     expect(axios.post).not.toHaveBeenCalled();
   });

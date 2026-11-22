@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import axios from 'axios';
 
 vi.mock('axios');
-const { buildCandidates, resolveModel, resolveOpenRouterModel, providerFor, BANNED, _resetModelCache } = await import('../research/models.js');
+const { buildCandidates, resolveModel, resolveOpenRouterModel, providerFor, isAllowedModel, _resetModelCache } = await import('../research/models.js');
 
 const m = (id, created, tools = true, prompt = '0.000004', completion = '0.00002') => ({ id, created, supported_parameters: tools ? ['tools'] : [], pricing: { prompt, completion } });
 const OR = [
@@ -95,10 +95,11 @@ describe('resolveModel', () => {
     await expect(resolveModel()).rejects.toThrow(/no model available.*claude-opus-5.5.*grok-4.7/);
   });
 
-  it('DeepSeek / GLM：不进候选；RESEARCH_MODEL 指定也拒绝', async () => {
-    expect(BANNED.test('deepseek/deepseek-v3.2')).toBe(true);
-    expect(BANNED.test('z-ai/glm-5.3-prime')).toBe(true);
-    expect(BANNED.test('x-ai/grok-4.7')).toBe(false);
+  it('只允许 Claude / Grok：其他厂商不进候选；RESEARCH_MODEL 指定也拒绝', async () => {
+    for (const id of ['anthropic/claude-opus-5.5', 'x-ai/grok-4.7', 'gateway:claude-opus-5-5']) expect(isAllowedModel(id)).toBe(true);
+    for (const id of ['deepseek/deepseek-v3.2', 'z-ai/glm-5.3-prime', 'minimax/minimax-m2', 'qwen/qwen3-max', 'openrouter/auto', 'gateway:gpt-5', '']) {
+      expect(isAllowedModel(id)).toBe(false);
+    }
     process.env.RESEARCH_MODEL = 'deepseek/deepseek-v3.2';
     mockLists();
     await expect(resolveModel()).rejects.toThrow(/not allowed/);
