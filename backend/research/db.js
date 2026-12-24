@@ -181,7 +181,8 @@ CREATE TABLE IF NOT EXISTS wiki_runs (
   status TEXT NOT NULL,              -- done / failed / budget
   proposed INTEGER, accepted INTEGER, rejected INTEGER,
   error TEXT,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  attempts INTEGER DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS ingest_runs (
@@ -211,6 +212,8 @@ export async function getResearchDb() {
     // 增量列（老库补列；新库 CREATE TABLE 已含，迁移幂等）
     const cols = all('PRAGMA table_info(research_notes)').map(c => c.name);
     if (!cols.includes('eval_run')) db.run('ALTER TABLE research_notes ADD COLUMN eval_run TEXT');
+    const wcols = all('PRAGMA table_info(wiki_runs)').map(c => c.name);
+    if (!wcols.includes('attempts')) db.run('ALTER TABLE wiki_runs ADD COLUMN attempts INTEGER DEFAULT 0');
     return db;
   })();
   return initPromise;

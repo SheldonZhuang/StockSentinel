@@ -151,8 +151,8 @@
   "interpret": {
     "title": "신호 해석",
     "triggers": "방어 트리거:",
-    "toAttack": "공격 조건까지 (AI 수급=완화 + 통화/재정/행정 비긴축 + 잠금 없음 + 미국 국채 수익률곡선 역전 확정기 아님 + 신용 스프레드 급확대 아님):",
-    "allLoose": "공격 조건 충족: AI 수급 완화(능동 엔진 가동), 통화/재정/행정 비긴축, 잠금 없음, 미국 국채 수익률곡선 역전 확정기 아님, 신용 스프레드 급확대 아님",
+    "toAttack": "공격 조건까지 (AI 수급=완화 + 통화/재정/행정 비긴축 + 잠금 없음 + 미국 국채 수익률곡선 역전 확정기 아님 + 신용 스프레드 급확대 아님 + 실질금리가 깊은 긴축 수준 아님: 정책금리 − 12M 절사평균 PCE <1.5%):",
+    "allLoose": "공격 조건 충족: AI 수급 완화(능동 엔진 가동), 통화/재정/행정 비긴축, 잠금 없음, 미국 국채 수익률곡선 역전 확정기 아님, 신용 스프레드 급확대 아님, 실질금리가 깊은 긴축 수준 아님(정책금리 − 12M 절사평균 PCE <1.5%)",
     "yieldCurveOk": "미국 국채 수익률곡선이 역전 확정기가 아님",
     "realRateOk": "실질금리가 깊은 긴축 수준 아님(<1.5%)",
     "locksOk": "경기침체 잠금 없음",
@@ -326,11 +326,17 @@
     "ko": "한국어"
   },
   "error": {
-    "fetchFailed": "로딩 실패, 캐시 데이터 표시",
+    "fetchFailed": "데이터를 불러오지 못했습니다. 다시 시도해 주세요.",
     "loginFailed": "이메일 또는 비밀번호가 잘못됨",
     "registerFailed": "회원가입 실패",
     "loadFailed": "불러오기 실패",
-    "retry": "다시 시도"
+    "retry": "다시 시도",
+    "sessionExpired": "로그인이 만료되었습니다. 다시 로그인해 주세요.",
+    "tooMany": "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+    "accountDisabled": "비활성화된 계정입니다.",
+    "emailTaken": "이미 등록된 이메일입니다. 로그인해 주세요.",
+    "emailReserved": "이 이메일로는 가입할 수 없습니다.",
+    "passwordShort": "비밀번호는 8자 이상이어야 합니다."
   },
   "aiChain": {
     "title": "AI 산업 체인 자금 흐름",
@@ -437,7 +443,8 @@
     "trackRecord": "시그널 기록 — Stock Sentinel",
     "login": "로그인 — Stock Sentinel",
     "admin": "관리자 — Stock Sentinel",
-    "research": "기업 리서치 노트"
+    "research": "기업 리서치 노트",
+    "notFound": "페이지를 찾을 수 없음 — Stock Sentinel"
   },
   "home": {
     "loginCta": "로그인하면 관심 종목 관리와 이메일 알림을 사용할 수 있습니다"
@@ -473,6 +480,33 @@
       "guidance_check": "가이던스 대비",
       "changes": "변화",
       "risks": "리스크"
+    },
+    "noNote": "이 분기의 리서치 노트가 아직 없습니다.",
+    "listSep": ", ",
+    "zhOnly": "본문은 중국어로만 제공됩니다. 수치와 공시 인용은 원문 그대로이며, 브라우저 번역 기능을 이용할 수 있습니다.",
+    "metrics": {
+      "revenue": "매출",
+      "revenue_usd": "매출(USD)",
+      "cost_of_revenue": "매출원가",
+      "gross_profit": "매출총이익",
+      "rnd": "연구개발비",
+      "operating_income": "영업이익",
+      "net_income": "순이익",
+      "eps_diluted": "희석 EPS",
+      "operating_cash_flow": "영업현금흐름",
+      "capex": "자본지출(유형자산)",
+      "free_cash_flow": "잉여현금흐름(영업현금흐름 − 자본지출)",
+      "gross_margin": "매출총이익률",
+      "operating_margin": "영업이익률",
+      "net_margin": "순이익률",
+      "segment": "부문 매출",
+      "product": "제품별 매출",
+      "geo": "지역별 매출"
     }
+  },
+  "notFound": {
+    "title": "페이지를 찾을 수 없습니다",
+    "desc": "링크가 만료되었거나 주소가 잘못되었을 수 있습니다.",
+    "home": "홈으로 돌아가기"
   }
 }

@@ -142,20 +142,26 @@ export function acceptEntries(filing, chunksById, entries) {
  */
 // since：只处理 filing_date ≥ since 的申报（日常管线用，避免新库首轮把历史 8 季全部回填、烧光日额度后笔记永远排不上；
 // 历史回填走 scripts/research-wiki.mjs 的 backfill 池，用户 2026-10-22 定为"有需要再做"）
+const MAX_WIKI_ATTEMPTS = 3;
+
 export async function updateWiki({ tickers, pool = 'research', limit = Infinity, since = null, log = console.log } = {}) {
   await getResearchDb();
   const filt = (tickers?.length ? `AND f.ticker IN (${tickers.map(() => '?').join(',')})` : '') + (since ? ' AND f.filing_date >= ?' : '');
+  // 失败最多重试 MAX_WIKI_ATTEMPTS 次（2026-12-24）：failed 曾永不被排除，每小时看门狗反复花钱重试同一份，
+  // 且按旧到新排序会让后面的申报永远轮不到。budget 状态不计数（额度恢复后应继续）
   const todo = all(`SELECT f.* FROM filings f LEFT JOIN wiki_runs w USING(accession)
                     WHERE f.status = 'parsed' AND (w.status IS NULL OR w.status <> 'done') ${filt}
+                      AND COALESCE(w.attempts, 0) < ${MAX_WIKI_ATTEMPTS}
                     ORDER BY f.filing_date, f.accession`, [...(tickers || []), ...(since ? [since] : [])]);
   const summary = { processed: 0, accepted: 0, rejected: 0, conflicts: 0, failed: 0, stoppedByBudget: false };
   for (const filing of todo.slice(0, limit)) {
     const chunks = all('SELECT * FROM chunks WHERE accession = ? ORDER BY section, seq', [filing.accession]);
     const picked = pickChunks(chunks);
-    const mark = (status, o = {}) => run(`INSERT INTO wiki_runs (accession, ticker, status, proposed, accepted, rejected, error, updated_at)
-        VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(accession) DO UPDATE SET status=excluded.status, proposed=excluded.proposed,
-        accepted=excluded.accepted, rejected=excluded.rejected, error=excluded.error, updated_at=excluded.updated_at`,
-    [filing.accession, filing.ticker, status, o.proposed ?? null, o.accepted ?? null, o.rejected ?? null, o.error ?? null, nowIso()]);
+    const mark = (status, o = {}) => run(`INSERT INTO wiki_runs (accession, ticker, status, proposed, accepted, rejected, error, updated_at, attempts)
+        VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(accession) DO UPDATE SET status=excluded.status, proposed=excluded.proposed,
+        accepted=excluded.accepted, rejected=excluded.rejected, error=excluded.error, updated_at=excluded.updated_at,
+        attempts = COALESCE(wiki_runs.attempts, 0) + excluded.attempts`,
+    [filing.accession, filing.ticker, status, o.proposed ?? null, o.accepted ?? null, o.rejected ?? null, o.error ?? null, nowIso(), status === 'failed' ? 1 : 0]);
     if (!picked.length) { mark('done', { proposed: 0, accepted: 0, rejected: 0 }); continue; }
     const existing = all(`SELECT category, title, value FROM wiki_entries WHERE ticker = ? AND superseded_by IS NULL
                           ORDER BY id DESC LIMIT 60`, [filing.ticker]);

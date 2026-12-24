@@ -75,7 +75,7 @@ export async function runResearchPipeline({ trigger = 'watchdog', log = console.
       const row = await generateNote({ ticker: t, fiscalLabel: due.fiscalLabel, pool: 'research', log: () => {} });
       summary.notes.push({ ticker: t, fiscalLabel: due.fiscalLabel, stage: due.stage, status: row.status, model: row.model, cost: row.cost_usd, error: row.error || null });
       log(`[research] note ${t} ${due.fiscalLabel} ${due.stage}: ${row.status} via ${row.model} $${(row.cost_usd || 0).toFixed(4)}`);
-      if (row.status === 'failed' && /budget/i.test(row.error || '')) break; // 预算停了，后面的也会停
+      if (row.status === 'failed' && /budget|402|额度|no model available/i.test(row.error || '')) break; // 预算/额度/无可用模型：后面的也会停
     }
     const since = new Date(Date.now() - WIKI_WINDOW_DAYS * 864e5).toISOString().slice(0, 10);
     summary.wiki = await updateWiki({ tickers, pool: 'research', since, log: () => {} });

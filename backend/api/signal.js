@@ -37,6 +37,30 @@ export function calcMonetarySignal(macroData) {
 }
 
 /**
+ * 货币维判定 + 缺数处理（cron 与事件刷新共用，避免两处口径漂移）。
+ *   - 利率缺失：整维沿用上一快照；
+ *   - 仅资产负债表（WALCL）缺失：它只影响"降息/暂停能否评宽松"，所以加息照常判收紧，
+ *     其余情况用上一快照的资产负债表方向代替——整维沿用旧值会漏掉当天的加息。
+ * @param {object} macroData
+ * @param {object|null} prevSnapshot - 上一快照行
+ * @returns {{signal:string, stale:boolean}}
+ */
+export function resolveMonetarySignal(macroData, prevSnapshot) {
+  if (macroData.currentRate == null) {
+    return prevSnapshot?.monetary_signal
+      ? { signal: prevSnapshot.monetary_signal, stale: true }
+      : { signal: calcMonetarySignal(macroData), stale: false };
+  }
+  const balanceSheetMissing = macroData.currentBalanceSheet == null || macroData.prevBalanceSheet == null;
+  const { rateSignal } = deriveSubSignals(macroData);
+  if (!balanceSheetMissing || rateSignal !== 'loose') return { signal: calcMonetarySignal(macroData), stale: false };
+  // 旧方向也没有时不评宽松（保守侧）
+  const prevStatus = prevSnapshot?.balance_sheet_status;
+  const signal = prevStatus && prevStatus !== 'tight' ? SIGNAL.LOOSE : SIGNAL.NEUTRAL;
+  return { signal, stale: true };
+}
+
+/**
  * 分解利率和资产负债表子信号
  *
  * 利率方向规则（2026-07-16 用户拍板，纯方向）：加息=资金成本升高=利空=收紧；降息/暂停=放松。

@@ -193,12 +193,13 @@ function upsertFiling(f, company, ticker, o) {
 export async function runIngest({ tickers, asOf, trigger = 'manual', log = console.log } = {}) {
   if (running) return { skipped: true, reason: 'already running' };
   running = true;
-  await getResearchDb();
+  // 2026-12-24：初始化/写运行行失败时也必须复位 running，否则本轮之后永久 skipped
+  try { await getResearchDb(); } catch (err) { running = false; throw err; }
   const day = asOf || new Date().toISOString().slice(0, 10);
   const runId = `${nowIso().replace(/[-: ]/g, '')}-${crypto.randomBytes(3).toString('hex')}`;
   const ctx = { requests: 0, failed: 0, newFilings: 0, skippedExisting: 0 };
   const issues = [];
-  run('INSERT INTO ingest_runs (run_id, trigger, started_at) VALUES (?,?,?)', [runId, trigger, nowIso()]);
+  try { run('INSERT INTO ingest_runs (run_id, trigger, started_at) VALUES (?,?,?)', [runId, trigger, nowIso()]); } catch (err) { running = false; throw err; }
   let fatal = null;
   try {
     const list = (tickers?.length ? tickers : Object.keys(cfg.RESEARCH_COMPANIES)).map(t => t.toUpperCase());

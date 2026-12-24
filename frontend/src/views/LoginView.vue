@@ -10,7 +10,8 @@
         </div>
         <div class="field">
           <label>{{ $t('auth.password') }}</label>
-          <input v-model="password" type="password" required autocomplete="current-password" />
+          <input v-model="password" type="password" required :minlength="isRegister ? 8 : undefined"
+                 :autocomplete="isRegister ? 'new-password' : 'current-password'" />
         </div>
         <div v-if="error" class="error">{{ error }}</div>
         <button type="submit" :disabled="loading" class="submit-btn">
@@ -26,6 +27,7 @@
 </template>
 
 <script setup>
+import { i18n } from '../i18n/index.js';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth.js';
@@ -50,7 +52,12 @@ async function submit() {
     }
     router.push('/');
   } catch (e) {
-    error.value = e.message;
+    // 按状态码映射到本地化文案，不直接显示后端英文原文
+    const t = i18n.global.t;
+    const keys = isRegister.value
+      ? { 400: 'passwordShort', 403: 'emailReserved', 409: 'emailTaken', 429: 'tooMany' }
+      : { 401: 'loginFailed', 403: 'accountDisabled', 429: 'tooMany' };
+    error.value = t(`error.${keys[e.status] || (isRegister.value ? 'registerFailed' : 'fetchFailed')}`);
   } finally {
     loading.value = false;
   }

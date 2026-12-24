@@ -7,7 +7,7 @@
 
 ## ① Smithery 描述替换（已收录，需修一处过时文案）
 
-现状：https://smithery.ai/servers/sdzhuang/stock-sentinel-mcp 已收录（82/100，6 工具齐全），
+现状：https://smithery.ai/servers/sdzhuang/stock-sentinel-mcp 已收录（82/100，收录时 6 工具），
 但 Overview 描述还是一个月前的旧框架文案（含已移除的 "SMH-SPY relative return"）。
 
 登录 Smithery → 该 server 页 → Edit/Settings → Description 整段替换为：
@@ -16,7 +16,7 @@
 Daily US stock market attack/defense signals from a data-driven 4-dimension macro framework:
 AI supply-demand (model usage + cloud capex + semiconductor output, the cash-flow chain),
 monetary (FOMC decision direction), fiscal (real federal outlays), and administrative policy
-(EPU + oil shock). 4 tiers: attack / watch / reduce / defense, with recession locks,
+(EPU + oil shock). 4 tiers: attack / neutral / reduce / defense, with recession locks,
 attack-admission vetoes (yield curve, credit spread, real rates) and a public 26-year backtest
 + tamper-evident daily track record. For research reference only — not investment advice.
 ```
@@ -55,8 +55,9 @@ for US equities?
   by intraday sweeps at 08:35 / 10:05 / 14:05 ET.
 • Verifiable: 26-year monthly backtest covering 6 crises, plus a public tamper-evident
   daily track record at https://stock-sentinel-eight.vercel.app/track-record
-• 6 endpoints: current signal, signal history, AI-chain bottleneck ranking, stock price
-  percentile (+real P/E & P/S from SEC EDGAR), backtest summary, bilingual AI daily report.
+• 10 endpoints: current signal, signal history, AI-chain bottleneck ranking, stock price
+  percentile (+real P/E & P/S from SEC EDGAR), backtest summary, bilingual AI daily report,
+  quarterly company research notes from SEC filings (cited), and cited company Q&A (/research/ask).
 
 All output is for research reference only — not investment advice.
 ```

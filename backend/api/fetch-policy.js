@@ -59,8 +59,11 @@ export function calcPercentile(latest, values) {
  * @returns {number|null} semiRet - benchRet
  */
 export function calcRelativeReturn(semiBars, benchBars, minOverlap = 2) {
+  // 入口统一按日期升序：getDailyCloses 的提供方顺序契约不统一（moomoo klList 不排序），
+  // 倒序传入会把窗口判成 lo>=hi 返回 null 或算错区间
   const clean = bars => (bars || [])
-    .filter(b => b && b.date && b.close !== null && b.close !== undefined && !isNaN(b.close));
+    .filter(b => b && b.date && b.close !== null && b.close !== undefined && !isNaN(b.close))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const semi = clean(semiBars);
   const bench = clean(benchBars);
   if (semi.length < minOverlap || bench.length < minOverlap) return null;

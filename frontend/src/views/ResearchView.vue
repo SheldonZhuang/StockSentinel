@@ -7,7 +7,9 @@
     </header>
 
     <div v-if="loading" class="hint">{{ $t('signal.loading') }}</div>
-    <div v-else-if="error" class="hint">✗ {{ error }}</div>
+    <div v-else-if="error" class="hint" role="alert">⚠️ {{ $t('error.loadFailed') }}
+      <button type="button" class="tab" @click="loadList">{{ $t('error.retry') }}</button>
+    </div>
     <p v-else-if="!companies.length" class="hint">{{ $t('research.empty') }}</p>
 
     <template v-else>
@@ -23,6 +25,10 @@
       </nav>
 
       <div v-if="noteLoading" class="hint">{{ $t('signal.loading') }}</div>
+      <div v-else-if="noteError" class="hint" role="alert">⚠️ {{ $t('error.loadFailed') }}
+        <button type="button" class="tab" @click="loadNote">{{ $t('error.retry') }}</button>
+      </div>
+      <p v-else-if="ticker && !note" class="hint">{{ $t('research.noNote') }}</p>
       <article v-else-if="note" class="note">
         <h2>{{ note.ticker }} {{ note.fiscal_period }}
           <span class="badge">{{ note.stage === 'final' ? $t('research.final') : $t('research.preliminary') }}</span>
@@ -32,13 +38,15 @@
           {{ $t('research.periodEnd') }} {{ note.period_end }} ·
           {{ $t('research.basedOn') }}
           <template v-for="(b, i) in note.based_on" :key="b.accession">
-            <a :href="b.url" target="_blank" rel="noopener noreferrer">{{ b.form }} {{ b.filing_date }}</a><span v-if="i < note.based_on.length - 1">、</span>
+            <a :href="b.url" target="_blank" rel="noopener noreferrer">{{ b.form }} {{ b.filing_date }}</a><span v-if="i < note.based_on.length - 1">{{ $t('research.listSep') }}</span>
           </template>
         </p>
 
+        <!-- 笔记正文由后端以中文生成；非中文界面说明原因，并标注 lang 供浏览器翻译与读屏识别 -->
+        <p v-if="locale !== 'zh'" class="hint">{{ $t('research.zhOnly') }}</p>
         <section>
           <h3>{{ $t('research.summary') }}</h3>
-          <p>{{ note.summary }}</p>
+          <p lang="zh-CN">{{ note.summary }}</p>
         </section>
 
         <section v-if="note.key_figures?.length">
@@ -58,7 +66,7 @@
               </thead>
               <tbody>
                 <tr v-for="k in note.key_figures" :key="k.id">
-                  <th scope="row">{{ k.label }}</th>
+                  <th scope="row">{{ metricLabel(k) }}</th>
                   <td>
                     <a v-if="k.source?.url" :href="k.source.url" target="_blank" rel="noopener noreferrer"
                        :title="sourceTitle(k.source)">{{ fmt(k.value, k.unit) }}</a>
@@ -80,14 +88,14 @@
           <ul class="claims">
             <li v-for="(c, i) in note[sec]" :key="i" :class="{ review: c.status !== 'verified' }">
               <span v-if="c.status !== 'verified'" class="badge warn">{{ $t('research.needsReview') }}</span>
-              {{ c.text }}
+              <span lang="zh-CN">{{ c.text }}</span>
               <span v-if="c.generated" class="gen">（{{ $t('research.generated') }}）</span>
               <details v-if="c.evidence?.length" class="src">
                 <summary>{{ $t('research.sources', { n: c.evidence.length }) }}</summary>
                 <ul>
                   <li v-for="(e, j) in c.evidence" :key="j">
                     <template v-if="e.type === 'metric'">
-                      {{ $t('research.dataSource') }}：{{ e.label }} {{ e.value }}
+                      {{ $t('research.dataSource') }}：<span lang="zh-CN">{{ e.label }}</span> {{ e.value }}
                       <span class="muted">{{ e.source?.concept || e.source?.derived || '' }}</span>
                       <a v-if="e.source?.url" :href="e.source.url" target="_blank" rel="noopener noreferrer">{{ $t('research.openFiling') }}</a>
                     </template>
@@ -99,17 +107,17 @@
                   </li>
                 </ul>
               </details>
-              <p v-if="c.problems?.length" class="problems">{{ c.problems.join('；') }}</p>
+              <p v-if="c.problems?.length" class="problems" lang="zh-CN">{{ c.problems.join('；') }}</p>
             </li>
           </ul>
         </section>
 
         <section v-if="note.not_disclosed?.length">
           <h3>{{ $t('research.notDisclosed') }}</h3>
-          <ul><li v-for="(x, i) in note.not_disclosed" :key="i">{{ x }}</li></ul>
+          <ul lang="zh-CN"><li v-for="(x, i) in note.not_disclosed" :key="i">{{ x }}</li></ul>
         </section>
 
-        <p class="disclaimer">{{ note.disclaimer }}</p>
+        <p class="disclaimer" lang="zh-CN">{{ note.disclaimer }}</p>
       </article>
     </template>
   </div>
@@ -119,15 +127,18 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
+import { useI18n } from 'vue-i18n';
 
 const SECTIONS = ['highlights', 'guidance_check', 'changes', 'risks'];
 const route = useRoute();
 const router = useRouter();
+const { locale, t, te } = useI18n();
 const list = ref([]);
 const loading = ref(true);
 const error = ref('');
 const note = ref(null);
 const noteLoading = ref(false);
+const noteError = ref(false);
 const ticker = ref('');
 const quarter = ref('');
 
@@ -140,11 +151,20 @@ function fmt(v, unit) {
   if (unit === '%') return `${Number(v).toFixed(1)}%`;
   if (unit === 'USD/share') return `$${Number(v).toFixed(2)}`;
   if (unit === 'TWD/share') return `NT$${Number(v).toFixed(2)}`;
-  if (unit === 'TWD') return `新台币${(v / 1e8).toFixed(2)}亿元`;
+  if (unit === 'TWD') return locale.value === 'zh'
+    ? `新台币${(v / 1e8).toFixed(2)}亿元` : `NT$${(v / 1e9).toFixed(2)}B`;
   const a = Math.abs(v);
   if (a >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
   if (a >= 1e6) return `$${(v / 1e6).toFixed(1)}M`;
   return `$${v}`;
+}
+// 指标名按 id 本地化；分部/产品/地区的名称取自申报原文（英文），只换前缀。没有对应翻译时用后端给的中文名
+function metricLabel(k) {
+  if (locale.value === 'zh') return k.label;
+  const kind = String(k.id).split(':')[0];
+  if (!te(`research.metrics.${kind}`)) return k.label;
+  const name = t(`research.metrics.${kind}`);
+  return kind === k.id ? name : `${name}: ${k.label.split('：').slice(1).join('：') || k.label}`;
 }
 const chg = (v, u) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v}${u || '%'}`);
 const sourceTitle = s => [s.concept, s.dims, s.derived, s.accession].filter(Boolean).join(' · ');
@@ -154,13 +174,14 @@ async function loadNote() {
   if (!ticker.value) return;
   const my = ++seq;
   noteLoading.value = true;
+  noteError.value = false;
   try {
     const n = await api.researchNote(ticker.value, quarter.value || undefined);
     if (my !== seq) return;
     note.value = n;
     quarter.value = n.fiscal_period;
   } catch (e) {
-    if (my === seq) { note.value = null; error.value = e.status === 404 ? '' : e.message; }
+    if (my === seq) { note.value = null; noteError.value = e.status !== 404; }
   } finally {
     if (my === seq) noteLoading.value = false;
   }
@@ -172,7 +193,9 @@ function sync() {
 function selectTicker(t) { ticker.value = t; quarter.value = ''; loadNote().then(sync); }
 function selectQuarter(q) { quarter.value = q; loadNote().then(sync); }
 
-onMounted(async () => {
+async function loadList() {
+  loading.value = true;
+  error.value = '';
   try {
     list.value = (await api.researchNotes()).notes || [];
     ticker.value = companies.value.includes(String(route.query.ticker || '').toUpperCase())
@@ -181,12 +204,13 @@ onMounted(async () => {
     await loadNote();
   } catch (e) {
     // 后端还没有研究接口（前端先于后端上线，如 Railway 暂停部署期间）时 404：按"暂无笔记"显示，不把原始错误甩给访客
-    if (e.status === 404) companies.value = [];
+    if (e.status === 404) list.value = [];
     else error.value = e.message;
   } finally {
     loading.value = false;
   }
-});
+}
+onMounted(loadList);
 </script>
 
 <style scoped>

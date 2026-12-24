@@ -136,3 +136,18 @@ describe('updateWiki', () => {
     expect(pickChunks([...chunks, { id: 9, section: 'press_release', topics: '' }]).map(c => c.id)).toEqual([9]);
   });
 });
+
+describe('失败重试上限', () => {
+  it('连续失败 3 次后不再重试；预算中断不计入失败次数', async () => {
+    seedFiling('r1', '2026-08-26', 2);
+    const opt = { tickers: ['NVDA'], log: () => {} };
+    chat.mockRejectedValueOnce(new Error('bad json'));
+    await updateWiki(opt);
+    chat.mockRejectedValueOnce(new BudgetExceededError('research', 5, 5));
+    await updateWiki(opt);
+    expect(db.get("SELECT attempts FROM wiki_runs WHERE accession = 'r1'").attempts).toBe(1);
+    chat.mockRejectedValue(new Error('bad json'));
+    for (let i = 0; i < 4; i++) await updateWiki(opt);
+    expect(chat).toHaveBeenCalledTimes(4); // 3 次失败 + 1 次预算中断
+  });
+});

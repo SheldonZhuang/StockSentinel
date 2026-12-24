@@ -1,6 +1,9 @@
+import { watch } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from './stores/auth.js';
 import { i18n } from './i18n/index.js';
+
+const SITE_ORIGIN = 'https://stock-sentinel-eight.vercel.app';
 
 const routes = [
   {
@@ -34,9 +37,10 @@ const routes = [
     meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'pageTitle.admin' },
   },
   {
-    // 未知路径回首页，避免只剩导航栏的空白页
+    // 未知路径显示 404 页；线上由 dist/404.html 承载，HTTP 状态码也是 404（见 vite.config.js）
     path: '/:pathMatch(.*)*',
-    redirect: '/',
+    component: () => import('./views/NotFoundView.vue'),
+    meta: { titleKey: 'pageTitle.notFound', noindex: true },
   },
 ];
 
@@ -54,11 +58,30 @@ router.beforeEach(async (to) => {
   if (to.path === '/login' && auth.user.value) return '/';
 });
 
-// 每路由标题（125号 SEO）：按当前 i18n 语言设置 document.title
-router.afterEach((to) => {
+const HOME_DESCRIPTION = document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
+
+// 每路由标题与 meta（125号 SEO）：按当前 i18n 语言设置；切换语言时也要重算
+function applyRouteMeta(to) {
   const key = to.meta.titleKey;
   const t = i18n.global.t;
-  document.title = key ? t(key) : t('pageTitle.home');
-});
+  const title = key ? t(key) : t('pageTitle.home');
+  document.title = title;
+  // 每路由 canonical 与 description（2026-12-24）：此前所有路径都指向首页 canonical，子页会被当重复页
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (canonical) canonical.setAttribute('href', SITE_ORIGIN + (to.path === '/' ? '/' : to.path));
+  const desc = document.querySelector('meta[name="description"]');
+  if (desc) desc.setAttribute('content', to.path === '/' ? HOME_DESCRIPTION : `${title} · ${t('app.subtitle')} · Stock Sentinel`);
+  let robots = document.querySelector('meta[name="robots"]');
+  if (to.meta.noindex && !robots) {
+    robots = document.createElement('meta');
+    robots.setAttribute('name', 'robots');
+    robots.setAttribute('content', 'noindex');
+    document.head.appendChild(robots);
+  } else if (!to.meta.noindex && robots) {
+    robots.remove();
+  }
+}
+router.afterEach(applyRouteMeta);
+watch(i18n.global.locale, () => applyRouteMeta(router.currentRoute.value));
 
 export default router;

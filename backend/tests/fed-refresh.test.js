@@ -5,7 +5,7 @@
 // 核心不变量（本文件是它们的守门人）：
 //   ① 只在"Fed 源确实顶替了 FRED"且"决议日落在最新快照日与今天之间"时才改写；
 //   ② 绝不降档（重算比快照更宽松 → 一动不动，等 21:00 完整管道定性）；
-//   ③ 只 UPDATE 既有快照行，绝不 INSERT 新快照（track record 采样点不可被污染）；
+//   ③ 只写今天这一行：当天已有快照则就地 UPDATE；当天还没有则新建今天行，昨天的历史行绝不改写；
 //   ④ 任何外部失败都不抛错、不改库（决议链路绝不因此变成新的单点故障）。
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { runFedDecisionRefresh } from '../utils/fed-refresh.js';
@@ -131,9 +131,17 @@ describe('runFedDecisionRefresh（决议日即时重算）', () => {
     expect(updates).toHaveLength(0);
   });
 
-  it('无变化（货币维与档位都没变）→ 不写库、不发信', async () => {
+  it('已是收紧时再加息：方向没变也更新利率并通知（网页不能到 21:00 前仍显示旧利率）', async () => {
+    const { deps, updates, alerts } = makeDeps({ snap: snapshot({ monetary_signal: 'tight' }) });
+    const r = await runFedDecisionRefresh({ log: () => {}, today: TODAY, bypassCooldown: true, deps });
+    expect(r.updated).toBe(true);
+    expect(updates[0].patch).toMatchObject({ fred_rate: 4, fred_rate_prev: 3.75, monetary_signal: 'tight' });
+    expect(alerts).toHaveLength(1);
+  });
+
+  it('无变化（货币维、利率与档位都没变）→ 不写库、不发信', async () => {
     const { deps, updates, alerts } = makeDeps({
-      snap: snapshot({ monetary_signal: 'tight' }), // 已是 tight
+      snap: snapshot({ monetary_signal: 'tight', fred_rate: 4 }), // 已计入
     });
     const r = await runFedDecisionRefresh({ log: () => {}, today: TODAY, bypassCooldown: true, deps });
     expect(r.updated).toBe(false);

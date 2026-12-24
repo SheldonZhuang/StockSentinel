@@ -45,6 +45,7 @@ async function initDb() {
 
 // signal_snapshots 新增列（早于此列表创建的 .db 文件缺这些列，需要 ALTER TABLE 补齐）
 const SIGNAL_SNAPSHOT_NEW_COLUMNS = [
+  'provisional INTEGER', // 1=事件刷新新建的临时行，等 21:00 正式快照接管（见 catch-up.js isFinalSnapshot）
   'rate_decision_date TEXT',
   'balance_sheet_period_date TEXT',
   'balance_sheet_release_date TEXT',
@@ -857,19 +858,48 @@ export async function getLatestSnapshot() {
  * @returns {Promise<number>} 实际更新的列数
  */
 const SNAPSHOT_PATCHABLE_COLUMNS = new Set([
-  'monetary_signal', 'final_signal', 'fred_rate', 'fred_rate_prev', 'rate_source',
+  'monetary_signal', 'fiscal_signal', 'fiscal_auto_signal', 'final_signal',
+  'fred_rate', 'fred_rate_prev', 'rate_source',
   'rate_decision_date', 'sahm_lock_active', 'reactive_adjustment_lock_active',
-  'reactive_adjustment_lock_trigger_bp', 'final_downgrade_pending_since',
-  'final_downgrade_pending_candidate',
+  'reactive_adjustment_lock_trigger_bp', 'sahm_lock_since', 'reactive_adjustment_lock_since',
+  'final_downgrade_pending_since', 'final_downgrade_pending_candidate',
+  'fiscal_outlays_ttm', 'fiscal_outlays_ttm_prev', 'fiscal_outlays_change_pct',
+  'fiscal_period_date', 'fiscal_release_date',
 ]);
 
 export async function updateSnapshotFields(id, patch) {
   await getDb();
-  const keys = Object.keys(patch || {}).filter(k => SNAPSHOT_PATCHABLE_COLUMNS.has(k));
+  const allKeys = Object.keys(patch || {});
+  const keys = allKeys.filter(k => SNAPSHOT_PATCHABLE_COLUMNS.has(k));
+  const dropped = allKeys.filter(k => !SNAPSHOT_PATCHABLE_COLUMNS.has(k));
+  if (dropped.length) console.warn('[storage] updateSnapshotFields dropped non-patchable keys:', dropped.join(', '));
   if (!keys.length) return 0;
   const sets = keys.map(k => `${k} = ?`).join(', ');
   run(`UPDATE signal_snapshots SET ${sets} WHERE id = ?`, [...keys.map(k => patch[k]), id]);
   return keys.length;
+}
+
+/**
+ * 复制一条既有快照为 date 当天的新行并套用 patch（事件即时刷新专用）。
+ * 事件发生在美东当天而当天 21:00 还没出快照时，最新一行是昨天的——绝不能改昨天的行
+ * （track record 被回填造假，且次日 cron 的"相对昨日的变化"告警与 S5 指令邮件会被吞掉），
+ * 改为新建今天的行：其余字段沿用昨日，只覆盖事件影响的列，21:00 完整管道再写一行并接管。
+ * @returns {Promise<number>} 写入的 patch 列数（1 起步，0 表示失败）
+ */
+export async function insertSnapshotForDate(prevId, date, patch = {}) {
+  await getDb();
+  const prev = get('SELECT * FROM signal_snapshots WHERE id = ?', [prevId]);
+  if (!prev) return 0;
+  const cols = all('PRAGMA table_info(signal_snapshots)').map(c => c.name)
+    .filter(c => c !== 'id' && c !== 'created_at');
+  const allKeys = Object.keys(patch || {});
+  const keys = allKeys.filter(k => SNAPSHOT_PATCHABLE_COLUMNS.has(k));
+  const dropped = allKeys.filter(k => !SNAPSHOT_PATCHABLE_COLUMNS.has(k));
+  if (dropped.length) console.warn('[storage] insertSnapshotForDate dropped non-patchable keys:', dropped.join(', '));
+  const row = { ...prev, ...Object.fromEntries(keys.map(k => [k, patch[k]])), date, provisional: 1 };
+  run(`INSERT INTO signal_snapshots (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+    cols.map(c => (row[c] === undefined ? null : row[c])));
+  return keys.length + 1;
 }
 
 export async function getSnapshotHistory(limit = 90) {

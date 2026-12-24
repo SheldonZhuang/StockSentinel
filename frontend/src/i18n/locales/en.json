@@ -151,8 +151,8 @@
   "interpret": {
     "title": "Signal Interpretation",
     "triggers": "Defense triggered by:",
-    "toAttack": "Toward attack (AI supply/demand loose + monetary/fiscal/admin not tight + no locks + US Treasury yield curve not in confirmed inversion + credit spread not widening sharply):",
-    "allLoose": "Attack conditions met: AI supply/demand loose (active engine firing), monetary/fiscal/admin not tight, no locks, US Treasury yield curve not in confirmed inversion, credit spread not widening sharply",
+    "toAttack": "Toward attack (AI supply/demand loose + monetary/fiscal/admin not tight + no locks + US Treasury yield curve not in confirmed inversion + credit spread not widening sharply + real rate not deeply restrictive: policy rate − 12M trimmed-mean PCE <1.5%):",
+    "allLoose": "Attack conditions met: AI supply/demand loose (active engine firing), monetary/fiscal/admin not tight, no locks, US Treasury yield curve not in confirmed inversion, credit spread not widening sharply, real rate not deeply restrictive (policy rate − 12M trimmed-mean PCE <1.5%)",
     "yieldCurveOk": "US Treasury yield curve not in confirmed inversion",
     "realRateOk": "Real rate not deeply restrictive (<1.5%)",
     "locksOk": "No recession lock active",
@@ -333,11 +333,17 @@
     "ko": "한국어"
   },
   "error": {
-    "fetchFailed": "Failed to load data, showing cached results",
+    "fetchFailed": "Failed to load data. Please try again.",
     "loginFailed": "Invalid email or password",
     "registerFailed": "Registration failed, please try again",
     "loadFailed": "Failed to load",
-    "retry": "Retry"
+    "retry": "Retry",
+    "sessionExpired": "Your session has expired. Please log in again.",
+    "tooMany": "Too many requests. Please try again later.",
+    "accountDisabled": "This account is disabled.",
+    "emailTaken": "This email is already registered. Please log in.",
+    "emailReserved": "This email cannot be used to register.",
+    "passwordShort": "Password must be at least 8 characters."
   },
   "aiChain": {
     "title": "AI Industry Chain Money Flow",
@@ -437,7 +443,8 @@
     "trackRecord": "Track Record — Stock Sentinel",
     "login": "Log in — Stock Sentinel",
     "admin": "Admin — Stock Sentinel",
-    "research": "Company research notes"
+    "research": "Company research notes",
+    "notFound": "Page not found — Stock Sentinel"
   },
   "home": {
     "loginCta": "Log in to manage your watchlist and enable signal email alerts"
@@ -473,6 +480,33 @@
       "guidance_check": "Versus guidance",
       "changes": "Changes",
       "risks": "Risks"
+    },
+    "noNote": "No research note for this quarter yet.",
+    "listSep": ", ",
+    "zhOnly": "The note text is available in Chinese only. Figures and quoted filings are in their original form; your browser can translate the page.",
+    "metrics": {
+      "revenue": "Revenue",
+      "revenue_usd": "Revenue (USD)",
+      "cost_of_revenue": "Cost of revenue",
+      "gross_profit": "Gross profit",
+      "rnd": "R&D expense",
+      "operating_income": "Operating income",
+      "net_income": "Net income",
+      "eps_diluted": "Diluted EPS",
+      "operating_cash_flow": "Operating cash flow",
+      "capex": "Capex (property & equipment)",
+      "free_cash_flow": "Free cash flow (operating cash flow − capex)",
+      "gross_margin": "Gross margin",
+      "operating_margin": "Operating margin",
+      "net_margin": "Net margin",
+      "segment": "Segment revenue",
+      "product": "Product revenue",
+      "geo": "Regional revenue"
     }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "desc": "The link may be outdated or mistyped.",
+    "home": "Back to home"
   }
 }

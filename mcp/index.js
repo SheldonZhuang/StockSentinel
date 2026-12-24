@@ -28,7 +28,7 @@ const asText = body => ({ content: [{ type: 'text', text: body }] });
 
 const server = new McpServer({
   name: 'stock-sentinel',
-  version: '1.1.0', // 与 backend/api/mcp.js 保持同版（1.1.0：新增研究笔记 / ask_company）
+  version: '1.1.1', // 与 backend/api/mcp.js 保持同版（1.1.0：新增研究笔记 / ask_company）
 });
 
 server.tool(
@@ -47,7 +47,7 @@ server.tool(
 
 server.tool(
   'get_ai_chain',
-  '获取AI产业链资金流向状态：六个环节（AI大模型→云厂商→AI芯片→存储/光模块→设备封装→电力）按30天相对SPY强弱的排名、当前市场隐含的卡点环节、以及泡沫监测三指标（模型调用量趋势/云厂商资本开支/半导体产出同比，按现金流向排序）。',
+  '获取AI产业链资金流向状态：七个环节（AI大模型→云厂商→AI芯片→存储→光模块→设备封装→电力）按30天相对SPY强弱的排名、当前市场隐含的卡点环节、以及泡沫监测三指标（模型调用量趋势/云厂商资本开支/半导体产出同比，按现金流向排序）。',
   {},
   async () => asText(await callApi('/ai-chain'))
 );
@@ -56,7 +56,7 @@ server.tool(
   'get_stock_percentile',
   '查询个股或ETF：当前价格在历史区间中的百分位（≥80%高位/≤20%低位）、真实市盈率P/E与市销率P/S（SEC EDGAR财报口径）。支持指数别名：US10Y(10年美债收益率)、VIX、SPX、NDX。',
   {
-    symbol: z.string().max(12).describe('股票代码，如 NVDA、AAPL、QQQ、US10Y'),
+    symbol: z.string().regex(/^[A-Z0-9.^=-]{1,12}$/i, 'invalid symbol').describe('股票代码，如 NVDA、AAPL、QQQ、US10Y'),
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('区间起点 YYYY-MM-DD，默认3年前'),
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('区间终点 YYYY-MM-DD，默认今天'),
   },

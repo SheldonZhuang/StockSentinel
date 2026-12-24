@@ -151,8 +151,8 @@
   "interpret": {
     "title": "Signal-Interpretation",
     "triggers": "Verteidigung ausgelöst durch:",
-    "toAttack": "Richtung Angriff (KI Angebot/Nachfrage locker + Geld-/Fiskal-/Verwaltungspolitik nicht restriktiv + keine Sperren + US-Treasury-Zinsstrukturkurve nicht in bestätigter Inversion + Kreditspread ohne starke Ausweitung):",
-    "allLoose": "Angriffsbedingungen erfüllt: KI Angebot/Nachfrage locker (aktiver Motor läuft), Geld-/Fiskal-/Verwaltungspolitik nicht restriktiv, keine Sperren, US-Treasury-Zinsstrukturkurve nicht in bestätigter Inversion, Kreditspread ohne starke Ausweitung",
+    "toAttack": "Richtung Angriff (KI Angebot/Nachfrage locker + Geld-/Fiskal-/Verwaltungspolitik nicht restriktiv + keine Sperren + US-Treasury-Zinsstrukturkurve nicht in bestätigter Inversion + Kreditspread ohne starke Ausweitung + Realzins nicht stark restriktiv: Leitzins − 12M getrimmte PCE <1,5 %):",
+    "allLoose": "Angriffsbedingungen erfüllt: KI Angebot/Nachfrage locker (aktiver Motor läuft), Geld-/Fiskal-/Verwaltungspolitik nicht restriktiv, keine Sperren, US-Treasury-Zinsstrukturkurve nicht in bestätigter Inversion, Kreditspread ohne starke Ausweitung, Realzins nicht stark restriktiv (Leitzins − 12M getrimmte PCE <1,5 %)",
     "yieldCurveOk": "US-Treasury-Zinsstrukturkurve nicht in bestätigter Inversion",
     "realRateOk": "Realzins nicht stark restriktiv (<1,5 %)",
     "locksOk": "Keine Rezessionssperre aktiv",
@@ -326,11 +326,17 @@
     "ko": "한국어"
   },
   "error": {
-    "fetchFailed": "Laden fehlgeschlagen, zeige gecachte Daten",
+    "fetchFailed": "Daten konnten nicht geladen werden. Bitte erneut versuchen.",
     "loginFailed": "Ungültige E-Mail oder Passwort",
     "registerFailed": "Registrierung fehlgeschlagen",
     "loadFailed": "Laden fehlgeschlagen",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "sessionExpired": "Sitzung abgelaufen. Bitte erneut anmelden.",
+    "tooMany": "Zu viele Anfragen. Bitte später erneut versuchen.",
+    "accountDisabled": "Dieses Konto ist deaktiviert.",
+    "emailTaken": "Diese E-Mail ist bereits registriert. Bitte anmelden.",
+    "emailReserved": "Diese E-Mail kann nicht registriert werden.",
+    "passwordShort": "Das Passwort muss mindestens 8 Zeichen haben."
   },
   "aiChain": {
     "title": "KI-Wertschöpfungskette Geldfluss",
@@ -437,7 +443,8 @@
     "trackRecord": "Signalarchiv — Stock Sentinel",
     "login": "Anmelden — Stock Sentinel",
     "admin": "Verwaltung — Stock Sentinel",
-    "research": "Research-Notizen"
+    "research": "Research-Notizen",
+    "notFound": "Seite nicht gefunden — Stock Sentinel"
   },
   "home": {
     "loginCta": "Melden Sie sich an, um Ihre Watchlist zu verwalten und E-Mail-Alarme zu aktivieren"
@@ -473,6 +480,33 @@
       "guidance_check": "Abgleich mit Prognose",
       "changes": "Veränderungen",
       "risks": "Risiken"
+    },
+    "noNote": "Für dieses Quartal liegt noch keine Research-Notiz vor.",
+    "listSep": ", ",
+    "zhOnly": "Der Notiztext liegt nur auf Chinesisch vor. Zahlen und Zitate aus den Meldungen sind im Original; der Browser kann die Seite übersetzen.",
+    "metrics": {
+      "revenue": "Umsatz",
+      "revenue_usd": "Umsatz (USD)",
+      "cost_of_revenue": "Umsatzkosten",
+      "gross_profit": "Bruttogewinn",
+      "rnd": "F&E-Aufwand",
+      "operating_income": "Betriebsergebnis",
+      "net_income": "Nettogewinn",
+      "eps_diluted": "Verwässertes EPS",
+      "operating_cash_flow": "Operativer Cashflow",
+      "capex": "Investitionen (Sachanlagen)",
+      "free_cash_flow": "Free Cashflow (operativer Cashflow − Investitionen)",
+      "gross_margin": "Bruttomarge",
+      "operating_margin": "Operative Marge",
+      "net_margin": "Nettomarge",
+      "segment": "Segmentumsatz",
+      "product": "Produktumsatz",
+      "geo": "Regionaler Umsatz"
     }
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "desc": "Der Link ist veraltet oder falsch geschrieben.",
+    "home": "Zur Startseite"
   }
 }

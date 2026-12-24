@@ -71,7 +71,10 @@
     <!-- 当前信号位状态 -->
     <section class="section">
       <h3>{{ $t('admin.currentSignals') }}</h3>
-      <div v-if="currentSignals" class="current-signals">
+      <div v-if="loadErr.signals" class="load-error" role="alert">⚠️ {{ $t('error.loadFailed') }}
+        <button type="button" class="key-btn small" @click="loadData">{{ $t('error.retry') }}</button>
+      </div>
+      <div v-else-if="currentSignals" class="current-signals">
         <div class="sig-row">
           <span>{{ $t('admin.aiSupply') }}</span>
           <span :class="['sig-badge', currentSignals.aiSupply]">{{ $t(`signalPos.${currentSignals.aiSupply}`) }}</span>
@@ -101,9 +104,12 @@
         </div>
       </div>
       <div v-if="refLoading" class="loading">{{ $t('signal.loading') }}</div>
+      <div v-else-if="loadErr.ref" class="load-error" role="alert">⚠️ {{ $t('error.loadFailed') }}
+        <button type="button" class="key-btn small" @click="loadRef(refCategory)">{{ $t('error.retry') }}</button>
+      </div>
       <ul v-else class="ref-list">
         <li v-for="doc in refDocs" :key="doc.url" class="ref-item">
-          <a :href="doc.url" target="_blank" class="ref-link">{{ doc.title }}</a>
+          <a :href="doc.url" target="_blank" rel="noopener noreferrer" class="ref-link">{{ doc.title }}</a>
           <span v-if="refCategory === 'ai_supply' && doc.type" class="ref-source">{{ doc.type }}</span>
           <span class="ref-date">{{ doc.date }}</span>
         </li>
@@ -130,7 +136,10 @@
         <button type="submit" class="save-btn" :disabled="bottleneckSaving">{{ $t('admin.bottleneckSave') }}</button>
         <span v-if="bottleneckMsg" class="save-msg">{{ bottleneckMsg }}</span>
       </form>
-      <div v-if="currentBottleneck?.stage" class="current-signals">
+      <div v-if="loadErr.bottleneck" class="load-error" role="alert">⚠️ {{ $t('error.loadFailed') }}
+        <button type="button" class="key-btn small" @click="loadBottleneck">{{ $t('error.retry') }}</button>
+      </div>
+      <div v-else-if="currentBottleneck?.stage" class="current-signals">
         <div class="sig-row">
           <span>{{ $t('aiChain.currentBottleneck') }}</span>
           <span class="sig-badge loose">
@@ -144,7 +153,10 @@
     <!-- 设定历史 -->
     <section class="section">
       <h3>{{ $t('admin.history') }}</h3>
-      <div v-if="history.length === 0" class="loading">{{ $t('admin.noRecords') }}</div>
+      <div v-if="loadErr.history" class="load-error" role="alert">⚠️ {{ $t('error.loadFailed') }}
+        <button type="button" class="key-btn small" @click="loadData">{{ $t('error.retry') }}</button>
+      </div>
+      <div v-else-if="history.length === 0" class="loading">{{ $t('admin.noRecords') }}</div>
       <table v-else class="history-table">
         <thead>
           <tr><th>{{ $t('admin.colType') }}</th><th>{{ $t('admin.colSignal') }}</th><th>{{ $t('admin.colExpires') }}</th><th>{{ $t('admin.colNote') }}</th><th>{{ $t('admin.colTime') }}</th></tr>
@@ -175,7 +187,10 @@
       <div v-if="newKey" class="new-key-tip">
         {{ $t('admin.apiKeys.createdTip') }}<code class="key-code">{{ newKey }}</code>
       </div>
-      <table v-if="apiKeys.length" class="key-table">
+      <div v-if="loadErr.keys" class="load-error" role="alert">⚠️ {{ $t('error.loadFailed') }}
+        <button type="button" class="key-btn small" @click="loadApiKeys">{{ $t('error.retry') }}</button>
+      </div>
+      <table v-else-if="apiKeys.length" class="key-table">
         <thead>
           <tr>
             <th>{{ $t('admin.apiKeys.colName') }}</th>
@@ -217,6 +232,8 @@ const saveMsg = ref('');
 const lockForm = ref({ type: 'sahmLock', expiresAt: '', note: '' });
 const lockSaving = ref(false);
 const lockMsg = ref('');
+// 各区块独立的加载失败标记：失败显示提示和重试，不伪装成"暂无记录"
+const loadErr = ref({ signals: false, history: false, ref: false, bottleneck: false, keys: false });
 const currentSignals = ref(null);
 const history = ref([]);
 const refDocs = ref([]);
@@ -295,12 +312,21 @@ async function cancelLockClear() {
 }
 
 async function loadData() {
-  const [signals, hist] = await Promise.all([
-    api.getAdminSignals().catch(() => null),
-    api.getAdminHistory().catch(() => []),
-  ]);
-  currentSignals.value = signals;
-  history.value = hist;
+  const [signals, hist] = await Promise.allSettled([api.getAdminSignals(), api.getAdminHistory()]);
+  loadErr.value.signals = signals.status === 'rejected';
+  loadErr.value.history = hist.status === 'rejected';
+  if (signals.status === 'fulfilled') currentSignals.value = signals.value;
+  if (hist.status === 'fulfilled') history.value = hist.value;
+}
+
+async function loadBottleneck() {
+  try {
+    currentBottleneck.value = await api.getBottleneck();
+    loadErr.value.bottleneck = false;
+  } catch (e) {
+    console.error(e);
+    loadErr.value.bottleneck = true;
+  }
 }
 
 async function saveBottleneckStage() {
@@ -309,7 +335,7 @@ async function saveBottleneckStage() {
   try {
     await api.setBottleneck(bottleneckForm.value.stage, bottleneckForm.value.note || null);
     bottleneckMsg.value = t('admin.savedMsg');
-    currentBottleneck.value = await api.getBottleneck();
+    await loadBottleneck();
   } catch (e) {
     bottleneckMsg.value = '✗ ' + e.message;
   } finally {
@@ -325,22 +351,21 @@ async function loadRef(category) {
   refCategory.value = category;
   refLoading.value = true;
   refDocs.value = [];
+  loadErr.value.ref = false;
   try {
     const docs = await api.getReference(category);
     if (seq !== refSeq) return;
     refDocs.value = docs;
   } catch (e) {
     console.error(e);
+    if (seq === refSeq) loadErr.value.ref = true;
   } finally {
     if (seq === refSeq) refLoading.value = false;
   }
 }
 
 onMounted(async () => {
-  await loadData();
-  await loadRef('ai_supply');
-  currentBottleneck.value = await api.getBottleneck().catch(() => null);
-  loadApiKeys();
+  await Promise.all([loadData(), loadRef('ai_supply'), loadBottleneck(), loadApiKeys()]);
 });
 
 // --- 开放API密钥管理（变现基础）---
@@ -350,7 +375,13 @@ const keyTier = ref('free');
 const newKey = ref('');
 
 async function loadApiKeys() {
-  try { apiKeys.value = await api.adminListApiKeys(); } catch { /* 旧后端无此端点时静默 */ }
+  try {
+    apiKeys.value = await api.adminListApiKeys();
+    loadErr.value.keys = false;
+  } catch (e) {
+    console.error(e);
+    loadErr.value.keys = true;
+  }
 }
 
 async function createKey() {
@@ -371,6 +402,7 @@ async function toggleKey(k) {
 </script>
 
 <style scoped>
+.load-error { font-size: var(--fs-md); color: var(--red); display: flex; align-items: center; gap: 8px; }
 .admin-panel { max-width: 800px; }
 .admin-panel h2 { color: var(--text-1); margin-bottom: 24px; }
 

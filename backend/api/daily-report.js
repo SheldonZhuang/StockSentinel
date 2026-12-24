@@ -4,6 +4,7 @@
 // 失败静默跳过——日报是增值内容，不能影响信号主链路
 import axios from 'axios';
 import { saveDailyReport } from '../utils/storage.js';
+import { sendAdminNotice } from '../utils/mailer.js';
 import { resolveModel, isAllowedModel, providerFor } from '../research/models.js';
 
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
@@ -37,16 +38,35 @@ function parseJsonLoose(text) {
   return JSON.parse(cleaned.slice(start, end + 1));
 }
 
+// 日报最终失败时通知管理员，同一数据日只发一次（启动跑、补跑、21:00 任务会重复触发）
+let noticedDate = null;
+async function notifyFailure(date, err) {
+  if (noticedDate === date) return;
+  noticedDate = date;
+  const noCredit = err?.response?.status === 402;
+  await sendAdminNotice(process.env.ADMIN_EMAIL, {
+    tag: '股哨兵日报',
+    subject: noCredit ? 'AI 日报未生成：OpenRouter 额度用尽' : 'AI 日报未生成',
+    lines: [
+      `数据日期 ${date}。信号快照与档位判定不受影响。`,
+      `错误：${String(err?.message || err).slice(0, 300)}`,
+      noCredit ? '请到 openrouter.ai/settings/credits 充值；充值后下一次每日任务会自动恢复。' : '下一次每日任务会自动重试。',
+    ],
+  }).catch(() => {});
+}
+export function _resetReportNotice() { noticedDate = null; }
+
 /**
  * 生成并保存当日日报；成功返回 {zh, en}，任何失败返回 null（不抛）
  * LLM 偶发输出非 JSON（实测 2026-07-17/19/20 三次），失败自动重试一次
  */
 export async function generateDailyReport(payload, attempt = 1) {
   if (!process.env.OPENROUTER_API_KEY || !payload) return null;
-  const pinned = process.env.AI_REPORT_MODEL;
-  const model = pinned && isAllowedModel(pinned) ? pinned : (await resolveModel()).id;
 
   try {
+    // 选模型也在 try 内：它会发网络请求，抛出会让 cron 后面的数据库备份跑不到
+    const pinned = process.env.AI_REPORT_MODEL;
+    const model = pinned && isAllowedModel(pinned) ? pinned : (await resolveModel()).id;
     const p = providerFor(model); // OpenRouter 或 Claude 网关（gateway:前缀）
     const res = await axios.post(p.url, {
       model: p.model,
@@ -78,7 +98,9 @@ export async function generateDailyReport(payload, attempt = 1) {
     return { zh, en };
   } catch (err) {
     console.warn(`[daily-report] generation failed (attempt ${attempt}):`, err?.message || String(err).slice(0, 120));
-    if (attempt < 2) return generateDailyReport(payload, attempt + 1);
+    // 额度用尽重试无意义
+    if (attempt < 2 && err?.response?.status !== 402) return generateDailyReport(payload, attempt + 1);
+    await notifyFailure(payload.dataDate, err);
     return null;
   }
 }

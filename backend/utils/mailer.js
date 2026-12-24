@@ -276,8 +276,28 @@ export async function sendS5ActionAlert(adminEmail, payload) {
  * 信号产品的最大运营风险是"静默停摆"——cron 连续失败时前端只会显示越来越旧的
  * dataDate，用户与管理员都无感知。此邮件把静默失败变成显式告警。
  * 复用 S5 邮件的单收件人重试语义；自身失败只记日志（告警系统不能反过来砸主链路）。
- * @param {object} p - { stage: string, error: string, dataDate?: string }
+ * @param {object} p - { stage, error, dataDate?, snapshotMissing? }
+ *   snapshotMissing：只有确认当日快照没生成时才传 true，正文才会写断档
  */
+export function buildOpsAlertEmail(p) {
+  const title = p.snapshotMissing ? '每日信号更新失败' : '运维通知';
+  const instanceTag = isReplica() ? '（replica 本机实例）' : '';
+  const footer = p.snapshotMissing
+    ? '今日快照未生成，track record 可能出现断档；前端将继续展示旧数据。请检查 Railway 日志与数据源状态。'
+    : '详情见 Railway 日志。';
+  return {
+    subject: `⚠️【股哨兵运维】${p.snapshotMissing ? `${title}：` : ''}${p.stage}`,
+    html: `
+    <div style="font-family: -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px;">
+      <h2 style="color: #b91c1c;">⚠️ ${title}${instanceTag}</h2>
+      <p style="font-size: 14px; color: #222;">环节：<strong>${escapeHtml(p.stage)}</strong></p>
+      <p style="font-size: 13px; color: #444; line-height: 1.7;">详情：${escapeHtml(p.error)}</p>
+      <p style="font-size: 13px; color: #444;">最新快照日期：${escapeHtml(p.dataDate || '未知')}</p>
+      <p style="font-size: 12px; color: #888; margin-top: 16px;">${footer}本邮件仅发送给管理员。</p>
+    </div>`,
+  };
+}
+
 export async function sendOpsAlert(adminEmail, p) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_placeholder') || !adminEmail) {
@@ -285,19 +305,7 @@ export async function sendOpsAlert(adminEmail, p) {
     return { sent: 0, failed: 0 };
   }
   const resend = new Resend(apiKey);
-  const subject = `⚠️【股哨兵运维】每日信号更新失败：${p.stage}`;
-  const instanceTag = isReplica() ? '（replica 本机实例）' : '';
-  const html = `
-    <div style="font-family: -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px;">
-      <h2 style="color: #b91c1c;">⚠️ 每日信号更新失败${instanceTag}</h2>
-      <p style="font-size: 14px; color: #222;">失败环节：<strong>${escapeHtml(p.stage)}</strong></p>
-      <p style="font-size: 13px; color: #444; line-height: 1.7;">错误：${escapeHtml(p.error)}</p>
-      <p style="font-size: 13px; color: #444;">最后一次成功快照日期：${p.dataDate || '未知'}</p>
-      <p style="font-size: 12px; color: #888; margin-top: 16px;">
-        今日快照未生成，track record 将出现断档；前端将继续展示旧数据。
-        请检查 Railway 日志与数据源状态。本邮件仅发送给管理员。
-      </p>
-    </div>`;
+  const { subject, html } = buildOpsAlertEmail(p);
   const from = process.env.RESEND_FROM || 'Stock Sentinel <onboarding@resend.dev>';
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -315,9 +323,9 @@ export async function sendOpsAlert(adminEmail, p) {
 
 /**
  * 通用管理员通知（129号：研究 Agent 预算超限等非"每日信号失败"类告警）。
- * sendOpsAlert 的标题写死"每日信号更新失败"，研究模块的告警不能借用，否则会误导排障方向。
+ * sendOpsAlert 用于信号主链路；研究、日报等增值内容的失败用本函数，标题前缀由 tag 指定。
  * @param {string} adminEmail
- * @param {{subject: string, lines: string[]}} p
+ * @param {{subject: string, lines: string[], tag?: string}} p
  */
 export async function sendAdminNotice(adminEmail, p) {
   const apiKey = process.env.RESEND_API_KEY;
@@ -335,7 +343,7 @@ export async function sendAdminNotice(adminEmail, p) {
     </div>`;
   const from = process.env.RESEND_FROM || 'Stock Sentinel <onboarding@resend.dev>';
   try {
-    await sendOne(resend, { from, to: adminEmail, subject: `【股哨兵研究】${p.subject}`, html });
+    await sendOne(resend, { from, to: adminEmail, subject: `【${p.tag || '股哨兵研究'}】${p.subject}`, html });
     return { sent: 1, failed: 0 };
   } catch (err) {
     console.error('[mailer] admin notice failed:', err.message);

@@ -128,7 +128,10 @@ function dimMetric(key) {
       parts.push(`${t('indicators.short.capex')} ${fmtPct(ind.capexYoY)}${qtr}`);
     }
     // capex指引（前瞻参考）紧跟云Capex：有明确方向的检测结果内联展示（仅方向性记录，none不占位）
-    const dirs = (ind.capexGuidanceRecords || []).filter(g => g.direction && g.direction !== 'none');
+    // 按 symbol 取最新一条（后端可能返回同一公司多条历史记录，不去重会出现重复且方向矛盾）
+    const latestBySymbol = new Map();
+    for (const g of ind.capexGuidanceRecords || []) if (!latestBySymbol.has(g.symbol)) latestBySymbol.set(g.symbol, g);
+    const dirs = [...latestBySymbol.values()].filter(g => g.direction && g.direction !== 'none');
     if (dirs.length) {
       parts.push(`${t('indicators.short.guidance')} ${dirs.map(g => `${g.symbol}${t(`signal.guidanceDirShort.${g.direction}`)}`).join('/')}`);
     }

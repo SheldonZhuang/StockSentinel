@@ -16,6 +16,7 @@
 | 开放API密钥 | 签发/禁用/绑定归属用户 | `GET/POST/PATCH /api/admin/api-keys` |
 | **用户管理与API用量监控（123号）** | 见下文 | `/api/admin/users*`、`/api/admin/endpoint-stats` |
 | 手动备份 | 触发 GitHub 数据库备份验证链路 | `POST /api/admin/backup` |
+| 研究 Agent（129号） | 研究文档采集状态/覆盖矩阵/数据质量；手动触发采集或整轮管线 | `GET /api/admin/research/status`、`POST /api/admin/research/ingest`、`POST /api/admin/research/run` |
 
 ## 用户管理与 API 用量监控（2026-08-15，123号）
 

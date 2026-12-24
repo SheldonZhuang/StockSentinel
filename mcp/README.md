@@ -10,10 +10,12 @@
 |---|---|
 | `get_current_signal` | 当前四档信号（进攻/观望/减仓观望/全面防守）+ 四维状态 + 全部参考指标 |
 | `get_signal_history` | 信号历史存档（公开 track record，最多365天） |
-| `get_ai_chain` | AI产业链六环节资金流向排名 + 卡点 + 泡沫监测 |
+| `get_ai_chain` | AI产业链七环节资金流向排名 + 卡点 + 泡沫监测 |
 | `get_stock_percentile` | 个股/ETF 价格百分位 + 真实 P/E、P/S（SEC EDGAR 口径） |
 | `get_backtest_summary` | 26年回测结论（6场危机捕获 + 8段牛市捕获率 + 策略vs买入持有） |
 | `get_daily_report` | AI 生成的每日中英双语信号解读 |
+| `get_research_note` | 某公司某财季的 SEC 申报结构化研究笔记（每个数字/结论附出处） |
+| `ask_company` | 就一家公司提问，答案只依据其 SEC 申报，逐句附出处（需 API key，free 每日 5 次） |
 
 ## 快速接入（Claude Desktop）
 

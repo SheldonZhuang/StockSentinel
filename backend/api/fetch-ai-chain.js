@@ -186,26 +186,32 @@ export function calcCapexQuarterYoY(quartersBySymbol) {
   const commonKey = companies.map(c => c.latestKey).sort()[0];
 
   // 指定季度桶的四家合计同比；任一公司缺任一期 → 该公司两期同剔
-  const yoyAtKey = key => {
+  const yoyAtKey = (key, restrict = null) => {
     const prevYearKey = shiftQuarterKey(key, -4);
     let sum = 0;
     let prevSum = 0;
     let qtrEnd = null;
+    const included = new Set();
     for (const c of companies) {
+      if (restrict && !restrict.has(c)) continue;
       const cur = c.byBucket.get(key);
       const prev = c.byBucket.get(prevYearKey);
       if (!cur || !prev) continue;
       sum += Math.abs(cur.value);
       prevSum += Math.abs(prev.value);
+      included.add(c);
       if (!qtrEnd || cur.date > qtrEnd) qtrEnd = cur.date;
     }
     if (prevSum === 0) return null;
-    return { yoy: (sum / prevSum - 1) * 100, sum, prevSum, qtrEnd };
+    return { yoy: (sum / prevSum - 1) * 100, sum, prevSum, qtrEnd, included };
   };
 
   const current = yoyAtKey(commonKey);
   if (!current) return { ...NULL_QTR };
-  const prevQtr = yoyAtKey(shiftQuarterKey(commonKey, -1));
+  // 前一季只用"当前季与去年同期都齐全"的那批公司（同一集合），避免两季口径混用拼出 N2 的"连续两季转负"
+  const prevKey = shiftQuarterKey(commonKey, -1);
+  const prevSet = new Set([...current.included].filter(c => c.byBucket.has(prevKey) && c.byBucket.has(shiftQuarterKey(prevKey, -4))));
+  const prevQtr = prevSet.size ? yoyAtKey(prevKey, prevSet) : null;
   return {
     capexQtrYoY: current.yoy,
     capexQtrSum: current.sum,
@@ -376,20 +382,24 @@ export function deriveQuarterlyCapex(facts) {
 export async function fetchCapexSeriesForSymbol(sym) {
   const { cik, concept } = HYPERSCALER_CIK[sym] || {};
   if (!cik) return null;
+  let series = null;
   try {
     const res = await edgarGet(edgarUrl(cik, concept));
-    return deriveQuarterlyCapex(res.data?.units?.USD);
+    // 119号：companyconcept 可能返回 units:{USD:{}} 空对象（不抛错）——空结果同样走 FMP 备源
+    series = deriveQuarterlyCapex(res.data?.units?.USD);
+    if (!series?.length) console.warn(`[fetch-ai-chain] EDGAR capex(${sym}) returned no usable quarters — trying FMP fallback`);
   } catch (err) {
     console.warn(`[fetch-ai-chain] EDGAR capex(${sym}) failed:`, err.message);
-    // FMP capex 已是离散单季值（无需 YTD 差分），映射为同一 {date, capitalExpenditure} 形状；
-    // 免费层250次/天，仅在 EDGAR 失败时按需调用不烧配额。备源也失败返回 null
-    const fb = await fetchCapexFromFmp(sym).catch(() => null);
-    if (fb?.length) {
-      console.log(`[fetch-ai-chain] capex(${sym}) recovered from FMP fallback (${fb.length} quarters)`);
-      return fb;
-    }
-    return null;
   }
+  if (Array.isArray(series) && series.length) return series;
+  // FMP capex 已是离散单季值（无需 YTD 差分），映射为同一 {date, capitalExpenditure} 形状；
+  // 免费层250次/天，仅在 EDGAR 失败/空时按需调用不烧配额。备源也失败返回 null
+  const fb = await fetchCapexFromFmp(sym).catch(() => null);
+  if (fb?.length) {
+    console.log(`[fetch-ai-chain] capex(${sym}) recovered from FMP fallback (${fb.length} quarters)`);
+    return fb;
+  }
+  return null;
 }
 
 /**

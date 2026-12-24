@@ -8,7 +8,7 @@
 // 本文件锁定四件事：
 //   ① 白名单边界：只有货币维/财政维可被事件刷新，行政维与 AI供需维绝不被它改写；
 //   ② 降档守卫：重算比现档更宽松一律不落库；
-//   ③ 只 UPDATE 不 INSERT（调用方持行 id，本引擎只产出 patch）；
+//   ③ 只写今天这一行（当天已有则 UPDATE，否则新建今天行；历史行绝不改写，见 event-refresh-writetarget.test.js）；
 //   ④ 发布检测：只在"参考期前移"时算新发布，回退/缺失都不触发。
 import { describe, it, expect } from 'vitest';
 import {
@@ -209,7 +209,7 @@ describe('dimensionsForIndicators（指标→维度映射）', () => {
 });
 
 describe('buildEventAlertPayload（告警文案）', () => {
-  it('列出维度与档位变化，并说明是就地更新', () => {
+  it('列出维度与档位变化，并说明已生效于当天快照', () => {
     const ev = evaluateEventRefresh({
       macroData: MACRO, policyData: { outlaysChangePct: 9 },
       snapshot: snapshot({ admin_auto_signal: 'tight', admin_signal: 'tight', spx_above_sma10: 0 }),
@@ -222,7 +222,7 @@ describe('buildEventAlertPayload（告警文案）', () => {
     });
     expect(p.stage).toMatch(/联邦月度支出/);
     expect(p.error).toMatch(/财政维 neutral → tight/);
-    expect(p.error).toMatch(/就地更新/);
+    expect(p.error).toMatch(/已生效于 2026-09-17 快照/);
     expect(p.dataDate).toBe('2026-09-17');
   });
 });

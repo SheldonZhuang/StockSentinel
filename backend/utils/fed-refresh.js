@@ -27,7 +27,6 @@ import {
 } from '../utils/storage.js';
 import { fetchMacroData } from '../api/fetch-macro.js';
 import {
-  calcMonetarySignal,
   calcFinalSignal, applyYieldCurveVeto, applyCreditSpreadVeto, applyRealRateVeto,
   applyTrendReentry, applyTrendFloor, applyDowngradeHold,
 } from '../api/signal.js';
@@ -36,7 +35,8 @@ import { sendOpsAlert } from '../utils/mailer.js';
 import { todayET } from '../utils/datetime.js';
 import { getLastFomcDecisionDate, isFomcDecisionDate } from '../config/fomc-meetings.js';
 import { buildFedCoverageStatus, sendFedCoverageAlert } from './fed-coverage.js';
-import { evaluateEventRefresh, buildSnapshotPatch } from './event-refresh.js';
+import { evaluateEventRefresh, buildSnapshotPatch, persistEventPatch, notifySignalTransition } from './event-refresh.js';
+import { insertSnapshotForDate } from './storage.js';
 
 const SEVERITY = { defense: 3, reduce: 2, neutral: 1, attack: 0 };
 const severity = s => SEVERITY[s] ?? 1;
@@ -111,6 +111,7 @@ export async function runFedDecisionRefresh({
   const getLatest = deps.getLatest || getLatestSnapshot;
   const getOverrides = deps.getOverrides || getAllOverrides;
   const updateFields = deps.updateFields || updateSnapshotFields;
+  const insertToday = deps.insertToday || insertSnapshotForDate;
   const alert = deps.alert || sendOpsAlert;
 
   const nowMs = Date.now();
@@ -139,17 +140,19 @@ export async function runFedDecisionRefresh({
   // 注意这里用"最新快照"而非"今天这条"：决议日当晚 21:00 的 cron 若已用过时 FRED 值写了快照，
   // 次日清晨的补跑正好落在 ≤ 快照日 的边界上——由 reconstruct 路径（21:00 完整 cron）覆盖，
   // 本模块不参与改写历史快照（track record 不可篡改）
+  // 决议日优先取 Fed 声明自带的日期：临时/改期会议不在日历里，日历推导值会漏掉即时刷新
+  const decisionDate = macroData.fedDecisionDate ?? macroData.rateDecisionDate;
   const snapDate = snapshot.date;
-  if (!(macroData.rateDecisionDate >= snapDate && macroData.rateDecisionDate <= today)) {
-    return { updated: false, reason: `decision_out_of_range (${macroData.rateDecisionDate} vs snapshot ${snapDate})`, macroData, today };
+  if (!(decisionDate >= snapDate && decisionDate <= today)) {
+    return { updated: false, reason: `decision_out_of_range (${decisionDate} vs snapshot ${snapDate})`, macroData, today };
   }
   // 只在决议"新鲜"时改写（近 7 天内），避免历史决议因 FRED 长期异常而被反复重算
-  const ageDays = Math.floor((Date.parse(today) - Date.parse(macroData.rateDecisionDate)) / 86400000);
+  const ageDays = Math.floor((Date.parse(today) - Date.parse(decisionDate)) / 86400000);
   if (ageDays > 7) return { updated: false, reason: `decision_too_old (${ageDays}d)`, macroData, today };
 
   const overrides = await getOverrides();
   // 走通用事件引擎（128号）：决议只影响货币维，其余维度沿用快照生效值。
-  // 引擎内已含"降档守卫/无变化不写库/只 UPDATE 不 INSERT"三条不变量，
+  // 引擎内已含"降档守卫/无变化不写库/只写今天这一行"三条不变量，
   // 与财政等其他事件型指标共用同一实现，避免两套判定链漂移
   const evaluation = evaluateEventRefresh({
     macroData,
@@ -169,26 +172,31 @@ export async function runFedDecisionRefresh({
 
   // 就地更新今天这条快照：只写货币维/利率组/锁/最终档位，其余字段原样保留——
   // 决议日 14:00 的重算不得覆盖 21:00 采样点的其余（收盘价/产业链/财报）字段语义
-  const written = await updateFields(snapshot.id, {
-    ...buildSnapshotPatch(evaluation, macroData),
-    fred_rate: macroData.currentRate,
-    fred_rate_prev: macroData.prevRate,
-    rate_source: macroData.rateSource,
-    rate_decision_date: macroData.rateDecisionDate,
+  const written = await persistEventPatch({
+    snapshot,
+    patch: {
+      ...buildSnapshotPatch(evaluation, macroData),
+      fred_rate: macroData.currentRate,
+      fred_rate_prev: macroData.prevRate,
+      rate_source: macroData.rateSource,
+      rate_decision_date: decisionDate,
+    },
+    today, updateFields, insertToday, log,
   });
   if (!written) return { updated: false, reason: 'patch_rejected' };
 
-  log(`[fed-refresh] FOMC decision ${macroData.rateDecisionDate}: ${macroData.fedDecisionAction} → monetary=${monetary}, final=${prevEffective}→${finalSignal}`);
+  log(`[fed-refresh] FOMC decision ${decisionDate}: ${macroData.fedDecisionAction} → monetary=${monetary}, final=${prevEffective}→${finalSignal}`);
+  await notifySignalTransition({ snapshot, evaluation, today, deps });
 
   // 运维告警（用户明确要求"一经公布就通知我"）：本模块改变了决策系统档位或货币维时发信。
   // 不依赖订阅者告警链（那只在看板用户订阅时触发），管理员始终收到——
   // 决议日 14:00 的档位变化正是最需要人来复核的场景
-  if (monetary !== snapshot.monetary_signal || finalSignal !== prevEffective) {
+  if (monetary !== snapshot.monetary_signal || finalSignal !== prevEffective || macroData.currentRate !== snapshot.fred_rate) {
     await alert(process.env.ADMIN_EMAIL, {
       stage: `FOMC 决议即时生效（${macroData.rateDecisionDate} ${macroData.fedDecisionAction}）`,
       error: `利率 ${snapshot.fred_rate}% → ${macroData.currentRate}%（Fed 官方声明，FRED 序列尚未更新）`
         + `；货币维 ${snapshot.monetary_signal} → ${monetary}；最终档位 ${prevEffective} → ${finalSignal}`
-        + `；已就地更新 ${macroData.rateDecisionDate} 当天快照，21:00 完整管道会再核一遍`,
+        + `；已生效于 ${today} 快照（${snapshot.date} 的历史行不改写），21:00 完整管道会再核一遍`,
       dataDate: snapshot.date,
     }).catch(() => {});
   }

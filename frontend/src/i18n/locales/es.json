@@ -151,8 +151,8 @@
   "interpret": {
     "title": "Interpretación de la Señal",
     "triggers": "Defensa activada por:",
-    "toAttack": "Hacia ataque (oferta/demanda IA laxa + monetaria/fiscal/administrativa no restrictivas + sin bloqueos + curva de rendimientos del Tesoro de EE. UU. fuera de inversión confirmada + diferencial de crédito sin ampliación brusca):",
-    "allLoose": "Condiciones de ataque cumplidas: oferta/demanda IA laxa (motor activo encendido), monetaria/fiscal/administrativa no restrictivas, sin bloqueos, curva de rendimientos del Tesoro de EE. UU. fuera de inversión confirmada, diferencial de crédito sin ampliación brusca",
+    "toAttack": "Hacia ataque (oferta/demanda IA laxa + monetaria/fiscal/administrativa no restrictivas + sin bloqueos + curva de rendimientos del Tesoro de EE. UU. fuera de inversión confirmada + diferencial de crédito sin ampliación brusca + tipo real no profundamente restrictivo: tipo oficial − PCE recortado 12M <1,5 %):",
+    "allLoose": "Condiciones de ataque cumplidas: oferta/demanda IA laxa (motor activo encendido), monetaria/fiscal/administrativa no restrictivas, sin bloqueos, curva de rendimientos del Tesoro de EE. UU. fuera de inversión confirmada, diferencial de crédito sin ampliación brusca, tipo real no profundamente restrictivo (tipo oficial − PCE recortado 12M <1,5 %)",
     "yieldCurveOk": "Curva de rendimientos del Tesoro de EE. UU. fuera de inversión confirmada",
     "realRateOk": "Tipo real no profundamente restrictivo (<1,5 %)",
     "locksOk": "Sin bloqueo de recesión activo",
@@ -326,11 +326,17 @@
     "ko": "한국어"
   },
   "error": {
-    "fetchFailed": "Error al cargar, mostrando datos en caché",
+    "fetchFailed": "Error al cargar los datos. Inténtalo de nuevo.",
     "loginFailed": "Email o contraseña inválidos",
     "registerFailed": "Registro fallido",
     "loadFailed": "Error al cargar",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "sessionExpired": "La sesión ha caducado. Vuelve a iniciar sesión.",
+    "tooMany": "Demasiadas solicitudes. Inténtalo más tarde.",
+    "accountDisabled": "Esta cuenta está desactivada.",
+    "emailTaken": "Este correo ya está registrado. Inicia sesión.",
+    "emailReserved": "Este correo no se puede registrar.",
+    "passwordShort": "La contraseña debe tener al menos 8 caracteres."
   },
   "aiChain": {
     "title": "Flujo de Capital de la Cadena IA",
@@ -437,7 +443,8 @@
     "trackRecord": "Historial de señales — Stock Sentinel",
     "login": "Iniciar sesión — Stock Sentinel",
     "admin": "Administración — Stock Sentinel",
-    "research": "Notas de investigación"
+    "research": "Notas de investigación",
+    "notFound": "Página no encontrada — Stock Sentinel"
   },
   "home": {
     "loginCta": "Inicie sesión para gestionar su lista y activar alertas por correo"
@@ -473,6 +480,33 @@
       "guidance_check": "Frente a la guía",
       "changes": "Cambios",
       "risks": "Riesgos"
+    },
+    "noNote": "Aún no hay nota de investigación para este trimestre.",
+    "listSep": ", ",
+    "zhOnly": "El texto de la nota solo está en chino. Las cifras y citas de los informes están en su versión original; el navegador puede traducir la página.",
+    "metrics": {
+      "revenue": "Ingresos",
+      "revenue_usd": "Ingresos (USD)",
+      "cost_of_revenue": "Coste de ventas",
+      "gross_profit": "Beneficio bruto",
+      "rnd": "Gasto en I+D",
+      "operating_income": "Resultado operativo",
+      "net_income": "Beneficio neto",
+      "eps_diluted": "BPA diluido",
+      "operating_cash_flow": "Flujo de caja operativo",
+      "capex": "Capex (inmovilizado)",
+      "free_cash_flow": "Flujo de caja libre (operativo − capex)",
+      "gross_margin": "Margen bruto",
+      "operating_margin": "Margen operativo",
+      "net_margin": "Margen neto",
+      "segment": "Ingresos por segmento",
+      "product": "Ingresos por producto",
+      "geo": "Ingresos por región"
     }
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "desc": "El enlace puede estar obsoleto o mal escrito.",
+    "home": "Volver al inicio"
   }
 }

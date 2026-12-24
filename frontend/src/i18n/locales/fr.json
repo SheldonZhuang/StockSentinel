@@ -151,8 +151,8 @@
   "interpret": {
     "title": "Interprétation du Signal",
     "triggers": "Défense déclenchée par :",
-    "toAttack": "Vers l'attaque (offre/demande IA accommodante + monétaire/fiscale/administrative non resserrées + aucun verrou + courbe des taux du Trésor US hors inversion confirmée + écart de crédit sans élargissement brutal) :",
-    "allLoose": "Conditions d'attaque réunies : offre/demande IA accommodante (moteur actif enclenché), monétaire/fiscale/administrative non resserrées, aucun verrou, courbe des taux du Trésor US hors inversion confirmée, écart de crédit sans élargissement brutal",
+    "toAttack": "Vers l'attaque (offre/demande IA accommodante + monétaire/fiscale/administrative non resserrées + aucun verrou + courbe des taux du Trésor US hors inversion confirmée + écart de crédit sans élargissement brutal + taux réel non profondément restrictif : taux directeur − PCE tronquée 12M <1,5 %):",
+    "allLoose": "Conditions d'attaque réunies : offre/demande IA accommodante (moteur actif enclenché), monétaire/fiscale/administrative non resserrées, aucun verrou, courbe des taux du Trésor US hors inversion confirmée, écart de crédit sans élargissement brutal, taux réel non profondément restrictif (taux directeur − PCE tronquée 12M <1,5 %)",
     "yieldCurveOk": "Courbe des taux du Trésor US hors inversion confirmée",
     "realRateOk": "Taux réel non profondément restrictif (<1,5 %)",
     "locksOk": "Aucun verrou de récession actif",
@@ -326,11 +326,17 @@
     "ko": "한국어"
   },
   "error": {
-    "fetchFailed": "Échec du chargement, affichage des données en cache",
+    "fetchFailed": "Échec du chargement des données. Veuillez réessayer.",
     "loginFailed": "Email ou mot de passe invalide",
     "registerFailed": "Inscription échouée",
     "loadFailed": "Échec du chargement",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "sessionExpired": "Session expirée. Veuillez vous reconnecter.",
+    "tooMany": "Trop de requêtes. Réessayez plus tard.",
+    "accountDisabled": "Ce compte est désactivé.",
+    "emailTaken": "Cet e-mail est déjà enregistré. Connectez-vous.",
+    "emailReserved": "Cet e-mail ne peut pas être utilisé.",
+    "passwordShort": "Le mot de passe doit contenir au moins 8 caractères."
   },
   "aiChain": {
     "title": "Flux Financier de la Chaîne IA",
@@ -437,7 +443,8 @@
     "trackRecord": "Historique des signaux — Stock Sentinel",
     "login": "Connexion — Stock Sentinel",
     "admin": "Administration — Stock Sentinel",
-    "research": "Notes de recherche"
+    "research": "Notes de recherche",
+    "notFound": "Page introuvable — Stock Sentinel"
   },
   "home": {
     "loginCta": "Connectez-vous pour gérer votre liste et activer les alertes e-mail"
@@ -473,6 +480,33 @@
       "guidance_check": "Par rapport aux prévisions",
       "changes": "Évolutions",
       "risks": "Risques"
+    },
+    "noNote": "Aucune note de recherche pour ce trimestre pour l'instant.",
+    "listSep": ", ",
+    "zhOnly": "Le texte de la note est disponible uniquement en chinois. Les chiffres et citations des dépôts sont dans leur version originale ; votre navigateur peut traduire la page.",
+    "metrics": {
+      "revenue": "Chiffre d'affaires",
+      "revenue_usd": "Chiffre d'affaires (USD)",
+      "cost_of_revenue": "Coût des ventes",
+      "gross_profit": "Marge brute",
+      "rnd": "Dépenses de R&D",
+      "operating_income": "Résultat d'exploitation",
+      "net_income": "Résultat net",
+      "eps_diluted": "BPA dilué",
+      "operating_cash_flow": "Flux de trésorerie d'exploitation",
+      "capex": "Investissements (immobilisations)",
+      "free_cash_flow": "Flux de trésorerie disponible (exploitation − investissements)",
+      "gross_margin": "Taux de marge brute",
+      "operating_margin": "Marge d'exploitation",
+      "net_margin": "Marge nette",
+      "segment": "CA par segment",
+      "product": "CA par produit",
+      "geo": "CA par région"
     }
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "desc": "Le lien est peut-être obsolète ou mal saisi.",
+    "home": "Retour à l'accueil"
   }
 }

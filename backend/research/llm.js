@@ -125,10 +125,14 @@ export async function chat(o) {
   if (!PRICES[model]) throw new Error(`model ${model} has no price entry; refusing to call without a budget estimate`);
   if (!o.maxTokens) throw new Error('maxTokens is required'); // 不设时 OpenRouter 按模型上限预扣，免费额度账户直接 402
 
-  // 最坏情况：输入按字符/3 估 token（英文约 4 字符/token，偏保守），输出按 maxTokens
-  const inChars = o.messages.reduce((n, m) => n + String(m.content ?? '').length + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0)
-    + (o.tools ? JSON.stringify(o.tools).length : 0);
-  const worst = estimateCost(model, Math.ceil(inChars / 3), o.maxTokens);
+  // 最坏情况：非 ASCII 字符（中文等）按 1 字≈1 token，ASCII 按 4 字符/token；输出按 maxTokens。
+  // 原实现统一按 3 字符/token，中文提示（ask/wiki/自检返喂）低估约 3 倍，可能单次突破预算上限
+  const estTokens = str => { let n = 0; for (const ch of String(str)) n += ch.codePointAt(0) > 127 ? 1 : 0.25; return n; };
+  const inTokens = Math.ceil(
+    o.messages.reduce((n, m) => n + estTokens(m.content ?? '') + (m.tool_calls ? estTokens(JSON.stringify(m.tool_calls)) : 0), 0)
+    + (o.tools ? estTokens(JSON.stringify(o.tools)) : 0)
+  );
+  const worst = estimateCost(model, inTokens, o.maxTokens);
   const reason = checkBudget(o.pool, worst, { evalRunId: o.evalRunId });
   if (reason) {
     await alertBudget(o.pool, reason);

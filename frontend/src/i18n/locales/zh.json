@@ -151,8 +151,8 @@
   "interpret": {
     "title": "信号解读",
     "triggers": "防守触发：",
-    "toAttack": "距进攻条件（AI供需=宽松 + 货币/财政/行政不收紧 + 无锁 + 美债收益率曲线未处倒挂确认期 + 信用利差未急剧走阔）：",
-    "allLoose": "进攻条件成立：AI供需宽松（主动引擎发动），货币/财政/行政均不收紧，无锁，美债收益率曲线未处倒挂确认期，信用利差未急剧走阔",
+    "toAttack": "距进攻条件（AI供需=宽松 + 货币/财政/行政不收紧 + 无锁 + 美债收益率曲线未处倒挂确认期 + 信用利差未急剧走阔 + 实际利率未深度限制：政策利率−12M截尾PCE<1.5%）：",
+    "allLoose": "进攻条件成立：AI供需宽松（主动引擎发动），货币/财政/行政均不收紧，无锁，美债收益率曲线未处倒挂确认期，信用利差未急剧走阔，实际利率未深度限制（政策利率−12M截尾PCE<1.5%）",
     "yieldCurveOk": "美债收益率曲线未处倒挂确认期",
     "realRateOk": "实际利率未达深度限制（<1.5%）",
     "locksOk": "无衰退锁激活",
@@ -333,11 +333,17 @@
     "ko": "한국어"
   },
   "error": {
-    "fetchFailed": "数据加载失败，显示上次缓存数据",
+    "fetchFailed": "数据加载失败，请重试",
     "loginFailed": "邮箱或密码错误",
     "registerFailed": "注册失败，请重试",
     "loadFailed": "加载失败",
-    "retry": "重试"
+    "retry": "重试",
+    "sessionExpired": "登录已过期，请重新登录",
+    "tooMany": "请求过于频繁，请稍后再试",
+    "accountDisabled": "账号已停用",
+    "emailTaken": "该邮箱已注册，请直接登录",
+    "emailReserved": "该邮箱不能用于注册",
+    "passwordShort": "密码至少 8 位"
   },
   "aiChain": {
     "title": "AI产业链资金流向",
@@ -437,7 +443,8 @@
     "trackRecord": "信号存档 Track Record — 股哨兵",
     "login": "登录 — 股哨兵",
     "admin": "后台管理 — 股哨兵",
-    "research": "公司研究笔记"
+    "research": "公司研究笔记",
+    "notFound": "页面不存在 — 股哨兵"
   },
   "home": {
     "loginCta": "登录后可管理自选股、开启信号邮件提醒"
@@ -473,6 +480,33 @@
       "guidance_check": "对照管理层指引",
       "changes": "变化",
       "risks": "风险点"
+    },
+    "noNote": "该季度暂无研究笔记。",
+    "listSep": "、",
+    "zhOnly": "正文为中文。",
+    "metrics": {
+      "revenue": "营业收入",
+      "revenue_usd": "营业收入（美元）",
+      "cost_of_revenue": "营业成本",
+      "gross_profit": "毛利",
+      "rnd": "研发费用",
+      "operating_income": "营业利润",
+      "net_income": "净利润",
+      "eps_diluted": "稀释每股收益",
+      "operating_cash_flow": "经营活动现金流",
+      "capex": "资本开支（购置物业与设备）",
+      "free_cash_flow": "自由现金流（经营现金流 − 资本开支）",
+      "gross_margin": "毛利率",
+      "operating_margin": "营业利润率",
+      "net_margin": "净利率",
+      "segment": "分部收入",
+      "product": "产品线收入",
+      "geo": "地区收入"
     }
+  },
+  "notFound": {
+    "title": "页面不存在",
+    "desc": "链接可能已失效，或地址输入有误。",
+    "home": "返回首页"
   }
 }

@@ -1,0 +1,28 @@
+// 管理面板：区块加载失败显示提示和重试，不伪装成"暂无记录"
+import { describe, it, expect, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { createI18n } from 'vue-i18n';
+
+vi.mock('../src/api/client.js', () => ({ api: {
+  getAdminSignals: vi.fn(), getAdminHistory: vi.fn(), getReference: vi.fn(), getBottleneck: vi.fn(), adminListApiKeys: vi.fn(),
+} }));
+import { api } from '../src/api/client.js';
+import AdminPanel from '../src/components/AdminPanel.vue';
+import zh from '../src/i18n/locales/zh.json';
+
+const i18n = createI18n({ legacy: false, locale: 'zh', messages: { zh } });
+
+describe('AdminPanel 加载失败', () => {
+  it('五个区块各自提示，重试成功后消失', async () => {
+    for (const f of Object.values(api)) f.mockRejectedValue(new Error('HTTP 500'));
+    const w = mount(AdminPanel, { global: { plugins: [i18n] } });
+    await flushPromises();
+    expect(w.findAll('.load-error')).toHaveLength(5);
+    expect(w.text()).not.toContain('暂无记录');
+    api.getAdminSignals.mockResolvedValue(null);
+    api.getAdminHistory.mockResolvedValue([]);
+    await w.find('.load-error button').trigger('click');
+    await flushPromises();
+    expect(w.findAll('.load-error')).toHaveLength(3);
+  });
+});

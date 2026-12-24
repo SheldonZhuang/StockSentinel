@@ -367,7 +367,7 @@ onMounted(load);
   margin-top: 8px;
   font-size: var(--fs-xs);
 }
-.guidance-label { color: var(--text-4); }
+.guidance-label { color: var(--text-4); display: inline-flex; align-items: center; min-height: 28px; padding: 4px 0; }
 .guidance-card {
   padding: 6px 10px;
   border-radius: 8px;

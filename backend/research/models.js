@@ -8,7 +8,7 @@
 // 只用 Claude 与 Grok（用户 2026-11-22，白名单取代 10-21 只拦 DeepSeek / GLM 的黑名单）：OpenRouter 只放行
 // anthropic/ 与 x-ai/ 开头的模型，网关只放行 claude-；MiniMax、Qwen、DeepSeek、GLM 等其他厂商任何路径都不放行。
 // "最新"不写死：OpenRouter 按 /models 的 created 取；网关按 /v1/models 的版本号取。每个候选先发 max_tokens=5 的探测，
-// 403/404/503/区域受限就换下一个；结果缓存 24 小时。
+// 402（额度用尽）/403/404/503/区域受限就换下一个；结果缓存 24 小时。
 import axios from 'axios';
 
 const OR_BASE = 'https://openrouter.ai/api/v1';
@@ -78,7 +78,7 @@ export async function probe(id) {
   } catch (err) {
     const status = err?.response?.status;
     const msg = err?.response?.data?.error?.message || err.message;
-    if ([401, 403, 404, 503].includes(status) || /region|not available|no available channel|没有可用/i.test(msg)) return { ok: false, reason: `${status} ${String(msg).slice(0, 80)}` };
+    if ([401, 402, 403, 404, 503].includes(status) || /region|not available|no available channel|没有可用/i.test(msg)) return { ok: false, status, reason: `${status} ${String(msg).slice(0, 80)}` };
     throw err;
   }
 }
@@ -112,6 +112,7 @@ export async function resolveModel({ force = false, prefer = 'claude' } = {}) {
   }
   if (prefer === 'grok') candidates = candidates.filter(c => c.family === 'grok');
   const tried = [];
+  let outOfCredit = false;
   for (const c of candidates) {
     const p = await probe(c.id);
     if (p.ok) {
@@ -121,8 +122,12 @@ export async function resolveModel({ force = false, prefer = 'claude' } = {}) {
       return value;
     }
     tried.push({ id: c.id, reason: p.reason });
+    if (p.status === 402) outOfCredit = true;
   }
-  throw new Error(`no model available: ${tried.map(t => `${t.id} (${t.reason})`).join('; ') || 'no candidates'}`);
+  const err = new Error(`no model available: ${tried.map(t => `${t.id} (${t.reason})`).join('; ') || 'no candidates'}`);
+  // 带上 402：wiki.js / agent.js 据此立即停，不逐份重试
+  if (outOfCredit) err.response = { status: 402 };
+  throw err;
 }
 
 /** 只在 OpenRouter 上选（需要 OpenRouter 专有功能时用，如 web 检索插件）：Claude 优先、不行就 Grok */

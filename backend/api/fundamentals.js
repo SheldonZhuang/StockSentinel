@@ -166,6 +166,4 @@ export async function prewarmFundamentals(symbols) {
 
 export function clearFundamentalsCache() {
   fundamentalsCache.clear();
-  cikMap = null;
-  cikMapAt = 0;
 }

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'url';
 import { buildSignalPayload, buildAiChainPayload } from './payloads.js';
 import { fetchStockData } from './fetch-stocks.js';
 import { getSnapshotHistory, getLatestDailyReport } from '../utils/storage.js';
-import { rateLimit, takeAskQuota } from './public.js';
+import { rateLimit, takeAskQuota, refundAskQuota } from './public.js';
 import { askCompany, getNote } from '../research/ask.js';
 import { ipRateLimit } from '../utils/ip-rate-limit.js';
 import { recordCall } from '../utils/usage-log.js';
@@ -26,7 +26,7 @@ const asText = payload => ({
 });
 
 function buildServer(usageMeta = {}) {
-  const server = new McpServer({ name: 'stock-sentinel', version: '1.1.0' });
+  const server = new McpServer({ name: 'stock-sentinel', version: '1.1.1' });
 
   server.tool(
     'get_current_signal',
@@ -60,7 +60,7 @@ function buildServer(usageMeta = {}) {
 
   server.tool(
     'get_ai_chain',
-    '获取AI产业链资金流向状态：六个环节（AI大模型→云厂商→AI芯片→存储/光模块→设备封装→电力）按30天相对SPY强弱的排名、当前市场隐含的卡点环节、以及泡沫监测三指标（模型调用量趋势/云厂商资本开支/半导体产出同比，按现金流向排序）。',
+    '获取AI产业链资金流向状态：七个环节（AI大模型→云厂商→AI芯片→存储→光模块→设备封装→电力）按30天相对SPY强弱的排名、当前市场隐含的卡点环节、以及泡沫监测三指标（模型调用量趋势/云厂商资本开支/半导体产出同比，按现金流向排序）。',
     {},
     async () => asText(await buildAiChainPayload())
   );
@@ -129,9 +129,13 @@ function buildServer(usageMeta = {}) {
       if (denied) return asText({ error: denied.error, message: denied.message });
       try {
         const out = await askCompany(ticker, question);
+        if (out.refused) refundAskQuota(usageMeta);
         return asText(out.refused ? { error: 'refused', message: out.refused } : out);
       } catch (err) {
-        if (err?.name === 'BudgetExceededError') return asText({ error: 'budget_exhausted', message: 'ask is paused for this month (budget cap reached)' });
+        if (err?.name === 'BudgetExceededError') {
+          refundAskQuota(usageMeta);
+          return asText({ error: 'budget_exhausted', message: 'ask is paused for this month (budget cap reached)' });
+        }
         throw err;
       }
     }

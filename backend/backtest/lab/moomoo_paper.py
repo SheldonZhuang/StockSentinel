@@ -473,11 +473,13 @@ def plan_h22(b, s, today, spot, bid, ask, funding):
     if margin_call:
         target = 1.0
     drift = abs(cur - target) >= H22_STEP - 1e-9
-    if not (drift or funding or not h.get('started') or margin_call):
+    # 上一轮没成交齐（pending）→ 只要偏离目标就继续补单，不受 0.1 倍偏离门槛阻挡（用户 2026-11-11：当天执行到位）
+    must_trade = bool(h.get('pending')) and abs(cur - target) > 1e-9
+    if not (drift or funding or must_trade or not h.get('started') or margin_call):
         return [('H22_WAIT', f'H22 不调仓：TQQQ 20 日波动 {vol:.0%} → 目标 {target:.1f} 倍，当前 {cur:.2f} 倍（偏离 < {H22_STEP} 倍）')]
     want = math.floor(equity * target / (ask if target * equity > pos_v else bid))
     d = want - int(h['shares'])
-    why = '追保强平' if margin_call else ('建仓' if not h.get('started') else ('定投' if funding else '偏离目标'))
+    why = '追保强平' if margin_call else ('建仓' if not h.get('started') else ('定投' if funding else ('补单' if must_trade and not drift else '偏离目标')))
     if d == 0:
         return [('H22_WAIT', f'H22 {why}：目标 {target:.1f} 倍，股数已对上')]
     return [('H22_TRADE', f"H22 {why}：TQQQ 20 日波动 {vol:.0%} → 目标 {target:.1f} 倍（当前 {cur:.2f} 倍），{'买' if d > 0 else '卖'} {abs(d)} 股", d, target, vol)]

@@ -92,7 +92,7 @@ export function scheduleUserDataBackup(delayMs = 60000) {
   if (userBackupTimer) return;
   userBackupTimer = setTimeout(() => {
     userBackupTimer = null;
-    backupDatabase().catch(() => {});
+    backupDatabase().then(r => { if (r?.ok === false) console.warn('[backup] user-data backup failed:', r.error); }).catch(() => {});
   }, delayMs);
   userBackupTimer.unref?.(); // 不阻止进程退出
 }
@@ -119,10 +119,18 @@ export async function restoreDatabaseIfMissing() {
   if (fs.existsSync(DB_PATH)) return { skipped: true, reason: 'db file exists' };
   try {
     const url = `${API}/repos/${repo}/contents/backups/latest.db`;
-    const res = await axios.get(url, { headers: headers(), timeout: 60000 });
-    const b64 = res.data?.content;
-    if (!b64) return { skipped: true, reason: 'no latest.db in backup repo' };
-    let buf = Buffer.from(b64.replace(/\n/g, ''), 'base64');
+    // GitHub Contents API 对 >1 MB 文件在 JSON 里不返回 content（encoding:"none"）——
+    // 2026-12-24 前这里直接当"无备份"以空库启动，2026-12 的库已 2.4 MB。
+    // 有 content 用 base64；没有则用 raw 媒体类型取二进制（大小不限）
+    const meta = await axios.get(url, { headers: headers(), timeout: 60000 });
+    let buf;
+    if (meta.data?.content) {
+      buf = Buffer.from(String(meta.data.content).replace(/\n/g, ''), 'base64');
+    } else {
+      const raw = await axios.get(url, { headers: { ...headers(), Accept: 'application/vnd.github.raw+json' }, responseType: 'arraybuffer', timeout: 120000 });
+      buf = Buffer.from(raw.data);
+    }
+    if (!buf?.length) return { skipped: true, reason: 'no latest.db in backup repo' };
     // 加密备份先解密（明文旧备份原样通过）；密钥缺失/错误 → fail-open 空库启动
     try {
       buf = decryptBackupIfNeeded(buf);

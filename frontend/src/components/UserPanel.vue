@@ -12,6 +12,9 @@
         <button class="key-btn" @click="loadUsers(1)">{{ $t('admin.users.search') }}</button>
       </div>
       <div v-if="loading" class="loading">{{ $t('signal.loading') }}</div>
+      <div v-else-if="usersError" class="load-error" role="alert">⚠️ {{ $t('error.loadFailed') }}
+        <button type="button" class="key-btn small" @click="loadUsers(page)">{{ $t('error.retry') }}</button>
+      </div>
       <table v-else-if="users.length" class="key-table">
         <thead>
           <tr>
@@ -90,6 +93,9 @@
                   </div>
                 </div>
                 <div v-if="detailLoading" class="loading">{{ $t('signal.loading') }}</div>
+                <div v-else-if="detailError" class="load-error" role="alert">⚠️ {{ $t('error.loadFailed') }}
+        <button type="button" class="key-btn small" @click="loadDetail(u)">{{ $t('error.retry') }}</button>
+      </div>
                 <template v-else-if="detail">
                   <!-- 按日调用量 -->
                   <div class="detail-block">
@@ -155,7 +161,10 @@
         </div>
       </div>
       <p class="hint">{{ $t('admin.users.endpointStatsHint') }}</p>
-      <table class="history-table" v-if="endpointStats.length">
+      <div v-if="statsError" class="load-error" role="alert">⚠️ {{ $t('error.loadFailed') }}
+        <button type="button" class="key-btn small" @click="loadStats">{{ $t('error.retry') }}</button>
+      </div>
+      <table class="history-table" v-else-if="endpointStats.length">
         <thead>
           <tr>
             <th>{{ $t('admin.users.colEndpoint') }}</th><th>{{ $t('admin.users.colChannel') }}</th>
@@ -191,12 +200,14 @@ const page = ref(1);
 const pageSize = ref(50);
 const search = ref('');
 const loading = ref(false);
+const usersError = ref(false);
 
 // 与后端 TIER_DAILY_LIMITS 同值仅作展示（权威值在 public.js，429 响应会给真实上限）
 const TIER_LIMITS = { free: 250, pro: 10000 };
 
 async function loadUsers(p = 1) {
   loading.value = true;
+  usersError.value = false;
   try {
     const res = await api.adminListUsers(search.value.trim(), p);
     users.value = res.users;
@@ -205,6 +216,7 @@ async function loadUsers(p = 1) {
     pageSize.value = res.pageSize;
   } catch (e) {
     console.error(e);
+    usersError.value = true;
   } finally {
     loading.value = false;
   }
@@ -300,6 +312,7 @@ const detail = ref(null);
 const detailDays = ref(30);
 const detailChannel = ref('');
 const detailLoading = ref(false);
+const detailError = ref(false);
 let detailSeq = 0; // 请求序号守卫（同 AdminPanel refSeq 模式）：快速切换筛选时只采纳最后一次
 
 function toggleExpand(u) {
@@ -312,12 +325,14 @@ function toggleExpand(u) {
 async function loadDetail(u) {
   const seq = ++detailSeq;
   detailLoading.value = true;
+  detailError.value = false;
   try {
     const res = await api.adminUserUsage(u.id, { days: detailDays.value, channel: detailChannel.value });
     if (seq !== detailSeq) return;
     detail.value = res;
   } catch (e) {
     console.error(e);
+    if (seq === detailSeq) detailError.value = true;
   } finally {
     if (seq === detailSeq) detailLoading.value = false;
   }
@@ -340,10 +355,16 @@ function barHeight(count) {
 // --- 全局功能热度 ---
 const endpointStats = ref([]);
 const statsDays = ref(30);
+const statsError = ref(false);
 
 async function loadStats() {
-  try { endpointStats.value = await api.adminEndpointStats(statsDays.value); }
-  catch (e) { console.error(e); }
+  try {
+    endpointStats.value = await api.adminEndpointStats(statsDays.value);
+    statsError.value = false;
+  } catch (e) {
+    console.error(e);
+    statsError.value = true;
+  }
 }
 
 onMounted(() => {
@@ -353,6 +374,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.load-error { font-size: var(--fs-md); color: var(--red); display: flex; align-items: center; gap: 8px; }
 .user-panel { max-width: 1100px; }
 
 .section { background: var(--bg-card); border: 1px solid var(--border-2); border-radius: 10px; padding: 16px; margin-bottom: 16px; }

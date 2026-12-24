@@ -8,6 +8,18 @@ import { daysAgoET, todayET } from '../utils/datetime.js';
 const FRED_BASE = 'https://api.stlouisfed.org/fred/series/observations';
 const { FRED_SERIES, RATE_LOOKBACK_DAYS, BALANCE_SHEET_LOOKBACK_DAYS, BALANCE_SHEET_WINDOW_DAYS } = cfg;
 
+/**
+ * H.4.1 发布日：参考周三的次日（周四）；周四是联邦假日时顺延到周五。
+ * 会落在周四的联邦假日只有感恩节（11月第4个周四）与五个固定日期假日，其余都在周一。
+ */
+export function h41ReleaseDate(periodDate) {
+  const thursday = addDays(periodDate, 1);
+  const md = thursday.slice(5);
+  const thanksgiving = md >= '11-22' && md <= '11-28' && new Date(`${thursday}T00:00:00Z`).getUTCDay() === 4;
+  const fixedHoliday = ['01-01', '06-19', '07-04', '11-11', '12-25'].includes(md);
+  return thanksgiving || fixedHoliday ? addDays(thursday, 1) : thursday;
+}
+
 function addDays(dateStr, n) {
   const d = new Date(dateStr + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + n);
@@ -414,9 +426,9 @@ export async function fetchMacroData() {
     // 避免只落 console.warn 无人知晓、货币方向判定静默退化
     fomcCalendarStaleWarning,
 
-    // 资产负债表：H.4.1 每周四发布，对应上周三数据，发布日 = 参考周三 + 1天
+    // 资产负债表：H.4.1 每周四发布，对应上周三数据，发布日 = 参考周三 + 1天（周四是联邦假日则顺延到周五）
     balanceSheetPeriodDate,
-    balanceSheetReleaseDate: balanceSheetPeriodDate ? addDays(balanceSheetPeriodDate, 1) : null,
+    balanceSheetReleaseDate: balanceSheetPeriodDate ? h41ReleaseDate(balanceSheetPeriodDate) : null,
     balanceSheetStatus: deriveBalanceSheetStatus(currentBalanceSheet, prevBalanceSheet),
 
     corePcePeriodDate,

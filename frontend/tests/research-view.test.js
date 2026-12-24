@@ -71,6 +71,16 @@ describe('ResearchView', () => {
     expect(api.researchNote).toHaveBeenLastCalledWith('MSFT', undefined);
   });
 
+  it('单篇笔记加载失败：保留公司列表并可重试', async () => {
+    api.researchNote.mockRejectedValueOnce(Object.assign(new Error('HTTP 500'), { status: 500 }));
+    const w = await mountView();
+    await flushPromises();
+    expect(w.findAll('.tabs')[0].text()).toContain('MSFT');
+    await w.find('[role="alert"] button').trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('营业收入');
+  });
+
   it('没有笔记时显示空状态', async () => {
     api.researchNotes.mockResolvedValue({ notes: [] });
     const w = await mountView();

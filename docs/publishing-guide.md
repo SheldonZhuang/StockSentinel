@@ -117,7 +117,7 @@
    注："从GSC导入"实测报 we didn't find any sites from GSC——GSC 未先完成验证或账号不一致时导入为空
 
 3. ✅ **RapidAPI 已上架公开**（2026-08-16）：https://rapidapi.com/SheldonZhuang/api/stock-sentinel
-   Finance 分类 / 6 端点（OpenAPI 导入）/ Base URL 指向 Railway `/v1` / 三档定价
+   Finance 分类 / 上架时 6 端点（OpenAPI 导入；现规范已有 10 个，平台需重新导入）/ Base URL 指向 Railway `/v1` / 三档定价
    BASIC $0（25/日）· PRO $9.99（10,000/日）· ULTRA $49.99（300,000/月）。
    端到端已验证：网关匿名转发按 IP 走后端免费配额；按 RapidAPI 订阅者区分配额
    （把网关代理密钥签发绑定为 pro key）留待量起来再做（listing-materials.md ② 注）

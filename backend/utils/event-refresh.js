@@ -18,7 +18,8 @@
 // 因此本引擎的定位：给"事件型"指标提供统一的即时落地路径，而不是把全部指标都实时化。
 //
 // 三条不变量（与决议日实现完全一致，均为历次审查的教训）：
-//   ① **只更新既有快照行，绝不 INSERT**——track record 采样点不可被污染；
+//   ① **只写今天这一行**——当天已有快照就 UPDATE；当天还没有（决议日 14:05 时最新行是昨天的）
+//      就复制昨日行新建今天一行（2026-12-24 修复：此前改写昨天的行，污染 track record 并吞掉 S5 指令）；
 //   ② **降档守卫**：重算结果比现生效档更宽松时一动不动，等 21:00 完整管道定性；
 //      （方向单侧化 = 最坏情况"该防守没防守"变成"该宽松没宽松"，后者可容忍）
 //   ③ **任何外部失败都降级为"等今晚 21:00"**，绝不让新源成为判定链的单点故障。
@@ -28,18 +29,18 @@
 // 只写受该事件影响的维度，不触碰 evening-only 字段。
 
 import {
-  getLatestSnapshot, getAllOverrides, updateSnapshotFields,
+  getLatestSnapshot, getAllOverrides, updateSnapshotFields, insertSnapshotForDate, getAlertSubscribers,
 } from './storage.js';
 import {
-  calcMonetarySignal, calcFiscalSignal, calcAdminSignal, calcAiSupplySignal,
+  resolveMonetarySignal, calcFiscalSignal, calcAdminSignal, calcAiSupplySignal,
   deriveAiSupplySubSignals, calcFinalSignal,
   applyYieldCurveVeto, applyCreditSpreadVeto, applyRealRateVeto,
-  applyTrendReentry, applyTrendFloor, applyDowngradeHold,
+  applyTrendReentry, applyTrendFloor, applyDowngradeHold, detectSignalChanges,
 } from '../api/signal.js';
 import { computeLocks } from '../api/locks.js';
-import { fetchMacroData } from '../api/fetch-macro.js';
+import { fetchMacroData, isRateDecisionPending } from '../api/fetch-macro.js';
 import { fetchPolicyData } from '../api/fetch-policy.js';
-import { sendOpsAlert } from './mailer.js';
+import { sendOpsAlert, sendS5ActionAlert, sendSignalAlert } from './mailer.js';
 import { todayET } from './datetime.js';
 
 const SEVERITY = { defense: 3, reduce: 2, neutral: 1, attack: 0 };
@@ -71,17 +72,20 @@ export function evaluateEventRefresh({
 }) {
   if (!snapshot) return { apply: false, reason: 'no_snapshot' };
 
-  // 货币维（联邦基金利率）：Fed 声明源在决议日顶替 FRED 滞后值
-  const monetary = dimensions.includes('monetary')
-    ? calcMonetarySignal(macroData)
-    : (snapshot.monetary_auto_signal || snapshot.monetary_signal);
-  // 财政维（联邦支出 TTM 实际同比）：BEA/财政部月度发布
-  const fiscal = dimensions.includes('fiscal')
-    ? calcFiscalSignal(policyData)
-    : (snapshot.fiscal_auto_signal || snapshot.fiscal_signal);
-  // 行政维与 AI供需维不在事件型白名单内，沿用快照生效值
-  const admin = snapshot.admin_auto_signal || snapshot.admin_signal;
-  const aiSupply = snapshot.ai_supply_auto_signal || snapshot.ai_supply_signal;
+  // 货币维（联邦基金利率）：Fed 声明源在决议日顶替 FRED 滞后值。
+  // 与每日 cron 同口径的两个护栏（2026-12-24）：①缺数处理走 resolveMonetarySignal（加息不受资产负债表
+  // 缺数影响）；②决议日 FRED 台阶未落地的窗口（isRateDecisionPending）沿用快照，
+  // 否则"暂停"会被误判成宽松（09-16 事故的另一条路径）
+  const monetaryUsable = dimensions.includes('monetary') && macroData?.currentRate != null
+    && !isRateDecisionPending({ macroData, prevSnapshot: snapshot, today });
+  const monetary = monetaryUsable ? resolveMonetarySignal(macroData, snapshot).signal : snapshot.monetary_signal;
+  // 财政维（联邦支出 TTM 实际同比）：BEA/财政部月度发布；人工 override 优先
+  const fiscalUsable = dimensions.includes('fiscal') && policyData?.outlaysChangePct != null;
+  const fiscalAuto = fiscalUsable ? calcFiscalSignal(policyData) : undefined;
+  const fiscal = fiscalUsable ? (overrides?.fiscal?.signal || fiscalAuto) : snapshot.fiscal_signal;
+  // 行政维与 AI供需维不在事件型白名单内：人工 override 优先（与 cron 同口径），否则沿用快照自动判定
+  const admin = overrides?.administrative?.signal || snapshot.admin_auto_signal || snapshot.admin_signal;
+  const aiSupply = overrides?.aiSupply?.signal || snapshot.ai_supply_auto_signal || snapshot.ai_supply_signal;
 
   const locks = computeLocks(macroData, snapshot, overrides, today);
 
@@ -120,21 +124,25 @@ export function evaluateEventRefresh({
   // 无实质变化则不写库（避免无意义 IO 与告警）
   const finalSignal = hold.signal;
   const dimChanged = (dimensions.includes('monetary') && monetary !== snapshot.monetary_signal)
-    || (dimensions.includes('fiscal') && fiscal !== snapshot.fiscal_signal);
-  if (!dimChanged && finalSignal === prevEffective) {
+    || (fiscalAuto !== undefined && fiscal !== snapshot.fiscal_signal);
+  // 方向没变但数值变了（例如已是收紧时再加息 25bp）也要写：否则网页到 21:00 前仍显示旧利率
+  const valueChanged = (monetaryUsable && snapshot.fred_rate != null && macroData.currentRate !== snapshot.fred_rate)
+    || (fiscalUsable && !!snapshot.fiscal_period_date && policyData.fiscalPeriodDate > snapshot.fiscal_period_date);
+  if (!dimChanged && !valueChanged && finalSignal === prevEffective) {
     return { apply: false, reason: 'no_change', monetary, fiscal };
   }
 
   return {
     apply: true,
-    monetary, fiscal, finalSignal, locks,
+    monetary, fiscal, fiscalAuto, finalSignal, locks,
     pendingSince: hold.pendingSince, pendingCandidate: hold.pendingCandidate,
+    monetaryUsable, fiscalInputs: fiscalUsable ? policyData : null,
     changedInputs,
   };
 }
 
 /**
- * 落库：把评估结果写进既有的当天快照行（只 UPDATE，绝不 INSERT）。
+ * 落库：把评估结果写进当天快照行（当天已有则 UPDATE；当天没有则按 patch 新建今天一行，历史行不改写）。
  * 只写事件影响的列；其余字段原样保留，维持 21:00 采样点的语义完整性。
  */
 export function buildSnapshotPatch(evaluation, macroData) {
@@ -145,10 +153,28 @@ export function buildSnapshotPatch(evaluation, macroData) {
   };
   if (evaluation.monetary !== undefined) patch.monetary_signal = evaluation.monetary;
   if (evaluation.fiscal !== undefined) patch.fiscal_signal = evaluation.fiscal;
+  if (evaluation.fiscalAuto !== undefined) patch.fiscal_auto_signal = evaluation.fiscalAuto;
+  // 判定所依据的数值与判定一起落库，网页上的数字和档位才对得上
+  if (evaluation.monetaryUsable) {
+    patch.fred_rate = macroData.currentRate;
+    patch.fred_rate_prev = macroData.prevRate;
+    patch.rate_source = macroData.rateSource ?? 'fred';
+    if (macroData.rateDecisionDate) patch.rate_decision_date = macroData.rateDecisionDate;
+  }
+  if (evaluation.fiscalInputs) {
+    const p = evaluation.fiscalInputs;
+    patch.fiscal_outlays_ttm = p.outlaysTtm ?? null;
+    patch.fiscal_outlays_ttm_prev = p.outlaysTtmPrev ?? null;
+    patch.fiscal_outlays_change_pct = p.outlaysChangePct;
+    if (p.fiscalPeriodDate) patch.fiscal_period_date = p.fiscalPeriodDate;
+    if (p.fiscalReleaseDate) patch.fiscal_release_date = p.fiscalReleaseDate;
+  }
   if (evaluation.locks) {
     patch.sahm_lock_active = evaluation.locks.sahmLockActive ? 1 : 0;
     patch.reactive_adjustment_lock_active = evaluation.locks.reactiveAdjustmentLockActive ? 1 : 0;
     patch.reactive_adjustment_lock_trigger_bp = evaluation.locks.reactiveAdjustmentLockTriggerBp;
+    patch.sahm_lock_since = evaluation.locks.sahmLockSince ?? null;
+    patch.reactive_adjustment_lock_since = evaluation.locks.reactiveAdjustmentLockSince ?? null;
   }
   return patch;
 }
@@ -230,6 +256,7 @@ export async function runEventDrivenRefresh({ today = todayET(), deps = {}, labe
   const getLatest = deps.getLatest || getLatestSnapshot;
   const getOverrides = deps.getOverrides || getAllOverrides;
   const updateFields = deps.updateFields || updateSnapshotFields;
+  const insertToday = deps.insertToday || insertSnapshotForDate;
   const alert = deps.alert || sendOpsAlert;
   const log = deps.log || console.log;
 
@@ -264,8 +291,11 @@ export async function runEventDrivenRefresh({ today = todayET(), deps = {}, labe
   });
   if (!evaluation.apply) return { updated: false, reason: evaluation.reason, changed, dimensions };
 
-  const written = await updateFields(snapshot.id, buildSnapshotPatch(evaluation, macroData));
+  const written = await persistEventPatch({
+    snapshot, patch: buildSnapshotPatch(evaluation, macroData), today, updateFields, insertToday, log,
+  });
   if (!written) return { updated: false, reason: 'patch_rejected', changed };
+  await notifySignalTransition({ snapshot, evaluation, today, deps });
 
   const payload = buildEventAlertPayload({
     evaluation, snapshot, macroData, today,
@@ -297,9 +327,79 @@ export function buildEventAlertPayload({ evaluation, snapshot, macroData, eventL
   return {
     stage: `${eventLabel}（${today}）`,
     error: `${bits.join('；') || '维度取值已更新'}；`
-      + `已就地更新 ${snapshot.date} 当天快照（不新增采样点），21:00 完整管道会再核一遍。`
+      + `已生效于 ${today} 快照（${snapshot.date} 的历史行不改写），21:00 完整管道会再核一遍。`
       + (evaluation.changedInputs?.length
         ? `触发输入：${evaluation.changedInputs.map(c => c.label).join('、')}。` : ''),
     dataDate: snapshot.date,
   };
+}
+
+/**
+ * 写库目标选择（2026-12-24 修复）：只改今天这一行。最新快照不是今天（决议日 14:05 时
+ * 当天 21:00 快照尚未生成，最新行是昨天的）→ 新建今天的行，绝不改写历史行。
+ */
+export async function persistEventPatch({ snapshot, patch, today, updateFields, insertToday, log = () => {} }) {
+  if (snapshot.date === today) return updateFields(snapshot.id, patch);
+  if (snapshot.date > today) return 0;
+  const n = await insertToday(snapshot.id, today, patch);
+  if (n) log(`[event-refresh] 最新快照是 ${snapshot.date}：新建 ${today} 快照行（历史行不改写）`);
+  return n;
+}
+
+/**
+ * 事件刷新改变了档位/维度时，补发每日 cron 会发的两类通知（否则 21:00 cron 读到的
+ * prevSnapshot 已是刷新后的行，detectSignalChanges 与 S5 边界判断看不到这次变化）：
+ *   ① 进入/退出全面防守 → S5 执行指令邮件（命门指令）
+ *   ② 订阅者信号变更告警
+ */
+export async function notifySignalTransition({ snapshot, evaluation, today, deps = {} }) {
+  const prevFinal = snapshot.final_signal ?? null;
+  const newFinal = evaluation.finalSignal;
+  const opsAlert = deps.alert || sendOpsAlert;
+  const s5Alert = deps.s5Alert || sendS5ActionAlert;
+  const getSubs = deps.getSubscribers || getAlertSubscribers;
+  const signalAlert = deps.signalAlert || sendSignalAlert;
+  if (process.env.ADMIN_EMAIL && prevFinal !== newFinal) {
+    const entered = newFinal === 'defense' && prevFinal !== 'defense';
+    const exited = prevFinal === 'defense' && newFinal !== 'defense';
+    if (entered || exited) {
+      const r = await s5Alert(process.env.ADMIN_EMAIL, {
+        kind: entered ? 'enterDefense' : 'exitDefense', from: prevFinal ?? '—', to: newFinal, dataDate: today,
+      }).catch(err => { console.warn('[event-refresh] S5 action email failed:', err.message); return { failed: 1 }; });
+      if (r?.failed) {
+        await opsAlert(process.env.ADMIN_EMAIL, {
+          stage: `S5执行指令邮件发送失败（${entered ? '应卖出' : '应买回'}，请立即查看S5执行台）`,
+          error: `档位 ${prevFinal} → ${newFinal}`, dataDate: today,
+        }).catch(() => {});
+      }
+    }
+  }
+  const monetary = evaluation.monetary ?? snapshot.monetary_signal;
+  const fiscal = evaluation.fiscal ?? snapshot.fiscal_signal;
+  const locks = evaluation.locks || {};
+  const changes = detectSignalChanges(snapshot, {
+    finalSignal: newFinal, monetary, fiscal,
+    admin: snapshot.admin_signal, aiSupply: snapshot.ai_supply_signal,
+    sahmLockActive: !!locks.sahmLockActive, reactiveAdjustmentLockActive: !!locks.reactiveAdjustmentLockActive,
+    reactiveAdjustmentLockTriggerBp: locks.reactiveAdjustmentLockTriggerBp ?? null,
+  });
+  if (!changes.length) return;
+  const subscribers = await getSubs().catch(() => []);
+  if (!subscribers.length) return;
+  await signalAlert(subscribers, {
+    finalSignal: newFinal, changes,
+    details: {
+      monetary, fiscal, admin: snapshot.admin_signal, aiSupply: snapshot.ai_supply_signal,
+      fiscalOutlaysChangePct: snapshot.fiscal_outlays_change_pct,
+      epuTradePercentile: snapshot.epu_trade_percentile,
+      epuDailyPercentile: snapshot.epu_daily_percentile,
+      oilChange30dPct: snapshot.oil_change_30d_pct,
+      oilLevelLow: snapshot.oil_level_low == null ? null : !!snapshot.oil_level_low,
+      semiIpYoy: snapshot.semi_ip_yoy,
+      modelUsageTrendPct: snapshot.model_usage_trend_pct,
+      capexYoY: snapshot.capex_yoy,
+      rateChangeBp: locks.rateDiffBp,
+      sahmValue: snapshot.sahm_value,
+    },
+  }).catch(err => console.warn('[event-refresh] subscriber alert failed:', err.message));
 }

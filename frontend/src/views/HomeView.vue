@@ -31,7 +31,7 @@
         </div>
       </div>
       <div class="panel">
-        <MacroPanel :signal="signal" />
+        <MacroPanel :signal="signal" :signal-error="signalError" />
       </div>
     </div>
 

@@ -27,7 +27,20 @@ export const i18n = createI18n({
   messages: { zh, en, fr, de, es, ja, ko },
 });
 
+export const LOCALE_TAGS = { zh: 'zh-CN', en: 'en', fr: 'fr', de: 'de', es: 'es', ja: 'ja', ko: 'ko' };
+
+/** 同步 <html lang> 与 og:locale（读屏、翻译工具、分享卡片都按它判断语言） */
+export function applyDocumentLang(lang) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = LOCALE_TAGS[lang] || 'en';
+  const og = document.querySelector('meta[property="og:locale"]');
+  if (og) og.setAttribute('content', (LOCALE_TAGS[lang] || 'en').replace('-', '_'));
+}
+
 export function setLocale(lang) {
   i18n.global.locale.value = lang;
   localStorage.setItem('locale', lang);
+  applyDocumentLang(lang);
 }
+
+applyDocumentLang(i18n.global.locale.value);

@@ -1,6 +1,6 @@
 <template>
   <div class="macro-panel">
-    <div v-if="!signal" class="loading">{{ $t('signal.loading') }}</div>
+    <div v-if="!signal" class="loading">{{ signalError ? $t('error.fetchFailed') : $t('signal.loading') }}</div>
     <template v-else>
       <!-- 参考指标明细：按策略主线分组（AI供需 → 货币 → 财政 → 行政） -->
       <div class="indicators-section">
@@ -53,6 +53,7 @@ import { useI18n } from 'vue-i18n';
 
 const props = defineProps({
   signal: { type: Object, default: null },
+  signalError: { type: Boolean, default: false },
 });
 
 // hover-only title 在触屏/键盘上不可达：点击/回车/空格切换内联展开（120号 a11y）
@@ -346,6 +347,7 @@ const groups = computed(() => {
 .indicator-block { display: flex; flex-direction: column; gap: 2px; }
 .indicator-block[role='button'] { cursor: pointer; }
 /* 点击展开的提示块：与 title 同文，触屏/键盘可达 */
+.indicator-block[role='button'] { padding: 6px 0; min-height: 28px; }
 .hint-expand {
   font-size: var(--fs-xs);
   color: var(--text-3);

@@ -14,6 +14,8 @@
       </button>
     </div>
 
+    <div v-if="actionError" class="wl-error">⚠️ {{ actionError }}</div>
+
     <!-- 日期区间选择 -->
     <div class="date-range-row">
       <input type="date" v-model="startDate" class="date-input" />
@@ -105,6 +107,7 @@ const SORT_OPTIONS = [
 ];
 
 const newSymbol = ref('');
+const actionError = ref('');
 const loading = ref(true);
 const loadError = ref(false); // 116号修复：接口故障不再伪装成"暂无自选股"
 const showHints = ref(false); // 指标说明展开态（a11y：title 的触屏可达替代入口）
@@ -169,29 +172,40 @@ async function loadWatchlist() {
   }
 }
 
+function describeError(e) {
+  if (e?.status === 401) return i18n.global.t('error.sessionExpired');
+  if (e?.status === 429) return i18n.global.t('error.tooMany');
+  return e?.message || String(e);
+}
+
 async function addStock() {
   const sym = newSymbol.value.trim().toUpperCase();
   if (!sym) return;
+  actionError.value = '';
   try {
     await api.addToWatchlist(sym);
     newSymbol.value = '';
     await loadWatchlist();
   } catch (e) {
-    alert(e.message);
+    actionError.value = describeError(e);
   }
 }
 
 async function removeStock(symbol) {
+  actionError.value = '';
   try {
     await api.removeFromWatchlist(symbol);
     stocks.value = stocks.value.filter(s => s.symbol !== symbol);
   } catch (e) {
-    alert(e.message);
+    actionError.value = describeError(e);
   }
 }
 
 async function addPreset(symbols) {
-  await Promise.allSettled(symbols.map(s => api.addToWatchlist(s)));
+  actionError.value = '';
+  const results = await Promise.allSettled(symbols.map(s => api.addToWatchlist(s)));
+  const failed = results.filter(r => r.status === 'rejected');
+  if (failed.length) actionError.value = `${describeError(failed[0].reason)} (${failed.length}/${symbols.length})`;
   await loadWatchlist();
 }
 
@@ -207,6 +221,7 @@ onMounted(loadWatchlist);
 </script>
 
 <style scoped>
+.wl-error { color: #f87171; font-size: var(--fs-sm, 13px); margin: 6px 0; }
 .watchlist-panel { display: flex; flex-direction: column; gap: 12px; }
 
 .add-row { display: flex; gap: 8px; }

@@ -257,6 +257,13 @@ def run_h23(s, today, monthly, init, log, append_log, save_state, submit=True, f
                 r = trade_all(b, h['code'], int(abs(h['qty'])), TrdSide.SELL if h['qty'] > 0 else TrdSide.BUY, 'H23 roll close', append_log)
                 short |= r['filled'] < abs(h['qty'])
                 _fill(h, r, -1 if h['qty'] > 0 else 1); fills.append(r); save_state(s)
+                if h['qty']:
+                    # 换月只平掉一部分（2026-12-24 修复）：本轮到此为止，下一轮继续先平旧合约。
+                    # 否则下面的 want 计算会拿旧合约代码继续下单，d>0 时反而买入即将到期要换掉的合约
+                    short = True
+                    acts.append(f"H23 换月未完成：旧合约 {h['code']} 仍余 {h['qty']:g} 张，本轮不再交易，下一轮继续平旧换新")
+                    save_state(s)
+                    return acts, fills
         code = h['code'] if h['code'] and h['qty'] else (nxt if today >= (datetime.fromisoformat(expiry_of(cur)) - timedelta(days=ROLL_DAYS)).strftime('%Y-%m-%d') else cur)
         vol = b.qqq_vol20(today)
         lev = min(CAP, TARGET_VOL / vol)

@@ -18,6 +18,10 @@ async function request(path, options = {}) {
   if (!res.ok) {
     const err = new Error((data !== PARSE_FAIL && data?.error) || `HTTP ${res.status}`);
     err.status = res.status; // 让调用方能区分 401（token失效）与网络/服务端故障
+    if (res.status === 401 && token) {
+      // 登录态在使用中过期：通知 auth store 清 token（避免界面仍显示已登录、操作静默失败）
+      window.dispatchEvent(new CustomEvent('auth-expired'));
+    }
     throw err;
   }
   if (data === PARSE_FAIL) {

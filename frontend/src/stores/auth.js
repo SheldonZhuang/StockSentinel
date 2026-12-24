@@ -37,6 +37,13 @@ async function register(email, password) {
   user.value = await api.getMe();
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('auth-expired', () => {
+    localStorage.removeItem('token');
+    user.value = null;
+  });
+}
+
 function logout() {
   localStorage.removeItem('token');
   user.value = null;

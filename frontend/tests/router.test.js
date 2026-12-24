@@ -73,4 +73,29 @@ describe('router auth guard', () => {
     await router.isReady();
     expect(router.currentRoute.value.path).toBe('/');
   });
+
+  it('unknown path shows the 404 page and is marked noindex; leaving restores home meta', async () => {
+    document.head.innerHTML = '<meta name="description" content="home desc">';
+    vi.resetModules();
+    const router = await buildRouter();
+    router.push('/no-such-page');
+    await router.isReady();
+    expect(router.currentRoute.value.path).toBe('/no-such-page');
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+    await router.push('/');
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+    expect(document.querySelector('meta[name="description"]').getAttribute('content')).toBe('home desc');
+  });
+
+  it('switching language updates the document title', async () => {
+    vi.resetModules();
+    const router = await buildRouter();
+    const { setLocale } = await import('../src/i18n/index.js');
+    setLocale('zh');
+    router.push('/track-record');
+    await router.isReady();
+    setLocale('en');
+    await new Promise(r => setTimeout(r, 0));
+    expect(document.title).toBe('Track Record — Stock Sentinel');
+  });
 });

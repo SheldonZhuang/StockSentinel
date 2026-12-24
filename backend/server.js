@@ -13,13 +13,13 @@ import { fetchPolicyData } from './api/fetch-policy.js';
 import { fetchAiChainData } from './api/fetch-ai-chain.js';
 import chainCfg from './config/ai-chain.config.js';
 import {
-  calcMonetarySignal,
   calcFinalSignal,
   calcFiscalSignal,
   calcAdminSignal,
   calcAiSupplySignal,
   deriveAiSupplySubSignals,
   deriveSubSignals,
+  resolveMonetarySignal,
   calcLockActive,
   detectSignalChanges,
   applyYieldCurveVeto,
@@ -54,7 +54,8 @@ import { todayET, daysAgoET } from './utils/datetime.js';
 import { asyncRoute } from './utils/async-route.js';
 import { buildSignalPayload, buildAiChainPayload } from './api/payloads.js';
 import { computeLocks } from './api/locks.js';
-import { initCatchUp, maybeCatchUp } from './utils/catch-up.js';
+import { initCatchUp, maybeCatchUp, isFinalSnapshot, etParts } from './utils/catch-up.js';
+import { checkFomcCalendar } from './utils/fomc-calendar-check.js';
 import { researchEnabled, runResearchPipeline } from './research/pipeline.js';
 import { getNote as getResearchNote, listNotes as listResearchNotes } from './research/ask.js';
 import { runFedDecisionRefresh, isFedRefreshCoolingDown, checkFedDecisionCoverage } from './utils/fed-refresh.js';
@@ -100,6 +101,8 @@ app.use('/api', cors({
   origin: allowedOrigins,
 }));
 app.use(express.json({ limit: '256kb' })); // 限制请求体，防超大 JSON 打满内存
+// Express 5 无请求体时 req.body 是 undefined，路由里解构会抛 TypeError 变成 500；补成空对象走正常的 400 校验
+app.use('/api', (req, res, next) => { req.body ??= {}; next(); });
 
 // 内部 /api 保底限流（120号）：CORS 白名单只约束浏览器，脚本/AI 客户端可直打 /api/signal
 // 等只读路由绕开 /v1 的 keyless 25/日与付费 key 体系（与"/mcp batch 绕过限流"同构，这次
@@ -269,6 +272,15 @@ app.post('/api/unsubscribe', handleUnsubscribe);
 // 重入护栏（2026-07-30 审查修复）：启动跑与 21:00 cron 可能重叠（部署恰在 20:5x、
 // 或 LLM/行情链路拖长数分钟），并发跑会读到同一 prevSnapshot → 变更告警双发
 let dailyUpdateRunning = false;
+
+// 告警用：最新快照日期，以及今天的快照是否缺失（读库失败按缺失处理；
+// 21:00 之后只有临时行/早快照也算缺失）
+async function snapshotStatus() {
+  const row = await getLatestSnapshot().catch(() => null);
+  const missing = row?.date !== todayET() || (etParts().hour >= 21 && !isFinalSnapshot(row));
+  return { dataDate: row?.date, snapshotMissing: missing };
+}
+
 async function runDailyUpdate() {
   if (dailyUpdateRunning) {
     console.warn('[cron] previous daily update still running, skipping this trigger');
@@ -293,9 +305,9 @@ async function runDailyUpdateInner() {
     // 静默停摆是信号产品最大运营风险：FRED 挂=当日快照不生成=track record 断档，
     // 必须显式告警管理员（告警自身失败只记日志，不砸主链路）
     await sendOpsAlert(process.env.ADMIN_EMAIL, {
-      stage: 'FRED宏观数据拉取（当日快照未生成）',
+      stage: 'FRED宏观数据拉取',
       error: err.message,
-      dataDate: (await getLatestSnapshot().catch(() => null))?.date,
+      ...(await snapshotStatus()),
     }).catch(() => {});
     return;
   }
@@ -311,6 +323,13 @@ async function runDailyUpdateInner() {
       error: macroData.fomcCalendarStaleWarning,
       dataDate: today,
     }).catch(() => {});
+  }
+
+  // 每天拿 Fed 官网日历核对本地 DECISION_DATES：官方改期/新增年度日程时主动告警，
+  // 不再等到日历过期 70 天才发现（2027 年 12 月会议改期到 11 月就是这样漏掉的）
+  if ((process.env.INSTANCE_ROLE || 'primary') !== 'replica') {
+    checkFomcCalendar({ today, alert: p => sendOpsAlert(process.env.ADMIN_EMAIL, { ...p, dataDate: today }) })
+      .catch(err => console.warn('[fomc-calendar] check failed (non-fatal):', err.message));
   }
 
   // 127b：决议结果覆盖检查——日历说今天是 FOMC 决议日，却没取到 Fed 声明、FRED 台阶也没落地
@@ -340,8 +359,8 @@ async function runDailyUpdateInner() {
   // 货币维 stale-keep（2026-07-30 审查修复，L5）：FRED 返回 200+空观测（不抛错）时
   // currentRate=null 会让货币维静默转 neutral、无声解除收紧——与其他三维的 stale-keep
   // 语义对齐：数据缺失日沿用上一快照判定
-  const monetaryStale = macroData.currentRate == null && !!prevSnapshot?.monetary_signal;
-  const monetary = monetaryStale ? prevSnapshot.monetary_signal : calcMonetarySignal(macroData);
+  // 2026-12-24：资产负债表（WALCL）单路缺失时只对它沿用旧方向，加息照常判收紧（见 resolveMonetarySignal）
+  const { signal: monetary, stale: monetaryStale } = resolveMonetarySignal(macroData, prevSnapshot);
 
   // 财政/行政/AI供需自动判定（内部各维度独立容错，永不 throw）
   const policyData = await fetchPolicyData();
@@ -730,13 +749,19 @@ async function runDailyUpdateInner() {
   }
 
   // 数据库备份到 GitHub 私有仓库（收费产品数据兜底；未配环境变量则跳过）
-  await backupDatabase();
+  const backup = await backupDatabase();
+  if (backup.ok === false) {
+    await sendOpsAlert(process.env.ADMIN_EMAIL, { stage: '数据库备份失败', error: backup.error, dataDate: today }).catch(() => {});
+  }
 }
 
 // 统一错误中间件：asyncRoute 捕获的异常在此收口为 500，而不是 unhandledRejection 崩溃进程
 app.use((err, req, res, next) => {
-  console.error(`[api] ${req.method} ${req.path} failed:`, err.message);
   if (res.headersSent) return next(err);
+  // 4xx 客户端错误（坏 JSON、空 body 等）按原状态码返回，不伪装成 500 让客户端误以为服务端故障
+  const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status < 500) return res.status(status).json({ error: 'bad request' });
+  console.error(`[api] ${req.method} ${req.path} failed:`, err.message);
   res.status(500).json({ error: 'internal server error' });
 });
 
@@ -745,13 +770,14 @@ app.use((err, req, res, next) => {
 // FRED 美东凌晨维护窗口（此前 06:00 UTC=美东1-2点正撞上，7/25 大面积超时空窗的根因）。
 // timezone 钉美东本地时钟，夏令时自动切换（EDT=北京次日09:00，EST=10:00）；
 // cron 回调兜底 catch，防止未处理 rejection 终止进程
-const alertCronFailure = (source, err) => {
+const alertCronFailure = async (source, err) => {
   // 只打 message+stack，不打完整 err 对象：axios 错误对象携带 config.url（FRED api_key 在
   // query 里），整对象落日志等于把密钥写进平台日志
   console.error(`[${source}] daily update failed:`, err?.stack || err?.message || String(err));
-  sendOpsAlert(process.env.ADMIN_EMAIL, {
-    stage: `${source} 未捕获异常（当日快照可能未生成）`,
+  await sendOpsAlert(process.env.ADMIN_EMAIL, {
+    stage: `${source} 未捕获异常`,
     error: err?.message || String(err),
+    ...(await snapshotStatus()),
   }).catch(() => {});
 };
 

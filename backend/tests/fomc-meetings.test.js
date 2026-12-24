@@ -19,16 +19,20 @@ describe('getLastFomcDecisionDate', () => {
   });
 });
 
-describe('getLastFomcDecisionDate 2027 日历（126号录入 Fed 2025-09-05 新闻稿）', () => {
+describe('getLastFomcDecisionDate 2027 日历（Fed 修订稿：11-17，无 12-08）', () => {
   it('2027-01-27 会议当天返回该日期', () => {
     expect(getLastFomcDecisionDate('2027-01-27')).toBe('2027-01-27');
   });
   it('2027 年中两次会议之间返回较早一次', () => {
     expect(getLastFomcDecisionDate('2027-07-01')).toBe('2027-06-09');
   });
-  it('2027-12-08 之后到 2028-01-26 之间仍返回 2027-12-08（间隔49天，不触发70天耗尽护栏）', () => {
+  it('2027 修订后的 11-17 决议日已收录（12-08 是已取消的旧暂定日期）', () => {
+    expect(getLastFomcDecisionDate('2027-11-17')).toBe('2027-11-17');
+    expect(getLastFomcDecisionDate('2027-12-08')).toBe('2027-11-17');
+  });
+  it('2027-11-17 之后到 2028-01-26 之间仍返回 2027-11-17（69天，不触发70天耗尽护栏）', () => {
     const warned = [];
-    expect(getLastFomcDecisionDate('2028-01-25', m => warned.push(m))).toBe('2027-12-08');
+    expect(getLastFomcDecisionDate('2028-01-25', m => warned.push(m))).toBe('2027-11-17');
     expect(warned).toEqual([]);
   });
   it('日历耗尽时触发 onStale 回调（126号运维告警钩子）', () => {

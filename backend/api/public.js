@@ -259,6 +259,13 @@ export function takeAskQuota(meta = {}) {
   return null;
 }
 
+/** 退还一次 ask 额度（拒答 / 预算耗尽等未真正调用 LLM 的情况） */
+export function refundAskQuota(meta = {}) {
+  const e = askUsage.get(meta.identifier);
+  const day = new Date().toISOString().slice(0, 10);
+  if (e && e.day === day && e.count > 0) askUsage.set(meta.identifier, { day, count: e.count - 1 });
+}
+
 // GET /v1/research/notes — 有线上笔记的公司与财季
 router.get('/research/notes', asyncRoute(async (req, res) => {
   res.json(withDisclaimer({ notes: await listNotes() }));
@@ -278,10 +285,10 @@ router.post('/research/ask', express.json({ limit: '4kb' }), asyncRoute(async (r
   const { ticker, question } = req.body || {};
   try {
     const out = await askCompany(ticker, question);
-    if (out.refused) return res.status(400).json({ error: 'refused', message: out.refused });
+    if (out.refused) { refundAskQuota(req.usageMeta); return res.status(400).json({ error: 'refused', message: out.refused }); }
     res.json(withDisclaimer(out));
   } catch (err) {
-    if (err?.name === 'BudgetExceededError') return res.status(503).json({ error: 'budget_exhausted', message: 'ask is paused for this month (budget cap reached)' });
+    if (err?.name === 'BudgetExceededError') { refundAskQuota(req.usageMeta); return res.status(503).json({ error: 'budget_exhausted', message: 'ask is paused for this month (budget cap reached)' }); }
     throw err;
   }
 }));

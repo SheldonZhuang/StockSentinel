@@ -8,7 +8,7 @@
 > only — never investment advice. 仅供研究参考，不构成投资建议。
 
 Stock Sentinel answers one question: is now an attack window or a defense window for US equities?
-Signal tiers: attack (进攻) / watch (观望) / reduce (减仓观望) / defense (全面防守).
+Signal tiers: attack (进攻) / neutral (观望) / reduce (减仓观望) / defense (全面防守).
 Attack requires asymmetric AND logic (AI supply-demand loose + no dimension tight + three veto
 gates on yield-curve inversion, credit-spread widening, real rates); defense fires on OR logic.
 Recession locks (Sahm rule, ≥50bp reactive rate moves) force defense. Downgrades need a 30-day
@@ -25,7 +25,7 @@ confirmation window; upgrades to defense are immediate.
   https://raw.githubusercontent.com/SheldonZhuang/StockSentinel/main/skills/stock-sentinel/SKILL.md
 - Smithery config committed at repo root (smithery.yaml); MCP Registry name: io.github.SheldonZhuang/stock-sentinel
 
-### Endpoints (all under /v1, GET, JSON, X-API-Key header optional)
+### Endpoints (all under /v1, JSON, X-API-Key header optional; GET except POST /research/ask)
 
 - /signal — current 4-tier signal with all four dimensions, veto gates, locks, reference indicators
 - /signal/history?limit=90 — daily signal archive (public track record)

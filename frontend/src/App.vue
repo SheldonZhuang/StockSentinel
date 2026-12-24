@@ -154,6 +154,10 @@ onMounted(() => auth.init());
   font-size: var(--fs-md);
   color: var(--text-3);
   transition: color 0.2s;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
 }
 .nav-link:hover { color: var(--text-1); }
 
@@ -172,6 +176,13 @@ onMounted(() => auth.init());
   max-width: 1200px;
   margin: 0 auto;
   padding: 24px 20px;
+}
+
+/* 触屏设备：所有可点控件至少 44px 高（鼠标环境保持紧凑排版） */
+@media (pointer: coarse) {
+  button, select, input:not([type='checkbox']):not([type='radio']) { min-height: 44px; }
+  button { min-width: 44px; }
+  summary { padding-block: 14px; } /* 不用 flex：会丢掉展开三角 */
 }
 
 @media (max-width: 600px) {
