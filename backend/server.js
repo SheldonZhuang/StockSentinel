@@ -243,7 +243,7 @@ app.get('/api/track-record/corrections', asyncRoute(async (req, res) => {
       const fs = await import('fs');
       const path = await import('path');
       const { fileURLToPath } = await import('url');
-      const p = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data/track-record-corrections.json');
+      const p = path.join(path.dirname(fileURLToPath(import.meta.url)), 'config/track-record-corrections.json');
       trackCorrectionsCache = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : { corrections: [] };
     } catch (err) {
       console.warn('[track-record] corrections load failed:', err.message);

@@ -1,6 +1,6 @@
 # 公开 Track Record 更正留痕
 
-> 网站 `/track-record` 页面与 `GET /api/track-record/corrections` 同源读取 `backend/data/track-record-corrections.json`。
+> 网站 `/track-record` 页面与 `GET /api/track-record/corrections` 同源读取 `backend/config/track-record-corrections.json`。
 > 对外表述统一为「每日归档、更正留痕」，不再使用「不可篡改」。
 
 | 日期 | 更正日期 | 更正前 | 更正后 | 原因 |

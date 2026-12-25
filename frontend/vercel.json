@@ -6,7 +6,7 @@
       "destination": "https://stocksentinel-production-55ed.up.railway.app/api/$1"
     },
     {
-      "source": "/:page(track-record|research|login|admin)",
+      "source": "/:page(track-record|research|pricing|login|admin)",
       "destination": "/index.html"
     }
   ],
