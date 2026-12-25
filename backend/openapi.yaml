@@ -22,7 +22,7 @@ info:
     indicators.finalDowngradePendingSince 非空表示正处等待期（期间沿用上一档）。
 
     **鉴权**：请求头 `X-API-Key`。无 key 可试用（每日25次/IP）。
-    档位：free 250次/日，pro 10000次/日。获取 key：联系管理员。
+    档位：free 250次/日，Pro 10,000次/日，Builder 50,000次/日，Enterprise 100,000次/日（付费档订阅到期自动降为 free）。获取 key：网站 /pricing 订阅或联系管理员。
     pro 配额与订阅有效期挂钩：订阅到期后自动按 free 配额计（key 不失效，续费即恢复）。
 
     **免责声明**：所有数据仅供研究参考，不构成投资建议。

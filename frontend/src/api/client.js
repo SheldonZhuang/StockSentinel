@@ -90,6 +90,11 @@ export const api = {
     request('/admin/lock-override', { method: 'POST', body: JSON.stringify({ type, cancel: true, note }) }),
   getAdminS5: () => request('/admin/s5'),
 
+  // Billing（2026-12-25 Stripe 订阅）
+  billingCheckout: (plan) => request('/billing/checkout', { method: 'POST', body: JSON.stringify({ plan }) }),
+  // Track Record 更正留痕
+  getTrackRecordCorrections: () => request('/track-record/corrections'),
+
   // AI Chain Bottleneck
   getBottleneck: () => request('/bottleneck'),
   getAiChain: () => request('/ai-chain'),

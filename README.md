@@ -47,11 +47,11 @@
 
 | 通道 | 位置 | 说明 |
 |---|---|---|
-| **开放 REST API** | `/v1/*`（[OpenAPI 规范](backend/openapi.yaml)） | `X-API-Key` 鉴权；免key试用 25次/日/IP，free 250/日，pro 10000/日（pro 与订阅有效期挂钩，到期自动按 free 计）；密钥在管理后台签发并可绑定归属用户 |
+| **开放 REST API** | `/v1/*`（[OpenAPI 规范](backend/openapi.yaml)） | `X-API-Key` 鉴权；免key试用 25次/日/IP，free 250/日，Pro 10,000/日，Builder 50,000/日，Enterprise 100,000/日（付费档与订阅有效期挂钩，到期自动按 free 计）；`/pricing` 支持 Stripe 订阅（付款后 webhook 自动开通并发 key），也可由管理后台手工签发 |
 | **MCP Server** | [`mcp/`](mcp/) | Claude Desktop/Cursor 等一行配置接入，8个工具（当前信号/历史/产业链/个股/回测/日报/研究笔记/ask_company） |
 | **Claude Skill** | [`skills/stock-sentinel/`](skills/stock-sentinel/SKILL.md) | 教 AI 正确理解四维框架与解读规范 |
 | **AI 日报** | `/v1/daily-report` | 每日 cron 后 LLM 自动生成中英双语信号解读（经 OpenRouter，可配 `AI_REPORT_MODEL`） |
-| **公开 Track Record** | 网站 `/track-record` | 每日信号档位不可篡改存档 + 回测成绩，供任何人验证 |
+| **公开 Track Record** | 网站 `/track-record` | 每日信号档位归档 + 更正留痕（见 [docs/track-record-corrections.md](docs/track-record-corrections.md)）+ 回测成绩，供任何人验证 |
 | **发现层（SEO/GEO，125号）** | `llms.txt` / `robots.txt` / `sitemap.xml`（网站根）、`GET /v1/openapi.yaml`（API 自发现）、首页 meta/OG/JSON-LD | 让搜索引擎与 AI Agent 自动发现全部调用通道；首页对未登录访客开放只读（个人化功能仍需登录） |
 
 > 所有输出均附免责声明：仅供研究参考，不构成投资建议。

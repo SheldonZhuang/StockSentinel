@@ -208,6 +208,12 @@ function migrateSchema() {
     db.run('ALTER TABLE users ADD COLUMN subscription_expires_at TEXT');
     changed = true;
   }
+  // 付费档位（2026-12-25 Stripe 接入）：记录用户购买的档位 pro/builder/enterprise，
+  // 生效档位 = 订阅有效 ? subscription_tier : free（见 effectiveTierFor）
+  if (!existingUserCols.has('subscription_tier')) {
+    db.run('ALTER TABLE users ADD COLUMN subscription_tier TEXT');
+    changed = true;
+  }
   // API key 归属用户（123号）：可空——存量 key 与匿名签发 key 不强制归属
   if (!existingKeyCols.has('user_id')) {
     db.run('ALTER TABLE api_keys ADD COLUMN user_id INTEGER');
@@ -627,6 +633,28 @@ export function isSubscriptionActive(user) {
   return user.subscription_expires_at > isoUtcNow();
 }
 
+const TIER_RANK = ['enterprise', 'builder', 'pro'];
+
+/**
+ * 生效付费档（2026-12-25）：订阅有效时取「用户记录档位 ∪ 名下有效 key 档位」中最高的一档，
+ * 订阅无效/过期一律 free。兜底为 pro：老的手工订阅用户没有 subscription_tier 列值，
+ * 他们通常是管理员手工签发 pro key 的场景。
+ */
+export function effectiveTierFor(user, keyTiers = []) {
+  if (!isSubscriptionActive(user)) return 'free';
+  const candidates = [user.subscription_tier, ...keyTiers].filter(Boolean);
+  return TIER_RANK.find(t => candidates.includes(t)) || 'pro';
+}
+
+/** 某用户的生效付费档（自选股上限等非 API 配额场景用） */
+export async function getUserEffectiveTier(userId) {
+  await getDb();
+  const u = get('SELECT id, is_subscribed, subscription_expires_at, subscription_tier FROM users WHERE id = ?', [userId]);
+  if (!u) return 'free';
+  const keyTiers = all('SELECT tier FROM api_keys WHERE user_id = ? AND disabled = 0', [userId]).map(r => r.tier);
+  return effectiveTierFor(u, keyTiers);
+}
+
 /**
  * 用户列表+聚合统计：注册时间/订阅状态/禁用态/名下key数/调用总量/近7天/近30天/最后调用。
  * 调用量口径 = api_call_logs（30天窗口内精确）∪ api_usage（key前缀历史总量，400天底账）——
@@ -673,11 +701,10 @@ export async function listUsersWithStats({ search = '', limit = 50, offset = 0 }
     u.web_30d = logStats?.web30 || 0;
     u.last_call_at = logStats?.last_call || null;
     u.subscription_active = isSubscriptionActive(u) ? 1 : 0;
-    // 生效配额档（今日剩余额度展示用）：名下最高 key 档，pro 需订阅有效否则降 free；无 key 为 null
+    // 生效配额档（今日剩余额度展示用）：订阅有效时取用户记录档位与名下有效 key 档位的最高者，
+    // 订阅过期一律降 free；无 key 为 null
     const tiers = all('SELECT tier FROM api_keys WHERE user_id = ? AND disabled = 0', [u.id]).map(r => r.tier);
-    u.effective_tier = tiers.length
-      ? (tiers.includes('pro') && u.subscription_active ? 'pro' : 'free')
-      : null;
+    u.effective_tier = tiers.length ? effectiveTierFor(u, tiers) : null;
     // 开放API历史总量（api_usage 400天底账，经名下 key 归属）
     const idents = identByUser.get(u.id) || [];
     u.api_total_alltime = idents.length
@@ -692,13 +719,14 @@ function isoDaysAgo(n) {
 }
 
 /** 管理员编辑用户：禁用位 / 订阅到期时间（设到期时间即视为订阅用户，清空到期+取消订阅用 subscribed=false） */
-export async function updateUserAdmin(userId, { disabled, subscribed, subscriptionExpiresAt } = {}) {
+export async function updateUserAdmin(userId, { disabled, subscribed, subscriptionExpiresAt, subscriptionTier } = {}) {
   await getDb();
   const sets = [];
   const params = [];
   if (disabled !== undefined) { sets.push('disabled = ?'); params.push(disabled ? 1 : 0); }
   if (subscribed !== undefined) { sets.push('is_subscribed = ?'); params.push(subscribed ? 1 : 0); }
   if (subscriptionExpiresAt !== undefined) { sets.push('subscription_expires_at = ?'); params.push(subscriptionExpiresAt); }
+  if (subscriptionTier !== undefined) { sets.push('subscription_tier = ?'); params.push(subscriptionTier); }
   if (!sets.length) return getUserById(userId);
   params.push(userId);
   run(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, params);
@@ -1177,6 +1205,7 @@ export async function getApiKeyRecord(key) {
   return get(`
     SELECT k.*, u.is_subscribed AS owner_is_subscribed,
            u.subscription_expires_at AS owner_subscription_expires_at,
+           u.subscription_tier AS owner_subscription_tier,
            u.disabled AS owner_disabled
     FROM api_keys k LEFT JOIN users u ON u.id = k.user_id
     WHERE k.key_hash = ? AND k.disabled = 0

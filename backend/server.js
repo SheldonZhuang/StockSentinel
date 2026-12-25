@@ -46,6 +46,7 @@ import {
   updateUserAlerts,
   getAllWatchlistSymbols,
   getLatestDailyReport,
+  isSubscriptionActive,
 } from './utils/storage.js';
 import { sendSignalAlert, sendS5ActionAlert, sendOpsAlert, unsubscribeToken } from './utils/mailer.js';
 import { prewarmFundamentals } from './api/fundamentals.js';
@@ -62,6 +63,7 @@ import { runFedDecisionRefresh, isFedRefreshCoolingDown, checkFedDecisionCoverag
 import { runEventDrivenRefresh } from './utils/event-refresh.js';
 import publicRouter from './api/public.js';
 import mcpRouter from './api/mcp.js';
+import billingRouter, { stripeWebhookHandler } from './api/billing.js';
 import { generateDailyReport } from './api/daily-report.js';
 import { processCapexGuidance } from './api/fetch-guidance.js';
 import { fetchRadarAiBotTrend } from './api/fetch-radar.js';
@@ -100,6 +102,9 @@ const allowedOrigins = [
 app.use('/api', cors({
   origin: allowedOrigins,
 }));
+// Stripe webhook（2026-12-25）：必须拿原始请求体验签，所以挂在 express.json 之前；
+// 同时不在 /api 的 IP 限流与调用埋点之前被消费（Stripe 重试来源固定，验签已足够鉴权）
+app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), stripeWebhookHandler);
 app.use(express.json({ limit: '256kb' })); // 限制请求体，防超大 JSON 打满内存
 // Express 5 无请求体时 req.body 是 undefined，路由里解构会抛 TypeError 变成 500；补成空对象走正常的 400 校验
 app.use('/api', (req, res, next) => { req.body ??= {}; next(); });
@@ -139,6 +144,7 @@ app.use('/api', (req, res, next) => {
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/watchlist', watchlistRouter);
+app.use('/api/billing', billingRouter);
 // 开放API（面向AI客户端/第三方开发者）：独立CORS+key限流，见 backend/openapi.yaml
 app.use('/v1', publicRouter);
 // 远程 MCP 端点（Streamable HTTP）：claude.ai/Smithery 等 URL 型客户端直连，见 backend/api/mcp.js
@@ -229,6 +235,24 @@ app.get('/api/backtest/summary', asyncRoute(async (req, res) => {
   res.json({ summary: backtestSummaryCache });
 }));
 
+// GET /api/track-record/corrections — 公开 Track Record 的历史更正留痕（2026-12-25）
+let trackCorrectionsCache;
+app.get('/api/track-record/corrections', asyncRoute(async (req, res) => {
+  if (trackCorrectionsCache === undefined) {
+    try {
+      const fs = await import('fs');
+      const path = await import('path');
+      const { fileURLToPath } = await import('url');
+      const p = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data/track-record-corrections.json');
+      trackCorrectionsCache = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : { corrections: [] };
+    } catch (err) {
+      console.warn('[track-record] corrections load failed:', err.message);
+      trackCorrectionsCache = { corrections: [] };
+    }
+  }
+  res.json(trackCorrectionsCache);
+}));
+
 // GET /api/user/me — 当前用户信息 + 是否是 admin + 邮件提醒开关状态
 app.get('/api/user/me', requireAuth, asyncRoute(async (req, res) => {
   const isAdmin = normalizeEmail(req.user.email) === normalizeEmail(process.env.ADMIN_EMAIL || '');
@@ -238,6 +262,12 @@ app.get('/api/user/me', requireAuth, asyncRoute(async (req, res) => {
     email: req.user.email,
     isAdmin,
     emailAlerts: !!user?.email_alerts,
+    subscription: {
+      active: isSubscriptionActive(user),
+      subscribed: !!user?.is_subscribed,
+      expiresAt: user?.subscription_expires_at || null,
+      tier: isSubscriptionActive(user) ? (user.subscription_tier || null) : null,
+    },
   });
 }));
 

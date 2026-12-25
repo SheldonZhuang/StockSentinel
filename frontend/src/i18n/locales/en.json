@@ -387,7 +387,7 @@
   "track": {
     "navLink": "Track Record",
     "title": "Public Signal Track Record",
-    "subtitle": "Daily signal tiers are archived here immutably for anyone to verify. Backtest methodology and full report: docs/backtest-report.md in the GitHub repo. For research reference only, not investment advice.",
+    "subtitle": "Daily signal tiers are archived daily with a correction log for anyone to verify. Backtest methodology and full report: docs/backtest-report.md in the GitHub repo. For research reference only, not investment advice.",
     "stratCagr": "Strategy CAGR (exit on full defense only)",
     "bhCagr": "Buy & Hold CAGR",
     "stratMdd": "Strategy Max Drawdown",
@@ -395,7 +395,13 @@
     "btNote": "Based on a {years}-year monthly-replay backtest; past performance does not guarantee future results.",
     "archiveTitle": "Daily Signal Archive (last 365 days)",
     "colDate": "Date",
-    "colFinal": "Final Signal"
+    "colFinal": "Final Signal",
+    "correctionsTitle": "Corrections log",
+    "correctionsNote": "When an archived historical row is found to be wrong, the before/after values, date and reason are recorded here. Dates not listed were not modified.",
+    "correctionOn": "Corrected on",
+    "correctionBefore": "Before",
+    "correctionAfter": "After",
+    "correctionReason": "Reason"
   },
   "dailyReport": {
     "title": "AI Daily Brief"
@@ -444,7 +450,8 @@
     "login": "Log in — Stock Sentinel",
     "admin": "Admin — Stock Sentinel",
     "research": "Company research notes",
-    "notFound": "Page not found — Stock Sentinel"
+    "notFound": "Page not found — Stock Sentinel",
+    "pricing": "Pricing — Stock Sentinel"
   },
   "home": {
     "loginCta": "Log in to manage your watchlist and enable signal email alerts"
@@ -508,5 +515,35 @@
     "title": "Page not found",
     "desc": "The link may be outdated or mistyped.",
     "home": "Back to home"
+  },
+  "pricing": {
+    "navLink": "Pricing",
+    "title": "Pricing & Plans",
+    "subtitle": "The daily signal and Track Record stay public; paid plans unlock higher API quotas, full history and automation. For research reference only, not investment advice.",
+    "current": "Current plan: {tier}, expires {date}",
+    "freeName": "Free",
+    "freePrice": "$0",
+    "freeFeatures": "Daily signal & public Track Record|Recent 30-day API history|25/day keyless · 250/day free key|1 watchlist symbol",
+    "proName": "Pro",
+    "proMonthly": "$9/mo",
+    "proYearly": "$79/yr",
+    "proFeatures": "Unlimited watchlist|Full 365-day API history|10,000 requests/day|50 research Q&A/day",
+    "builderName": "Builder",
+    "builderPrice": "$29/mo",
+    "builderFeatures": "50,000 requests/day|Remote MCP|Intraday risk radar (when launched)|Webhooks (planned)|200 research Q&A/day",
+    "entName": "Enterprise",
+    "entPrice": "$999/yr",
+    "entFeatures": "100,000 requests/day|Data redistribution licence (by agreement)|SLA & priority support|500 research Q&A/day",
+    "rapidName": "RapidAPI",
+    "rapidPrice": "$19.99/mo",
+    "rapidFeatures": "20,000 requests/day|Billed through RapidAPI",
+    "rapidNote": "Subscribe on the RapidAPI listing",
+    "choose": "Choose {plan}",
+    "loginFirst": "Log in to subscribe",
+    "success": "Payment successful — subscription activated. Your API key has been emailed to your registered address (shown once, keep it safe).",
+    "cancel": "Payment cancelled.",
+    "error": "Could not create a checkout session. Please try again later.",
+    "note": "When the subscription expires the quota drops to Free automatically; renewing restores it. The key is never disabled.",
+    "pageTitle": "Pricing — Stock Sentinel"
   }
 }

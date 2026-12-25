@@ -6,7 +6,7 @@ import cors from 'cors';
 import { asyncRoute } from '../utils/async-route.js';
 import { buildSignalPayload, buildAiChainPayload } from './payloads.js';
 import { fetchStockData } from './fetch-stocks.js';
-import { getSnapshotHistory, getApiKeyRecord, getLatestDailyReport, loadApiUsage, upsertApiUsage, pruneApiUsage, isSubscriptionActive } from '../utils/storage.js';
+import { getSnapshotHistory, getApiKeyRecord, getLatestDailyReport, loadApiUsage, upsertApiUsage, pruneApiUsage, effectiveTierFor } from '../utils/storage.js';
 import { ipRateLimit, normalizeIpForQuota } from '../utils/ip-rate-limit.js';
 import { callLogger } from '../utils/usage-log.js';
 import { maybeCatchUp } from '../utils/catch-up.js';
@@ -39,8 +39,11 @@ router.get('/openapi.yaml', asyncRoute(async (req, res) => {
   res.type('text/yaml').send(openapiCache);
 }));
 
-// 每日请求额度（UTC日）：keyless 试用 / free / pro
-const TIER_DAILY_LIMITS = { keyless: 25, free: 250, pro: 10000 };
+// 每日请求额度（UTC日）：keyless 试用 / free / pro / builder / enterprise
+const TIER_DAILY_LIMITS = { keyless: 25, free: 250, pro: 10000, builder: 50000, enterprise: 100000 };
+const PAID_TIERS = new Set(['pro', 'builder', 'enterprise']);
+// free/keyless 开放 API 历史窗口（2026-12-25 付费墙）：Pro 及以上 365 天，免费 30 天
+const FREE_HISTORY_LIMIT = 30;
 
 const usage = new Map(); // identifier → { day, count }
 const USAGE_MAX = 50_000; // 容量上限：keyless 条目是 `ip:x`，轮换 IPv6 可无限造新键，无上限会撑到 OOM
@@ -128,12 +131,15 @@ async function resolveTier(req) {
   // 禁用用户的 key 视同禁用（123号）：账号被管理员禁用后名下 key 不再可用
   if (record.user_id != null && record.owner_disabled) return null;
   let tier = record.tier in TIER_DAILY_LIMITS ? record.tier : 'free';
-  // 订阅到期自动降级（123号，用户拍板）：pro key 绑定了用户但订阅已失效 → 按 free 配额计。
-  // key 不禁用（客户续费即恢复）；无归属用户的 pro key（历史签发）不受影响。
-  // 生效延迟上界 = keyCache TTL 5分钟，可接受
-  if (tier === 'pro' && record.user_id != null
-      && !isSubscriptionActive({ is_subscribed: record.owner_is_subscribed, subscription_expires_at: record.owner_subscription_expires_at })) {
-    tier = 'free';
+  // 订阅到期自动降级（123号）+ 付费档位（2026-12-25）：
+  // 绑定了用户的 key，生效档 = 订阅有效 ? max(用户订阅档位, key 档位) : free。
+  // 订阅过期 → 按 free 配额计，key 不禁用（续费即恢复）；无归属用户的 key（历史签发）行为不变。
+  if (record.user_id != null) {
+    tier = effectiveTierFor({
+      is_subscribed: record.owner_is_subscribed,
+      subscription_expires_at: record.owner_subscription_expires_at,
+      subscription_tier: record.owner_subscription_tier,
+    }, [tier]);
   }
   // 用量底账 identifier 用 key 前缀（116号）：完整 key 写入 api_usage 表=备份仓里另一份明文底账
   return { id: `key:${key.slice(0, 12)}`, tier, keyId: record.id, userId: record.user_id ?? null };
@@ -198,7 +204,9 @@ router.get('/signal', asyncRoute(async (req, res) => {
 
 // GET /v1/signal/history?limit=90 — 信号历史（公开 track record）
 router.get('/signal/history', asyncRoute(async (req, res) => {
-  const limit = Math.max(1, Math.min(parseInt(req.query.limit) || 90, 365));
+  const requested = Math.max(1, Math.min(parseInt(req.query.limit) || 90, 365));
+  const paid = PAID_TIERS.has(req.usageMeta?.tier);
+  const limit = paid ? requested : Math.min(requested, FREE_HISTORY_LIMIT);
   const rows = await getSnapshotHistory(limit);
   res.json(withDisclaimer({
     history: rows.map(r => ({
@@ -243,7 +251,7 @@ router.get('/backtest/summary', asyncRoute(async (req, res) => {
 
 // ---- 公司研究 Agent（129号阶段5）----
 // ask 的单独额度（用户 2026-10-21 定）：keyless 不开放；free 每日 5 次；pro 每日 50 次。同时受 ask 预算池（每月 $3）约束
-const ASK_DAILY_LIMITS = { keyless: 0, free: 5, pro: 50 };
+const ASK_DAILY_LIMITS = { keyless: 0, free: 5, pro: 50, builder: 200, enterprise: 500 };
 const askUsage = new Map(); // identifier → { day, count }（内存计数；进程重启清零可接受：预算池才是硬上限）
 
 /** ask 次数额度（/v1 与 /mcp 共用）：返回 null 表示放行并已计数，否则返回 {status, error, message} */

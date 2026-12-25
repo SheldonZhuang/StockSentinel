@@ -387,7 +387,7 @@
   "track": {
     "navLink": "シグナル記録",
     "title": "公開シグナル記録",
-    "subtitle": "毎日のシグナル段階を改ざん不能な形で記録し、誰でも検証できます。バックテスト手法：GitHubリポジトリの docs/backtest-report.md。研究参考用であり投資助言ではありません。",
+    "subtitle": "毎日のシグナル段階を日次でアーカイブし、訂正履歴を残しています。誰でも検証できます。バックテスト手法：GitHubリポジトリの docs/backtest-report.md。研究参考用であり投資助言ではありません。",
     "stratCagr": "戦略CAGR（全面防御時のみ退出）",
     "bhCagr": "バイ&ホールドCAGR",
     "stratMdd": "戦略最大ドローダウン",
@@ -395,7 +395,13 @@
     "btNote": "{years}年間の月次リプレイに基づくバックテスト。過去の成績は将来を保証しません。",
     "archiveTitle": "日次シグナル記録（直近365日）",
     "colDate": "日付",
-    "colFinal": "最終シグナル"
+    "colFinal": "最終シグナル",
+    "correctionsTitle": "訂正履歴",
+    "correctionsNote": "過去の記録に誤りが見つかった場合、訂正前後の値・日付・理由をここに記録します。記載のない日付は変更されていません。",
+    "correctionOn": "訂正日",
+    "correctionBefore": "訂正前",
+    "correctionAfter": "訂正後",
+    "correctionReason": "理由"
   },
   "dailyReport": {
     "title": "AIデイリーブリーフ"
@@ -444,7 +450,8 @@
     "login": "ログイン — Stock Sentinel",
     "admin": "管理画面 — Stock Sentinel",
     "research": "企業リサーチノート",
-    "notFound": "ページが見つかりません — Stock Sentinel"
+    "notFound": "ページが見つかりません — Stock Sentinel",
+    "pricing": "料金 — Stock Sentinel"
   },
   "home": {
     "loginCta": "ログインするとウォッチリスト管理とメール通知が利用できます"
@@ -508,5 +515,35 @@
     "title": "ページが見つかりません",
     "desc": "リンクが古いか、アドレスが間違っている可能性があります。",
     "home": "ホームに戻る"
+  },
+  "pricing": {
+    "navLink": "料金",
+    "title": "料金プラン",
+    "subtitle": "毎日のシグナルと Track Record は常に公開。有料プランでより高い API 枠、全履歴、自動化機能が使えます。研究参考用であり投資助言ではありません。",
+    "current": "現在のプラン：{tier}、有効期限 {date}",
+    "freeName": "Free",
+    "freePrice": "$0",
+    "freeFeatures": "毎日のシグナルと公開 Track Record|直近30日の API 履歴|キーなし 25回/日 · free キー 250回/日|ウォッチリスト1銘柄",
+    "proName": "Pro",
+    "proMonthly": "$9/月",
+    "proYearly": "$79/年",
+    "proFeatures": "ウォッチリスト無制限|365日分の全 API 履歴|10,000回/日|リサーチ Q&A 50回/日",
+    "builderName": "Builder",
+    "builderPrice": "$29/月",
+    "builderFeatures": "50,000回/日|リモート MCP|日中リスクレーダー（提供開始後）|Webhook（予定）|リサーチ Q&A 200回/日",
+    "entName": "Enterprise",
+    "entPrice": "$999/年",
+    "entFeatures": "100,000回/日|データ再配布ライセンス（個別協議）|SLA・優先サポート|リサーチ Q&A 500回/日",
+    "rapidName": "RapidAPI",
+    "rapidPrice": "$19.99/月",
+    "rapidFeatures": "20,000回/日|RapidAPI 経由で請求",
+    "rapidNote": "RapidAPI の商品ページで購読",
+    "choose": "{plan} を選ぶ",
+    "loginFirst": "ログインして購読",
+    "success": "決済完了、サブスクリプションが有効になりました。API キーは登録メールに送信済みです（表示は一度きり、大切に保管してください）。",
+    "cancel": "決済をキャンセルしました。",
+    "error": "決済セッションを作成できませんでした。しばらくしてから再試行してください。",
+    "note": "サブスクリプションが期限切れになると自動的に Free 枠に下がります。更新で復元され、キーは無効になりません。",
+    "pageTitle": "料金 — Stock Sentinel"
   }
 }

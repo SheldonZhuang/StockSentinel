@@ -42,7 +42,7 @@
 
 - 无 key：每日 25 次/IP（试用）
 - free key：每日 250 次
-- pro key：每日 10000 次
+- pro key：每日 10,000 次；builder 50,000 次；enterprise 100,000 次
 
 ## 本地开发
 

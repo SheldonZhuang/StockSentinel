@@ -387,7 +387,7 @@
   "track": {
     "navLink": "Signalarchiv",
     "title": "Öffentliches Signalarchiv",
-    "subtitle": "Tägliche Signalstufen werden hier unveränderlich archiviert und sind für jeden überprüfbar. Backtest-Methodik: docs/backtest-report.md im GitHub-Repo. Nur zu Forschungszwecken, keine Anlageberatung.",
+    "subtitle": "Tägliche Signalstufen werden tageweise archiviert und Korrekturen nachvollziehbar dokumentiert. Backtest-Methodik: docs/backtest-report.md im GitHub-Repo. Nur zu Forschungszwecken, keine Anlageberatung.",
     "stratCagr": "Strategie-CAGR (Ausstieg nur bei voller Defensive)",
     "bhCagr": "Buy-&-Hold-CAGR",
     "stratMdd": "Max. Drawdown Strategie",
@@ -395,7 +395,13 @@
     "btNote": "Basierend auf {years} Jahren monatlichem Replay-Backtest; vergangene Ergebnisse garantieren keine Zukunft.",
     "archiveTitle": "Tägliches Archiv (letzte 365 Tage)",
     "colDate": "Datum",
-    "colFinal": "Endsignal"
+    "colFinal": "Endsignal",
+    "correctionsTitle": "Korrekturprotokoll",
+    "correctionsNote": "Wenn ein archivierter historischer Eintrag fehlerhaft ist, werden hier Werte vor/nach der Korrektur, Datum und Grund festgehalten. Nicht aufgeführte Daten wurden nicht verändert.",
+    "correctionOn": "Korrigiert am",
+    "correctionBefore": "Vorher",
+    "correctionAfter": "Nachher",
+    "correctionReason": "Grund"
   },
   "dailyReport": {
     "title": "KI-Tagesbriefing"
@@ -444,7 +450,8 @@
     "login": "Anmelden — Stock Sentinel",
     "admin": "Verwaltung — Stock Sentinel",
     "research": "Research-Notizen",
-    "notFound": "Seite nicht gefunden — Stock Sentinel"
+    "notFound": "Seite nicht gefunden — Stock Sentinel",
+    "pricing": "Preise — Stock Sentinel"
   },
   "home": {
     "loginCta": "Melden Sie sich an, um Ihre Watchlist zu verwalten und E-Mail-Alarme zu aktivieren"
@@ -508,5 +515,35 @@
     "title": "Seite nicht gefunden",
     "desc": "Der Link ist veraltet oder falsch geschrieben.",
     "home": "Zur Startseite"
+  },
+  "pricing": {
+    "navLink": "Preise",
+    "title": "Preise & Tarife",
+    "subtitle": "Das tägliche Signal und der Track Record bleiben öffentlich; kostenpflichtige Tarife bieten höhere API-Kontingente, volle Historie und Automatisierung. Nur zu Forschungszwecken, keine Anlageberatung.",
+    "current": "Aktueller Tarif: {tier}, gültig bis {date}",
+    "freeName": "Free",
+    "freePrice": "$0",
+    "freeFeatures": "Tägliches Signal & öffentlicher Track Record|Letzte 30 Tage API-Historie|25/Tag ohne Key · 250/Tag mit Free-Key|1 Watchlist-Wert",
+    "proName": "Pro",
+    "proMonthly": "$9/Monat",
+    "proYearly": "$79/Jahr",
+    "proFeatures": "Unbegrenzte Watchlist|Volle 365-Tage-API-Historie|10.000 Abrufe/Tag|50 Research-Fragen/Tag",
+    "builderName": "Builder",
+    "builderPrice": "$29/Monat",
+    "builderFeatures": "50.000 Abrufe/Tag|Remote-MCP|Intraday-Risiko-Radar (nach Launch)|Webhooks (geplant)|200 Research-Fragen/Tag",
+    "entName": "Enterprise",
+    "entPrice": "$999/Jahr",
+    "entFeatures": "100.000 Abrufe/Tag|Daten-Weiterlizenzierung (nach Vereinbarung)|SLA & Priority-Support|500 Research-Fragen/Tag",
+    "rapidName": "RapidAPI",
+    "rapidPrice": "$19,99/Monat",
+    "rapidFeatures": "20.000 Abrufe/Tag|Abrechnung über RapidAPI",
+    "rapidNote": "Im RapidAPI-Listing abonnieren",
+    "choose": "{plan} wählen",
+    "loginFirst": "Zum Abonnieren anmelden",
+    "success": "Zahlung erfolgreich — Abonnement aktiv. Ihr API-Key wurde an Ihre registrierte E-Mail gesendet (wird nur einmal angezeigt, bitte sicher aufbewahren).",
+    "cancel": "Zahlung abgebrochen.",
+    "error": "Checkout-Sitzung konnte nicht erstellt werden. Bitte später erneut versuchen.",
+    "note": "Nach Ablauf sinkt das Kontingent automatisch auf Free; eine Verlängerung stellt es wieder her. Der Key wird nie deaktiviert.",
+    "pageTitle": "Preise — Stock Sentinel"
   }
 }

@@ -4,7 +4,7 @@
 > monetary, fiscal, administrative policy), updated daily at 21:00 US Eastern — with event-driven
 > inputs landing the same day they are published (FOMC decisions read from the Fed's own 14:00 ET
 > statement; 08:30 BLS/BEA monthly releases picked up by intraday sweeps) — with a public
-> tamper-evident track record and full historical backtest. All output is research reference
+> daily-archived track record (including a corrections log) and full historical backtest. All output is research reference
 > only — never investment advice. 仅供研究参考，不构成投资建议。
 
 Stock Sentinel answers one question: is now an attack window or a defense window for US equities?
@@ -38,7 +38,7 @@ confirmation window; upgrades to defense are immediate.
 - POST /research/ask {ticker, question} — company Q&A answered only from that company's filings, every sentence cited; unverifiable sentences are dropped (API key required; free 5/day)
 - MCP tools for the same: get_research_note, ask_company
 
-Rate limits: keyless 25/day/IP; free key 250/day; pro key 10,000/day ($9.99/mo).
+Rate limits: keyless 25/day/IP; free key 250/day; Pro 10,000/day ($9/mo or $79/yr); Builder 50,000/day ($29/mo); Enterprise 100,000/day ($999+/yr). Subscribe at https://stock-sentinel-eight.vercel.app/pricing.
 Keys are issued by the admin (contact via GitHub). Pro quota is tied to subscription validity.
 
 ## Humans

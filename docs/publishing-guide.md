@@ -64,8 +64,8 @@
    选择 **"Use OpenAPI file"** → 上传 `backend/openapi.yaml`，或直接填 URL `https://stocksentinel-production-55ed.up.railway.app/v1/openapi.yaml`
 4. 在 **Plans & Pricing** 页配置套餐（RapidAPI 代收钱，你只需绑收款账户）：
    - BASIC 免费：25 请求/日（引流）
-   - PRO：如 $9.99/月 1万请求
-   - ULTRA：如 $49.99/月 30万请求
+   - PRO：$19.99/月，20,000 请求/日（2026-12-25）
+   - ULTRA：已下架（原 $49.99 30万/月 与 PRO 额度重复）
 5. 点 **Make API Public** 上架。RapidAPI 用户调用时平台会转发请求到你的 Railway 域名
 
 ### 3c. GPT Store（ChatGPT 生态）⏸ 暂缓（需 ChatGPT Plus，用户拍板等有 Plus 再做；材料已备好可随时开工）
@@ -90,7 +90,10 @@
 
 触发条件：有人真的来问付费了。到时两条路选其一：
 - **省事路线**：直接用 RapidAPI 的内置计费（3b已配好，平台抽成约20%）
-- **自营路线**：Stripe Payment Links（不用写代码：Stripe后台建一个订阅链接，用户付款后你在管理后台给他签发 pro key **并绑定归属用户+设订阅到期时间**——到期自动降 free，见 admin-guide.md）。真到量大了再做自动化。
+- **自营路线（2026-12-25 已上线）**：网站 `/pricing` → `POST /api/billing/checkout` 创建 Stripe Checkout Session
+  → 付款后 Stripe webhook（`POST /api/stripe/webhook`）自动写入订阅到期时间与档位、签发对应档位 API key 并邮件发送
+  → 到期自动按 free 配额计（key 不禁用，续费即恢复）。受限密钥没有 `payment_links_write`，因此用 Checkout Session
+  取代 Payment Links；若以后想用 Payment Link，在 Stripe 后台开启该权限即可。
 
 ---
 
@@ -118,7 +121,7 @@
 
 3. ✅ **RapidAPI 已上架公开**（2026-08-16）：https://rapidapi.com/SheldonZhuang/api/stock-sentinel
    Finance 分类 / 上架时 6 端点（OpenAPI 导入；现规范已有 10 个，平台需重新导入）/ Base URL 指向 Railway `/v1` / 三档定价
-   BASIC $0（25/日）· PRO $9.99（10,000/日）· ULTRA $49.99（300,000/月）。
+   BASIC $0（25/日）· PRO $19.99/月（20,000/日）；ULTRA 已下架（待 RapidAPI 网页后台改价）。
    端到端已验证：网关匿名转发按 IP 走后端免费配额；按 RapidAPI 订阅者区分配额
    （把网关代理密钥签发绑定为 pro key）留待量起来再做（listing-materials.md ② 注）
 4. ⏸ **GPT Store**（3c，暂缓——需 ChatGPT Plus 账号，用户拍板等有 Plus 再做）：

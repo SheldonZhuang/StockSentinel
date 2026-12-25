@@ -18,7 +18,7 @@ AI supply-demand (model usage + cloud capex + semiconductor output, the cash-flo
 monetary (FOMC decision direction), fiscal (real federal outlays), and administrative policy
 (EPU + oil shock). 4 tiers: attack / neutral / reduce / defense, with recession locks,
 attack-admission vetoes (yield curve, credit spread, real rates) and a public 26-year backtest
-+ tamper-evident daily track record. For research reference only — not investment advice.
++ daily-archived track record with a public corrections log. For research reference only — not investment advice.
 ```
 
 ---
@@ -53,7 +53,7 @@ for US equities?
   statement at 14:00 ET (no wait for the next-day FRED series), and 08:30 BLS/BEA monthly
   releases (unemployment, Sahm, PCE, federal outlays, semiconductor output) are picked up
   by intraday sweeps at 08:35 / 10:05 / 14:05 ET.
-• Verifiable: 26-year monthly backtest covering 6 crises, plus a public tamper-evident
+• Verifiable: 26-year monthly backtest covering 6 crises, plus a public daily-archived
   daily track record at https://stock-sentinel-eight.vercel.app/track-record
 • 10 endpoints: current signal, signal history, AI-chain bottleneck ranking, stock price
   percentile (+real P/E & P/S from SEC EDGAR), backtest summary, bilingual AI daily report,
@@ -62,13 +62,14 @@ for US equities?
 All output is for research reference only — not investment advice.
 ```
 
-Plans & Pricing（三档，与 pricing-and-ops.md 定价一致）：
+Plans & Pricing（2026-12-25 定价体系：BASIC 免费 + PRO；ULTRA 已下架，与官网 /pricing 不冲突）：
 
 | Plan | 价格 | 配额 |
 |---|---|---|
 | BASIC | $0 | 25 请求/日（Rate limit 25/day） |
-| PRO | $9.99/月 | 10,000 请求/日 |
-| ULTRA | $49.99/月 | 300,000 请求/月 |
+| PRO | $19.99/月 | 20,000 请求/日 |
+
+> RapidAPI 后台需手动把 PRO 改为 $19.99/月 20,000 次/日，并下架 ULTRA（RapidAPI 无 API 改价，需网页操作）。
 
 注意：RapidAPI 会用自己的网关转发请求。上架后如需按 RapidAPI 订阅者区分配额，
 把 RapidAPI 生成的代理密钥当作一个 pro key 在管理后台签发绑定即可（量小时先不折腾）。

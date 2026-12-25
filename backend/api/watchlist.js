@@ -1,6 +1,6 @@
 import express from 'express';
 import { requireAuth } from './auth.js';
-import { getWatchlist, addToWatchlist, removeFromWatchlist } from '../utils/storage.js';
+import { getWatchlist, addToWatchlist, removeFromWatchlist, getUserEffectiveTier } from '../utils/storage.js';
 import { fetchStockData } from './fetch-stocks.js';
 import { todayET, daysAgoET } from '../utils/datetime.js';
 import { asyncRoute } from '../utils/async-route.js';
@@ -34,14 +34,29 @@ router.get('/', requireAuth, asyncRoute(async (req, res) => {
   res.json(result);
 }));
 
+// 付费墙（2026-12-25）：免费用户最多 1 个自选，Pro 及以上不限
+const FREE_WATCHLIST_LIMIT = 1;
+
 // POST /api/watchlist
 router.post('/', requireAuth, asyncRoute(async (req, res) => {
   const { symbol } = req.body;
   if (!symbol || typeof symbol !== 'string' || !SYMBOL_RE.test(symbol)) {
     return res.status(400).json({ error: 'symbol required' });
   }
-  await addToWatchlist(req.user.id, symbol.toUpperCase());
-  res.json({ ok: true, symbol: symbol.toUpperCase() });
+  const sym = symbol.toUpperCase();
+  const tier = await getUserEffectiveTier(req.user.id);
+  if (tier === 'free') {
+    const items = await getWatchlist(req.user.id);
+    if (!items.some(i => i.symbol === sym) && items.length >= FREE_WATCHLIST_LIMIT) {
+      return res.status(403).json({
+        error: 'watchlist_limit',
+        limit: FREE_WATCHLIST_LIMIT,
+        message: `Free tier allows ${FREE_WATCHLIST_LIMIT} watchlist symbol. Upgrade to Pro for unlimited watchlist.`,
+      });
+    }
+  }
+  await addToWatchlist(req.user.id, sym);
+  res.json({ ok: true, symbol: sym });
 }));
 
 // DELETE /api/watchlist/:symbol

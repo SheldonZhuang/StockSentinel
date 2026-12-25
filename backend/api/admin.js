@@ -184,7 +184,7 @@ router.get('/api-keys', requireAdmin, asyncRoute(async (req, res) => {
 // POST /api/admin/api-keys {name, tier, userId} — 签发新密钥（可选绑定归属用户）
 router.post('/api-keys', requireAdmin, asyncRoute(async (req, res) => {
   const { name, tier, userId } = req.body || {};
-  if (tier && !['free', 'pro'].includes(tier)) return res.status(400).json({ error: 'tier must be free|pro' });
+  if (tier && !['free', 'pro', 'builder', 'enterprise'].includes(tier)) return res.status(400).json({ error: 'tier must be free|pro|builder|enterprise' });
   let ownerId = null;
   if (userId !== undefined && userId !== null && userId !== '') {
     ownerId = parseInt(userId);
@@ -237,13 +237,19 @@ router.patch('/users/:id', requireAdmin, asyncRoute(async (req, res) => {
   const id = parseInt(req.params.id);
   const target = Number.isInteger(id) ? await getUserById(id) : null;
   if (!target) return res.status(404).json({ error: 'user not found' });
-  const { disabled, subscribed, subscriptionExpiresAt } = req.body || {};
+  const { disabled, subscribed, subscriptionExpiresAt, subscriptionTier } = req.body || {};
   // 自锁防护（125号审查#10）：管理员禁用自己后 requireAdmin 即拒其一切请求，UI 无法自解——
   // 唯一恢复路径是直改库。后端硬拒，前端同步隐藏按钮
   if (disabled === true && target.id === req.user.id) {
     return res.status(403).json({ error: 'cannot disable your own admin account' });
   }
   const patch = {};
+  if (subscriptionTier !== undefined) {
+    if (subscriptionTier !== null && !['free', 'pro', 'builder', 'enterprise'].includes(subscriptionTier)) {
+      return res.status(400).json({ error: 'subscriptionTier must be free|pro|builder|enterprise' });
+    }
+    patch.subscriptionTier = subscriptionTier;
+  }
   if (disabled !== undefined) patch.disabled = !!disabled;
   if (subscribed !== undefined) patch.subscribed = !!subscribed;
   if (subscriptionExpiresAt !== undefined) {
@@ -268,6 +274,7 @@ router.patch('/users/:id', requireAdmin, asyncRoute(async (req, res) => {
   res.json({ ok: true, user: {
     id: user.id, email: user.email, disabled: !!user.disabled,
     isSubscribed: !!user.is_subscribed, subscriptionExpiresAt: user.subscription_expires_at || null,
+    subscriptionTier: user.subscription_tier || null,
   }});
 }));
 

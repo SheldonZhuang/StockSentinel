@@ -387,7 +387,7 @@
   "track": {
     "navLink": "Historique",
     "title": "Historique public des signaux",
-    "subtitle": "Les paliers quotidiens sont archivés ici de façon immuable et vérifiable. Méthodologie du backtest : docs/backtest-report.md du dépôt GitHub. À but de recherche uniquement, pas un conseil en investissement.",
+    "subtitle": "Les paliers quotidiens sont archivés jour par jour avec un journal de corrections vérifiable par tous. Méthodologie du backtest : docs/backtest-report.md du dépôt GitHub. À but de recherche uniquement, pas un conseil en investissement.",
     "stratCagr": "CAGR stratégie (sortie en défense totale)",
     "bhCagr": "CAGR Buy & Hold",
     "stratMdd": "Drawdown max stratégie",
@@ -395,7 +395,13 @@
     "btNote": "Backtest en rejeu mensuel sur {years} ans ; les performances passées ne préjugent pas de l’avenir.",
     "archiveTitle": "Archive quotidienne (365 derniers jours)",
     "colDate": "Date",
-    "colFinal": "Signal final"
+    "colFinal": "Signal final",
+    "correctionsTitle": "Journal des corrections",
+    "correctionsNote": "Lorsqu'une ligne historique archivée s'avère erronée, les valeurs avant/après, la date et la raison sont consignées ici. Les dates non listées n'ont pas été modifiées.",
+    "correctionOn": "Corrigé le",
+    "correctionBefore": "Avant",
+    "correctionAfter": "Après",
+    "correctionReason": "Raison"
   },
   "dailyReport": {
     "title": "Brief quotidien IA"
@@ -444,7 +450,8 @@
     "login": "Connexion — Stock Sentinel",
     "admin": "Administration — Stock Sentinel",
     "research": "Notes de recherche",
-    "notFound": "Page introuvable — Stock Sentinel"
+    "notFound": "Page introuvable — Stock Sentinel",
+    "pricing": "Tarifs — Stock Sentinel"
   },
   "home": {
     "loginCta": "Connectez-vous pour gérer votre liste et activer les alertes e-mail"
@@ -508,5 +515,35 @@
     "title": "Page introuvable",
     "desc": "Le lien est peut-être obsolète ou mal saisi.",
     "home": "Retour à l'accueil"
+  },
+  "pricing": {
+    "navLink": "Tarifs",
+    "title": "Tarifs et offres",
+    "subtitle": "Le signal quotidien et le Track Record restent publics ; les offres payantes débloquent des quotas API plus élevés, l'historique complet et l'automatisation. À but de recherche uniquement, pas un conseil en investissement.",
+    "current": "Offre actuelle : {tier}, expire le {date}",
+    "freeName": "Free",
+    "freePrice": "$0",
+    "freeFeatures": "Signal quotidien et Track Record public|30 derniers jours d’historique API|25/j sans clé · 250/j avec clé free|1 valeur en liste de suivi",
+    "proName": "Pro",
+    "proMonthly": "$9/mois",
+    "proYearly": "$79/an",
+    "proFeatures": "Liste de suivi illimitée|Historique API complet sur 365 jours|10 000 requêtes/jour|50 questions recherche/jour",
+    "builderName": "Builder",
+    "builderPrice": "$29/mois",
+    "builderFeatures": "50 000 requêtes/jour|MCP distant|Radar de risque intrajournalier (après lancement)|Webhooks (prévu)|200 questions recherche/jour",
+    "entName": "Enterprise",
+    "entPrice": "$999/an",
+    "entFeatures": "100 000 requêtes/jour|Licence de redistribution des données (sur devis)|SLA et support prioritaire|500 questions recherche/jour",
+    "rapidName": "RapidAPI",
+    "rapidPrice": "$19,99/mois",
+    "rapidFeatures": "20 000 requêtes/jour|Facturé via RapidAPI",
+    "rapidNote": "Abonnez-vous sur la fiche RapidAPI",
+    "choose": "Choisir {plan}",
+    "loginFirst": "Connectez-vous pour vous abonner",
+    "success": "Paiement réussi — abonnement activé. Votre clé API a été envoyée à votre adresse e-mail (affichée une seule fois, conservez-la).",
+    "cancel": "Paiement annulé.",
+    "error": "Impossible de créer la session de paiement. Réessayez plus tard.",
+    "note": "À l'expiration, le quota repasse automatiquement à Free ; le renouvellement le rétablit. La clé n'est jamais désactivée.",
+    "pageTitle": "Tarifs — Stock Sentinel"
   }
 }

@@ -350,3 +350,44 @@ export async function sendAdminNotice(adminEmail, p) {
     return { sent: 0, failed: 1 };
   }
 }
+
+/**
+ * Stripe 付费订阅开通后发送 API key（2026-12-25）。
+ * 明文 key 只在签发时出现一次，邮件发送失败由调用方转交管理员人工送达。
+ */
+export async function sendApiKeyEmail(to, { key, tier }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || apiKey.startsWith('re_placeholder') || !to) {
+    console.warn('[mailer] api key email skipped (no RESEND_API_KEY or recipient)');
+    return { sent: 0, failed: 0 };
+  }
+  const resend = new Resend(apiKey);
+  const from = process.env.RESEND_FROM || 'Stock Sentinel <onboarding@resend.dev>';
+  const base = process.env.BACKEND_PUBLIC_URL || 'https://stocksentinel-production-55ed.up.railway.app';
+  const html = `
+    <div style="font-family: -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px;">
+      <h2 style="color: #1e9e6a;">股哨兵订阅已开通 · Subscription activated</h2>
+      <p style="font-size: 14px; color: #222;">档位 Tier：<strong>${escapeHtml(tier)}</strong></p>
+      <p style="font-size: 13px; color: #444; line-height: 1.7;">你的 API key（只显示这一次，请妥善保存）：</p>
+      <pre style="background: #f3f4f6; padding: 12px; border-radius: 8px; font-size: 13px; word-break: break-all;">${escapeHtml(key)}</pre>
+      <p style="font-size: 13px; color: #444; line-height: 1.7;">
+        用法：请求头 <code>X-API-Key: ${escapeHtml(key.slice(0, 12))}…</code><br>
+        REST API: ${escapeHtml(base)}/v1/signal<br>
+        远程 MCP: ${escapeHtml(base)}/mcp
+      </p>
+      <p style="font-size: 12px; color: #888; margin-top: 16px;">订阅到期后配额自动降为 Free 档，续费即恢复。仅供研究参考，不构成投资建议。</p>
+    </div>`;
+  const instanceTag = isReplica() ? '（replica 本机实例）' : '';
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await sendOne(resend, { from, to, subject: `【股哨兵】订阅已开通，你的 API key${instanceTag}`, html });
+      return { sent: 1, failed: 0 };
+    } catch (err) {
+      if (attempt === 3) {
+        console.error('[mailer] api key email failed after 3 attempts:', err.message);
+        return { sent: 0, failed: 1 };
+      }
+      await new Promise(r => setTimeout(r, 1000 * attempt));
+    }
+  }
+}

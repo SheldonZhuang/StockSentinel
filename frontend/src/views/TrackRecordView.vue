@@ -57,17 +57,55 @@
         </tbody>
       </table>
     </div>
+
+    <!-- 更正留痕（2026-12-25）：不再宣称不可篡改，改为每日归档 + 更正记录 -->
+    <div v-if="corrections.length" class="panel">
+      <div class="section-title">{{ $t('track.correctionsTitle') }}</div>
+      <p class="page-sub small">{{ $t('track.correctionsNote') }}</p>
+      <div v-for="c in corrections" :key="c.id" class="corr-item">
+        <div class="corr-head">
+          <strong>{{ c.date }}</strong>
+          <span class="corr-meta">{{ $t('track.correctionOn') }}: {{ c.correctedAt }}</span>
+        </div>
+        <div class="corr-grid">
+          <div><span class="corr-label">{{ $t('track.correctionBefore') }}</span> {{ fmtCorrection(c.before) }}</div>
+          <div><span class="corr-label">{{ $t('track.correctionAfter') }}</span> {{ fmtCorrection(c.after) }}</div>
+        </div>
+        <div class="corr-reason"><span class="corr-label">{{ $t('track.correctionReason') }}</span> {{ locale.startsWith('zh') ? c.reasonZh : c.reasonEn }}</div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { api } from '../api/client.js';
 
+const { locale } = useI18n();
 const history = ref([]);
+const corrections = ref([]);
 const loading = ref(true);
 const error = ref(false);
 const bt = ref(null);
+
+function fmtCorrection(v) {
+  if (!v) return '—';
+  const parts = [];
+  if (v.final) parts.push(`final=${v.final}`);
+  if (v.monetary) parts.push(`monetary=${v.monetary}`);
+  if (v.rate != null) parts.push(`rate=${Number(v.rate).toFixed(2)}%`);
+  if (v.rateDecisionDate) parts.push(`decision=${v.rateDecisionDate}`);
+  if (v.rateSource) parts.push(`source=${v.rateSource}`);
+  return parts.join(' · ');
+}
+
+async function loadCorrections() {
+  try {
+    const res = await api.getTrackRecordCorrections();
+    corrections.value = res?.corrections || [];
+  } catch { /* 更正记录可选 */ }
+}
 
 async function load() {
   loading.value = true;
@@ -99,7 +137,7 @@ async function loadBacktest() {
   } catch { /* 回测数据可选 */ }
 }
 
-onMounted(() => { load(); loadBacktest(); });
+onMounted(() => { load(); loadBacktest(); loadCorrections(); });
 </script>
 
 <style scoped>
@@ -115,6 +153,13 @@ onMounted(() => { load(); loadBacktest(); });
 
 .page-title { margin: 0 0 4px; font-size: var(--fs-xl); color: var(--text-1); }
 .page-sub { margin: 0 0 16px; font-size: var(--fs-sm); color: var(--text-3); }
+.page-sub.small { margin-bottom: 10px; font-size: var(--fs-xs); }
+.corr-item { border: 1px solid var(--border-2); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: var(--bg-card); font-size: var(--fs-sm); color: var(--text-2); }
+.corr-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.corr-meta { font-size: var(--fs-xs); color: var(--text-4); }
+.corr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; margin-bottom: 8px; font-family: var(--font-num); font-size: var(--fs-xs); }
+.corr-label { color: var(--text-4); margin-right: 6px; }
+.corr-reason { font-size: var(--fs-xs); color: var(--text-3); line-height: 1.7; }
 
 .bt-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .bt-cell {

@@ -387,7 +387,7 @@
   "track": {
     "navLink": "시그널 기록",
     "title": "공개 시그널 기록",
-    "subtitle": "매일의 시그널 단계를 변조 불가능하게 보관하며 누구나 검증할 수 있습니다. 백테스트 방법론: GitHub 저장소의 docs/backtest-report.md. 연구 참고용이며 투자 조언이 아닙니다.",
+    "subtitle": "매일의 시그널 단계를 일별로 보관하고 정정 기록을 남기며 누구나 검증할 수 있습니다. 백테스트 방법론: GitHub 저장소의 docs/backtest-report.md. 연구 참고용이며 투자 조언이 아닙니다.",
     "stratCagr": "전략 CAGR(전면 방어 시에만 이탈)",
     "bhCagr": "바이앤홀드 CAGR",
     "stratMdd": "전략 최대 낙폭",
@@ -395,7 +395,13 @@
     "btNote": "{years}년 월간 리플레이 백테스트 기준. 과거 성과가 미래를 보장하지 않습니다.",
     "archiveTitle": "일일 시그널 기록(최근 365일)",
     "colDate": "날짜",
-    "colFinal": "최종 시그널"
+    "colFinal": "최종 시그널",
+    "correctionsTitle": "정정 기록",
+    "correctionsNote": "과거 기록에 오류가 발견되면 정정 전후 값, 날짜, 사유를 여기에 기록합니다. 표시되지 않은 날짜는 변경되지 않았습니다.",
+    "correctionOn": "정정일",
+    "correctionBefore": "정정 전",
+    "correctionAfter": "정정 후",
+    "correctionReason": "사유"
   },
   "dailyReport": {
     "title": "AI 데일리 브리프"
@@ -444,7 +450,8 @@
     "login": "로그인 — Stock Sentinel",
     "admin": "관리자 — Stock Sentinel",
     "research": "기업 리서치 노트",
-    "notFound": "페이지를 찾을 수 없음 — Stock Sentinel"
+    "notFound": "페이지를 찾을 수 없음 — Stock Sentinel",
+    "pricing": "요금 — Stock Sentinel"
   },
   "home": {
     "loginCta": "로그인하면 관심 종목 관리와 이메일 알림을 사용할 수 있습니다"
@@ -508,5 +515,35 @@
     "title": "페이지를 찾을 수 없습니다",
     "desc": "링크가 만료되었거나 주소가 잘못되었을 수 있습니다.",
     "home": "홈으로 돌아가기"
+  },
+  "pricing": {
+    "navLink": "요금",
+    "title": "요금제",
+    "subtitle": "매일의 시그널과 Track Record는 항상 공개됩니다. 유료 플랜은 더 높은 API 한도, 전체 이력, 자동화 기능을 제공합니다. 연구 참고용이며 투자 조언이 아닙니다.",
+    "current": "현재 플랜: {tier}, 만료 {date}",
+    "freeName": "Free",
+    "freePrice": "$0",
+    "freeFeatures": "매일 시그널 및 공개 Track Record|최근 30일 API 이력|키 없음 25회/일 · free 키 250회/일|관심종목 1개",
+    "proName": "Pro",
+    "proMonthly": "$9/월",
+    "proYearly": "$79/년",
+    "proFeatures": "관심종목 무제한|365일 전체 API 이력|10,000회/일|리서치 Q&A 50회/일",
+    "builderName": "Builder",
+    "builderPrice": "$29/월",
+    "builderFeatures": "50,000회/일|원격 MCP|장중 리스크 레이더(출시 후)|Webhook(예정)|리서치 Q&A 200회/일",
+    "entName": "Enterprise",
+    "entPrice": "$999/년",
+    "entFeatures": "100,000회/일|데이터 재배포 라이선스(별도 협의)|SLA 및 우선 지원|리서치 Q&A 500회/일",
+    "rapidName": "RapidAPI",
+    "rapidPrice": "$19.99/월",
+    "rapidFeatures": "20,000회/일|RapidAPI를 통해 결제",
+    "rapidNote": "RapidAPI 상품 페이지에서 구독",
+    "choose": "{plan} 선택",
+    "loginFirst": "로그인 후 구독",
+    "success": "결제 완료, 구독이 활성화되었습니다. API 키가 가입 이메일로 발송되었습니다(한 번만 표시되니 안전하게 보관하세요).",
+    "cancel": "결제가 취소되었습니다.",
+    "error": "결제 세션을 생성할 수 없습니다. 잠시 후 다시 시도하세요.",
+    "note": "구독이 만료되면 자동으로 Free 한도로 내려가며, 갱신하면 복구됩니다. 키는 비활성화되지 않습니다.",
+    "pageTitle": "요금 — Stock Sentinel"
   }
 }

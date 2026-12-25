@@ -1,0 +1,25 @@
+{
+  "corrections": [
+    {
+      "id": "2026-12-08-fomc-overwrite",
+      "date": "2026-12-08",
+      "correctedAt": "2026-12-25",
+      "before": {
+        "final": "defense",
+        "monetary": "tight",
+        "rate": 4.25,
+        "rateDecisionDate": "2026-12-09",
+        "rateSource": "fed_statement"
+      },
+      "after": {
+        "final": "reduce",
+        "monetary": "loose",
+        "rate": 4.0,
+        "rateDecisionDate": "2026-10-28",
+        "rateSource": "fred"
+      },
+      "reasonZh": "2026-12-09 FOMC 决议（加息 25bp 至 4.00–4.25%）的事件刷新把决议结果误写入了前一日（12-08）快照，覆盖了 12-08 盘后应有的档位。现恢复为 12-08 当日原始值：利率上限 4.00%（决议前区间 3.75–4.00%）、决议日 2026-10-28、货币维宽松、最终档位减仓观望。引发该问题的只写当天行的修复已随 2026-12-25 审查上线，后续历史行不再被改写。",
+      "reasonEn": "The 2026-12-09 FOMC decision (a 25bp hike to 4.00–4.25%) event refresh mistakenly wrote the decision into the previous day's (12-08) snapshot, overwriting it. Restored the original 12-08 values: upper bound 4.00% (pre-decision range 3.75–4.00%), decision date 2026-10-28, monetary loose, final reduce. The fix that restricts event refreshes to the current day shipped with the 2026-12-25 review."
+    }
+  ]
+}

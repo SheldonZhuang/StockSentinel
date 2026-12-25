@@ -188,3 +188,60 @@ describe('订阅到期自动降级（resolveTier 经 rateLimit 观测）', () =>
     expect(res.statusCode).toBe(401);
   });
 });
+
+describe('付费档位 builder / enterprise（2026-12-25 定价体系）', () => {
+  function mockReqRes(key) {
+    const headers = { 'x-api-key': key };
+    const req = { get: (h) => headers[h.toLowerCase()], ip: '5.6.7.8' };
+    const res = {
+      headers: {}, statusCode: null, body: null,
+      set(k, v) { this.headers[k] = v; },
+      status(c) { this.statusCode = c; return this; },
+      json(b) { this.body = b; return this; },
+    };
+    return { req, res };
+  }
+
+  it('有效期内的 builder 订阅 → 50000 配额', async () => {
+    const u = await storage.createUser('builder@test.com', 'x');
+    await storage.updateUserAdmin(u.id, { subscribed: true, subscriptionExpiresAt: '2099-01-01 00:00:00', subscriptionTier: 'builder' });
+    const { key } = await storage.createApiKey('sk_ss_' + 'c'.repeat(48), 'builder', 'builder', u.id);
+    const { req, res } = mockReqRes(key);
+    await rateLimit(req, res, () => {});
+    expect(res.headers['X-RateLimit-Limit']).toBe('50000');
+  });
+
+  it('有效期内的 enterprise 订阅 → 100000 配额', async () => {
+    const u = await storage.createUser('ent@test.com', 'x');
+    await storage.updateUserAdmin(u.id, { subscribed: true, subscriptionExpiresAt: '2099-01-01 00:00:00', subscriptionTier: 'enterprise' });
+    const { key } = await storage.createApiKey('sk_ss_' + 'd'.repeat(48), 'ent', 'enterprise', u.id);
+    const { req, res } = mockReqRes(key);
+    await rateLimit(req, res, () => {});
+    expect(res.headers['X-RateLimit-Limit']).toBe('100000');
+  });
+
+  it('builder 订阅过期 → 降回 free 配额 250', async () => {
+    const u = await storage.createUser('builder-expired@test.com', 'x');
+    await storage.updateUserAdmin(u.id, { subscribed: true, subscriptionExpiresAt: '2020-01-01 00:00:00', subscriptionTier: 'builder' });
+    const { key } = await storage.createApiKey('sk_ss_' + 'f'.repeat(48), 'builder-expired', 'builder', u.id);
+    const { req, res } = mockReqRes(key);
+    await rateLimit(req, res, () => {});
+    expect(res.headers['X-RateLimit-Limit']).toBe('250');
+  });
+
+  it('只持 free key 但订阅有效且为 pro 档 → 按 pro 配额 10000', async () => {
+    const u = await storage.createUser('upgraded@test.com', 'x');
+    await storage.updateUserAdmin(u.id, { subscribed: true, subscriptionExpiresAt: '2099-01-01 00:00:00', subscriptionTier: 'pro' });
+    const { key } = await storage.createApiKey('sk_ss_' + '1'.repeat(48), 'old free key', 'free', u.id);
+    const { req, res } = mockReqRes(key);
+    await rateLimit(req, res, () => {});
+    expect(res.headers['X-RateLimit-Limit']).toBe('10000');
+  });
+
+  it('生效付费档 effectiveTierFor：过期 → free；有效取最高档', () => {
+    expect(storage.effectiveTierFor({ is_subscribed: 1, subscription_expires_at: '2020-01-01 00:00:00', subscription_tier: 'enterprise' }, ['enterprise'])).toBe('free');
+    expect(storage.effectiveTierFor({ is_subscribed: 1, subscription_expires_at: null, subscription_tier: 'builder' }, ['pro'])).toBe('builder');
+    expect(storage.effectiveTierFor({ is_subscribed: 1, subscription_expires_at: null }, ['pro'])).toBe('pro');
+    expect(storage.effectiveTierFor({ is_subscribed: 0 }, ['builder'])).toBe('free');
+  });
+});

@@ -139,7 +139,7 @@ export async function runFedDecisionRefresh({
   //   晚于今天   → 未来声明（RSS 时钟偏差/预发布），绝不提前计入。
   // 注意这里用"最新快照"而非"今天这条"：决议日当晚 21:00 的 cron 若已用过时 FRED 值写了快照，
   // 次日清晨的补跑正好落在 ≤ 快照日 的边界上——由 reconstruct 路径（21:00 完整 cron）覆盖，
-  // 本模块不参与改写历史快照（track record 不可篡改）
+  // 本模块不参与改写历史快照（track record 按日归档、更正留痕）
   // 决议日优先取 Fed 声明自带的日期：临时/改期会议不在日历里，日历推导值会漏掉即时刷新
   const decisionDate = macroData.fedDecisionDate ?? macroData.rateDecisionDate;
   const snapDate = snapshot.date;

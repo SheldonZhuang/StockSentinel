@@ -805,3 +805,17 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - 复核：本机与云端均已部署；10-29 快照 aiSupply=loose / monetary=loose / fiscal=neutral / admin=tight → reduce；
   AMZN 10-29 财报自动检测为维持（2026 现金 CapEx ~$220B，Q3 单季 $54.2B/+68.4%），未误录 N3
 - 观察：四家 Q3 10-Q 全部入 EDGAR 后 CapEx 共同季才翻新到 2026Q3（目前仍显示 Q2，属正常）
+
+# 131号：定价与付费墙执行 + Stripe + Track Record 更正留痕 + S5 分档再入场（2026-12-25）
+
+- [x] 新档位：Free / Pro $9月或$79年 / Builder $29月 / Enterprise $999年 / RapidAPI $19.99月 20k日（ULTRA 下架）
+- [x] Stripe 产品 StockSentinel（prod_VsGxgQTKbQqTTo）+ 5 个价格已建（受限密钥无 Payment Links 权限，改用 Checkout Session）
+- [x] 后端：builder/enterprise 配额、subscription_tier 生效档、到期降 free、free 自选 1 个、free/keyless API 历史 30 天
+- [x] `/api/billing/checkout` + `/api/stripe/webhook`（验签/开通/续费/到期，自动发对应档位 key）；前端 `/pricing` 页 + 7 语言文案
+- [x] Track Record 文案：全部「不可篡改」改为「每日归档、更正留痕」；新增 corrections JSON/接口/页面区块，记录 2026-12-08 更正
+- [x] README / docs（pricing-and-ops、publishing-guide、listing-materials、admin-guide）/ OpenAPI / llms.txt / SKILL 同步
+- [x] 测试：backend 923 项（新增 billing 12 项 + builder/enterprise 5 项）、frontend 42 项、构建通过
+- [x] S5 分档再入场回测（7/10/14/20 天 × 1/3、10 天 × 1/2）：仅 20 天 +0.51pp 且危机年不变，结论维持 30 天不变
+- [x] 盘中风险雷达方案文档（只告警不改判定，默认关，待确认行情源后实施）
+- [ ] 待用户：Railway 加 `STRIPE_SECRET_KEY` 与 `STRIPE_WEBHOOK_SECRET`（auto mode 拦截了密钥写入）
+- [ ] 待用户：RapidAPI 网页后台把 PRO 改为 $19.99/20,000 并下架 ULTRA

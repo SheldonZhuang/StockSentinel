@@ -27,6 +27,12 @@ const routes = [
     meta: { titleKey: 'pageTitle.research' },
   },
   {
+    // 定价与订阅（2026-12-25）：公开可看，点击订阅时要求登录
+    path: '/pricing',
+    component: () => import('./views/PricingView.vue'),
+    meta: { titleKey: 'pageTitle.pricing' },
+  },
+  {
     path: '/login',
     component: () => import('./views/LoginView.vue'),
     meta: { titleKey: 'pageTitle.login' },

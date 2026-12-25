@@ -181,6 +181,8 @@
         <select v-model="keyTier" class="key-select">
           <option value="free">free（250/{{ $t('admin.apiKeys.perDay') }}）</option>
           <option value="pro">pro（10000/{{ $t('admin.apiKeys.perDay') }}）</option>
+          <option value="builder">builder（50000/{{ $t('admin.apiKeys.perDay') }}）</option>
+          <option value="enterprise">enterprise（100000/{{ $t('admin.apiKeys.perDay') }}）</option>
         </select>
         <button class="key-btn" @click="createKey">{{ $t('admin.apiKeys.create') }}</button>
       </div>

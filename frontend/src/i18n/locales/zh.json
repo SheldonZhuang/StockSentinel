@@ -387,7 +387,7 @@
   "track": {
     "navLink": "信号存档",
     "title": "公开信号存档 Track Record",
-    "subtitle": "每日信号档位不可篡改地存档于此，供任何人回验。回测方法与完整报告见 GitHub 仓库 docs/backtest-report.md。仅供研究参考，不构成投资建议。",
+    "subtitle": "每日信号档位按日归档、更正留痕，供任何人回验。回测方法与完整报告见 GitHub 仓库 docs/backtest-report.md。仅供研究参考，不构成投资建议。",
     "stratCagr": "策略年化（仅全面防守离场）",
     "bhCagr": "买入持有年化",
     "stratMdd": "策略最大回撤",
@@ -395,7 +395,13 @@
     "btNote": "基于 {years} 年月度重放的历史回测；历史表现不代表未来。",
     "archiveTitle": "每日信号存档（最近365天）",
     "colDate": "日期",
-    "colFinal": "最终信号"
+    "colFinal": "最终信号",
+    "correctionsTitle": "历史更正留痕",
+    "correctionsNote": "发现历史归档有误时，在此记录更正前后的值、日期与原因；未列出的日期均未被修改。",
+    "correctionOn": "更正日期",
+    "correctionBefore": "更正前",
+    "correctionAfter": "更正后",
+    "correctionReason": "原因"
   },
   "dailyReport": {
     "title": "AI 每日解读"
@@ -444,7 +450,8 @@
     "login": "登录 — 股哨兵",
     "admin": "后台管理 — 股哨兵",
     "research": "公司研究笔记",
-    "notFound": "页面不存在 — 股哨兵"
+    "notFound": "页面不存在 — 股哨兵",
+    "pricing": "定价 — 股哨兵"
   },
   "home": {
     "loginCta": "登录后可管理自选股、开启信号邮件提醒"
@@ -508,5 +515,35 @@
     "title": "页面不存在",
     "desc": "链接可能已失效，或地址输入有误。",
     "home": "返回首页"
+  },
+  "pricing": {
+    "navLink": "定价",
+    "title": "定价与方案",
+    "subtitle": "每日信号与 Track Record 始终公开；付费解锁更高 API 配额、完整历史与自动化能力。仅供研究参考，不构成投资建议。",
+    "current": "当前方案：{tier}，到期 {date}",
+    "freeName": "Free",
+    "freePrice": "$0",
+    "freeFeatures": "每日信号与公开 Track Record|最近 30 天 API 历史|无 key 25 次/日 · free key 250 次/日|1 个自选股",
+    "proName": "Pro",
+    "proMonthly": "$9/月",
+    "proYearly": "$79/年",
+    "proFeatures": "无限自选股|完整 365 天 API 历史|10,000 次/日|公司研究问答 50 次/日",
+    "builderName": "Builder",
+    "builderPrice": "$29/月",
+    "builderFeatures": "50,000 次/日|远程 MCP|盘中风险雷达（上线后）|Webhook（规划中）|研究问答 200 次/日",
+    "entName": "Enterprise",
+    "entPrice": "$999/年",
+    "entFeatures": "100,000 次/日|数据再分发许可（另议）|SLA 与优先支持|研究问答 500 次/日",
+    "rapidName": "RapidAPI",
+    "rapidPrice": "$19.99/月",
+    "rapidFeatures": "20,000 次/日|经 RapidAPI 平台结算",
+    "rapidNote": "在 RapidAPI 商品页订阅",
+    "choose": "选择 {plan}",
+    "loginFirst": "登录后订阅",
+    "success": "付款成功，订阅已开通。API key 已发送到你的注册邮箱（只显示一次，请妥善保存）。",
+    "cancel": "已取消付款。",
+    "error": "无法创建结算会话，请稍后再试。",
+    "note": "订阅到期后自动降为 Free 配额，续费即恢复；key 不会被禁用。",
+    "pageTitle": "定价 — 股哨兵"
   }
 }
