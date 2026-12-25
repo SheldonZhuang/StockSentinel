@@ -94,6 +94,7 @@ describe('S5Panel', () => {
       state: 'in_cash',
       todayAction: 'sell_all',
       downgradePendingSince: '2026-07-01',
+      downgradePendingCandidate: 'reduce',
       spxAboveSma10: false,
       targetWeightPct: 0,
     });
@@ -103,6 +104,9 @@ describe('S5Panel', () => {
     expect(wrapper.text()).toContain('卖出全部TQQQ存量转现金');
     // 2026-07-01 + 30 天 = 2026-07-31
     expect(wrapper.text()).toContain('确认期至 2026-07-31');
+    // 2026-07-18 数据日距 2026-07-31 还有 13 天，并显示候选档位
+    expect(wrapper.text()).toContain('候选 减仓观望');
+    expect(wrapper.text()).toContain('还需 13 天');
     expect(wrapper.text()).toContain('下降（SPX < 10月SMA）');
     // 空仓类动作不显示目标仓位提示
     expect(wrapper.find('.weight-hint').exists()).toBe(false);

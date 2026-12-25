@@ -415,7 +415,7 @@
       "hold_accumulate": "보유분 유지; 이번 달 적립금은 현금 예비금으로 (감축 기간에는 매수하지 않음)",
       "hold_deploy": "보유; 이번 달 적립금 + 현금 예비금 전액으로 TQQQ 매수"
     },
-    "downgradePending": "하향 대기 중: 결정 트리가 완화로 전환, 확인 기간 {date}까지 (+30일)",
+    "downgradePending": "하향 대기 중: 후보 {candidate}, 확인 기간 {date}까지 (데이터 기준 {days}일 남음; 상향은 즉시)",
     "trendAbove": "추세: 상승 (SPX ≥ 10개월 SMA)",
     "trendBelow": "추세: 하락 (SPX < 10개월 SMA)",
     "asOf": "데이터 기준일 {date}",

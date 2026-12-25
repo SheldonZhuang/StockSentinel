@@ -336,6 +336,7 @@ router.get('/s5', requireAdmin, asyncRoute(async (req, res) => {
   res.json({
     ...s5,
     downgradePendingSince: latest?.final_downgrade_pending_since ?? null,
+    downgradePendingCandidate: latest?.final_downgrade_pending_candidate ?? null,
     spxAboveSma10: latest?.spx_above_sma10 == null ? null : !!latest.spx_above_sma10,
     capeLayer,
     targetWeightPct,

@@ -415,7 +415,7 @@
       "hold_accumulate": "保有分は動かさない；今月の積立は現金準備金へ（減倉期間中は買わない）",
       "hold_deploy": "保有継続；今月の積立＋現金準備金の全額でTQQQを買う"
     },
-    "downgradePending": "降格待機中：決定木は緩和方向へ転換、確認期間は {date} まで（+30日）",
+    "downgradePending": "降格待機中：候補 {candidate}、確認期間は {date} まで（データ日基準であと {days} 日；昇格は即時）",
     "trendAbove": "トレンド：上昇（SPX ≥ 10か月SMA）",
     "trendBelow": "トレンド：下降（SPX < 10か月SMA）",
     "asOf": "データ基準日 {date}",

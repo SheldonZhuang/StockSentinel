@@ -415,7 +415,7 @@
       "hold_accumulate": "持有存量不动；本月定投进现金储备（减仓期不买入）",
       "hold_deploy": "持有；本月定投+全部现金储备买入TQQQ"
     },
-    "downgradePending": "降档等待中：决策树已转宽松，确认期至 {date}（+30天）",
+    "downgradePending": "降档等待中：候选 {candidate}，确认期至 {date}（按数据日还需 {days} 天；升档即时生效）",
     "trendAbove": "趋势状态：上升（SPX ≥ 10月SMA）",
     "trendBelow": "趋势状态：下降（SPX < 10月SMA）",
     "asOf": "数据截至 {date}",

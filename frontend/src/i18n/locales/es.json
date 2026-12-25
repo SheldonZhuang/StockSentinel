@@ -415,7 +415,7 @@
       "hold_accumulate": "Mantener la posición; la aportación de este mes va a la reserva de efectivo (sin compras durante Reducir)",
       "hold_deploy": "Mantener; comprar TQQQ con la aportación de este mes más toda la reserva de efectivo"
     },
-    "downgradePending": "Rebaja pendiente: el árbol de decisión se ha vuelto más laxo; período de confirmación hasta {date} (+30 días)",
+    "downgradePending": "Rebaja pendiente: candidato {candidate}; período de confirmación hasta {date} ({days} días restantes a la fecha de datos; las subidas son inmediatas)",
     "trendAbove": "Tendencia: alcista (SPX ≥ SMA de 10 meses)",
     "trendBelow": "Tendencia: bajista (SPX < SMA de 10 meses)",
     "asOf": "Datos a {date}",

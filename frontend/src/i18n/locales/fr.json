@@ -415,7 +415,7 @@
       "hold_accumulate": "Conserver la position ; le versement de ce mois va dans la réserve de cash (pas d'achat en période Alléger)",
       "hold_deploy": "Conserver ; acheter du TQQQ avec le versement de ce mois plus toute la réserve de cash"
     },
-    "downgradePending": "Rétrogradation en attente : l'arbre de décision est devenu plus accommodant ; période de confirmation jusqu'au {date} (+30 jours)",
+    "downgradePending": "Rétrogradation en attente : candidat {candidate} ; période de confirmation jusqu'au {date} ({days} jours restants à la date des données ; les hausses sont immédiates)",
     "trendAbove": "Tendance : haussière (SPX ≥ SMA 10 mois)",
     "trendBelow": "Tendance : baissière (SPX < SMA 10 mois)",
     "asOf": "Données au {date}",

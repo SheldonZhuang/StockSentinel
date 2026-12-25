@@ -415,7 +415,7 @@
       "hold_accumulate": "Bestand halten; die Sparrate dieses Monats geht in die Cash-Reserve (kein Kauf in der Reduzieren-Phase)",
       "hold_deploy": "Halten; mit der Sparrate dieses Monats plus der gesamten Cash-Reserve TQQQ kaufen"
     },
-    "downgradePending": "Herabstufung anhängig: Der Entscheidungsbaum ist lockerer geworden; Bestätigungsfrist bis {date} (+30 Tage)",
+    "downgradePending": "Herabstufung anhängig: Kandidat {candidate}; Bestätigungsfrist bis {date} (noch {days} Tage ab Datenstand; Hochstufungen greifen sofort)",
     "trendAbove": "Trend: aufwärts (SPX ≥ 10-Monats-SMA)",
     "trendBelow": "Trend: abwärts (SPX < 10-Monats-SMA)",
     "asOf": "Datenstand {date}",

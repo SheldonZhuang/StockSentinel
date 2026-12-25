@@ -24,7 +24,7 @@
     <!-- 状态行 -->
     <div class="status-rows">
       <div v-if="data.downgradePendingSince" class="status-row pending">
-        {{ $t('s5.downgradePending', { date: downgradeConfirmDate }) }}
+        {{ $t('s5.downgradePending', { date: downgradeConfirmDate, candidate: tierName(data.downgradePendingCandidate || data.tier), days: downgradeDaysLeft }) }}
       </div>
       <div v-if="data.capeLayer" class="status-row cape-row">
         <span class="cape-label">{{ $t('s5.capeLabel') }}</span>
@@ -123,6 +123,16 @@ const downgradeConfirmDate = computed(() => {
   if (isNaN(d.getTime())) return since;
   d.setUTCDate(d.getUTCDate() + 30);
   return d.toISOString().slice(0, 10);
+});
+
+// 按数据日计算剩余天数（不随浏览器时钟漂移；确认期未满时展示）
+const downgradeDaysLeft = computed(() => {
+  const since = data.value?.downgradePendingSince;
+  if (!since) return 0;
+  const end = new Date(downgradeConfirmDate.value + 'T00:00:00Z');
+  const ref = data.value?.asOf ? new Date(data.value.asOf + 'T00:00:00Z') : new Date();
+  if (isNaN(end.getTime()) || isNaN(ref.getTime())) return 0;
+  return Math.max(0, Math.ceil((end - ref) / 86400000));
 });
 
 function tierName(tier) {
