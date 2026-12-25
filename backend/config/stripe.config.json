@@ -1,6 +1,12 @@
 {
-  "accountNote": "由 backend/scripts/stripe-setup.mjs 写入；StockSentinel 独立账户建好前 prices 为空，结算入口返回 503",
-  "productId": null,
-  "webhookId": null,
-  "prices": {}
+  "accountNote": "由 backend/scripts/stripe-setup.mjs 写入；账户 Stock Sentinel acct_1UqZ4vLa19afLT3b（SheldonTek 组织）",
+  "productId": "prod_VsRX51mwj8TMNt",
+  "webhookId": "we_1UqgeILa19afLT3b19FKYzFN",
+  "prices": {
+    "pro_monthly": "price_1UqgeGLa19afLT3bBqiRVDYk",
+    "pro_yearly": "price_1UqgeGLa19afLT3bsaPrspkH",
+    "builder_monthly": "price_1UqgeHLa19afLT3bPEUpYO9U",
+    "enterprise_yearly": "price_1UqgeHLa19afLT3blbCB6zHr",
+    "rapidapi_monthly": "price_1UqgeHLa19afLT3bzuLYtqa5"
+  }
 }

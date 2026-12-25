@@ -1,6 +1,7 @@
 // 在 StockSentinel 独立 Stripe 账户里建产品/价格/webhook，并写回 config/stripe.config.json。
 // 运行（backend 目录）：node scripts/stripe-setup.mjs          只检查
 //                      node scripts/stripe-setup.mjs --apply  实际创建（可重复运行，已有的会复用）
+//                      node scripts/stripe-setup.mjs --test   在沙盒建同样的价格（不建 webhook、不写配置），供 stripe-e2e 用
 // 密钥读 _shared/.env 的 STRIPE_SECRET_KEY_STOCKSENTINEL；webhook 签名密钥写回同一文件，不打印。
 // 护栏：账户里出现别的项目的产品或 webhook 即拒绝（2026-12-25 曾误建到 HousingSentinel 账户）。
 import fs from 'fs';
@@ -17,12 +18,15 @@ const PRICES = {
   pro_monthly: [900, 'month'], pro_yearly: [7900, 'year'], builder_monthly: [2900, 'month'],
   enterprise_yearly: [99900, 'year'], rapidapi_monthly: [1999, 'month'],
 };
-const apply = process.argv.includes('--apply');
+const test = process.argv.includes('--test');
+const apply = test || process.argv.includes('--apply');
 
 const envText = fs.readFileSync(ENV_PATH, 'utf8');
 const envVal = n => envText.match(new RegExp(`^${n}=(.*)$`, 'm'))?.[1].trim().replace(/^["']|["']$/g, '');
-const key = envVal('STRIPE_SECRET_KEY_STOCKSENTINEL');
-if (!key) throw new Error('_shared/.env 缺少 STRIPE_SECRET_KEY_STOCKSENTINEL');
+const keyName = test ? 'STRIPE_TEST_SECRET_KEY_STOCKSENTINEL' : 'STRIPE_SECRET_KEY_STOCKSENTINEL';
+const key = envVal(keyName);
+if (!key) throw new Error(`_shared/.env 缺少 ${keyName}`);
+if (!new RegExp(`^(sk|rk)_${test ? 'test' : 'live'}_`).test(key)) throw new Error(`${keyName} 类型不对`);
 if (key === envVal('STRIPE_SECRET_KEY')) throw new Error('这是 HousingSentinel 所在账户的密钥，拒绝执行');
 
 async function stripe(method, p, params) {
@@ -54,6 +58,7 @@ for (const [name, [amount, interval]] of Object.entries(PRICES)) {
     lookup_key: name, transfer_lookup_key: 'true', nickname: name,
   })).id;
 }
+if (test) { console.log(JSON.stringify(prices)); process.exit(0); }
 let hook = hooks.find(h => h.url === HOOK_URL);
 if (!hook) {
   const params = new URLSearchParams({ url: HOOK_URL });

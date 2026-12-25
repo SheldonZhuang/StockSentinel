@@ -818,5 +818,6 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] S5 分档再入场回测（7/10/14/20 天 × 1/3、10 天 × 1/2）：仅 20 天 +0.51pp 且危机年不变，结论维持 30 天不变
 - [x] 盘中风险雷达方案文档（只告警不改判定，默认关，待确认行情源后实施）
 - [x] webhook 修复：只认本项目价格（原先未知价格按 pro 兜底）、状态以回查为准、并发只发一把 key
-- [ ] 待用户：在 SheldonTek 组织下新建 StockSentinel 账户并给出密钥 → 跑 stripe-setup.mjs --apply → 写 Railway 变量（用户已批准）
+- [x] StockSentinel 独立账户 acct_1UqZ4vLa19afLT3b：产品/5 价格/webhook 已建，Railway 两个变量已写，沙盒端到端通过（scripts/stripe-e2e.mjs）
+- [ ] Resend 未配发件域名（onboarding@resend.dev）：买家可能收不到 API key 邮件，需验证域名并设 RESEND_FROM
 - [ ] 待用户：RapidAPI 网页后台把 PRO 改为 $19.99/20,000 并下架 ULTRA

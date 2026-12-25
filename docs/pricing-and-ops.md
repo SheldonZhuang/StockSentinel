@@ -16,14 +16,17 @@
 > ULTRA（$49.99/月 30 万次/月）已下架：与 Pro 额度重复。RapidAPI 后台无改价 API，需在网页后台把 PRO 改为
 > $19.99/月 20,000 次/日并下架 ULTRA（见 `publishing-guide.md` 3b）。
 
-## Stripe（待建独立账户，收款尚未启用）
+## Stripe（独立账户，2026-12-26 启用）
 
-- 目标：SheldonTek 组织下单独一个 **StockSentinel** 账户，与 HousingSentinel 平级。
-- 2026-12-25 曾误建到 HousingSentinel 所在账户 `acct_1RY49yLXl1topsbN`；当天已停用产品、5 个价格和 webhook（均无订阅）。
-- 新账户建好后：把该账户密钥存为 `_shared/.env` 的 `STRIPE_SECRET_KEY_STOCKSENTINEL`，在 backend 目录运行
-  `node scripts/stripe-setup.mjs`（检查）和 `--apply`（创建）。脚本发现账户里有其他项目会拒绝执行，
-  产品/价格 ID 写入 `backend/config/stripe.config.json`。
-- 密钥所需权限：Products、Prices、Checkout Sessions、Webhook Endpoints 写；Subscriptions 读。
+- 账户：SheldonTek 组织下的 **Stock Sentinel** `acct_1UqZ4vLa19afLT3b`，与 HousingSentinel 平级；沙盒 `acct_1UqZ5TL7yldOQLha`。
+- 产品/价格/webhook ID 在 `backend/config/stripe.config.json`，由 `node scripts/stripe-setup.mjs --apply` 创建；
+  脚本发现账户里有其他项目会拒绝执行。
+- 密钥名（`_shared/.env`）：`STRIPE_SECRET_KEY_STOCKSENTINEL`（正式，受限）、`STRIPE_WEBHOOK_SECRET_STOCKSENTINEL`、
+  `STRIPE_TEST_SECRET_KEY_STOCKSENTINEL`（沙盒，不放 Railway）。正式密钥权限：Products、Prices、Checkout Sessions、
+  Webhook Endpoints 写；Subscriptions 读。
+- 改收费代码后跑沙盒端到端测试：`node scripts/stripe-e2e.mjs [方案]`，打开打印的链接用测试卡付款；
+  依次验证开通、只发一个 key、取消后仍可用到期末、到期降 free。
+- 2026-12-25 曾误建到 HousingSentinel 账户，当天已停用（无订阅）。
 
 | 方案 key | 金额 |
 |---|---|
@@ -35,7 +38,7 @@
 
 ## 收款路径
 
-1. **站内 Stripe Checkout（代码已上线，待新账户密钥后启用）**：`/pricing` → `POST /api/billing/checkout {plan}`
+1. **站内 Stripe Checkout（已启用）**：`/pricing` → `POST /api/billing/checkout {plan}`
    → Stripe 托管结算页（订阅模式）→ webhook `POST /api/stripe/webhook`：
    - `checkout.session.completed` / `customer.subscription.created|updated|deleted` / `invoice.paid`
    - 写 `users.is_subscribed`、`subscription_expires_at`、`subscription_tier`（pro/builder/enterprise）
@@ -54,7 +57,7 @@
 | 用户管理 + 按次调用明细监控 | ✅ 已上线（123号，2026-08-15） |
 | 订阅到期自动降级 | ✅ 已上线（2026-12-25 扩展 pro/builder/enterprise → free） |
 | 付费墙（自选股/历史窗口） | ✅ 已上线（free 1 个自选；free/keyless API 历史 30 天） |
-| Stripe Checkout + webhook 自动开 key | ⏳ 代码已上线，待 StockSentinel 独立账户 |
+| Stripe Checkout + webhook 自动开 key | ✅ 已启用（2026-12-26，沙盒端到端通过） |
 | 正常运行监控 | ✅ UptimeRobot 已配置（5分钟/次） |
 | 数据库每日备份到 GitHub 私有仓库 | ✅ 代码已上线，见下方配置步骤 |
 | CDN / 正式SLA | 暂缓（等机构客户） |
