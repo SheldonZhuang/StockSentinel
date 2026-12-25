@@ -817,5 +817,6 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] 测试：backend 923 项（新增 billing 12 项 + builder/enterprise 5 项）、frontend 42 项、构建通过
 - [x] S5 分档再入场回测（7/10/14/20 天 × 1/3、10 天 × 1/2）：仅 20 天 +0.51pp 且危机年不变，结论维持 30 天不变
 - [x] 盘中风险雷达方案文档（只告警不改判定，默认关，待确认行情源后实施）
-- [ ] 待用户：Railway 加 `STRIPE_SECRET_KEY` 与 `STRIPE_WEBHOOK_SECRET`（auto mode 拦截了密钥写入）
+- [x] Stripe webhook 端点已创建 `we_1UqWyPLXl1topsbN9mtnKMvI` → Railway `/api/stripe/webhook`（签名密钥已存 `_shared/.env` 的 `STRIPE_WEBHOOK_SECRET_STOCKSENTINEL`）
+- [ ] 待用户：Railway 加 `STRIPE_SECRET_KEY` 与 `STRIPE_WEBHOOK_SECRET`（auto mode 拦截了密钥写入；值见 `_shared/.env`）
 - [ ] 待用户：RapidAPI 网页后台把 PRO 改为 $19.99/20,000 并下架 ULTRA
