@@ -1,0 +1,6 @@
+{
+  "accountNote": "由 backend/scripts/stripe-setup.mjs 写入；StockSentinel 独立账户建好前 prices 为空，结算入口返回 503",
+  "productId": null,
+  "webhookId": null,
+  "prices": {}
+}

@@ -1,0 +1,69 @@
+// 在 StockSentinel 独立 Stripe 账户里建产品/价格/webhook，并写回 config/stripe.config.json。
+// 运行（backend 目录）：node scripts/stripe-setup.mjs          只检查
+//                      node scripts/stripe-setup.mjs --apply  实际创建（可重复运行，已有的会复用）
+// 密钥读 _shared/.env 的 STRIPE_SECRET_KEY_STOCKSENTINEL；webhook 签名密钥写回同一文件，不打印。
+// 护栏：账户里出现别的项目的产品或 webhook 即拒绝（2026-12-25 曾误建到 HousingSentinel 账户）。
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const ENV_PATH = path.join(dir, '../../../_shared/.env');
+const CFG_PATH = path.join(dir, '../config/stripe.config.json');
+const HOOK_URL = 'https://stocksentinel-production-55ed.up.railway.app/api/stripe/webhook';
+const EVENTS = ['checkout.session.completed', 'customer.subscription.created',
+  'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.paid'];
+const PRICES = {
+  pro_monthly: [900, 'month'], pro_yearly: [7900, 'year'], builder_monthly: [2900, 'month'],
+  enterprise_yearly: [99900, 'year'], rapidapi_monthly: [1999, 'month'],
+};
+const apply = process.argv.includes('--apply');
+
+const envText = fs.readFileSync(ENV_PATH, 'utf8');
+const envVal = n => envText.match(new RegExp(`^${n}=(.*)$`, 'm'))?.[1].trim().replace(/^["']|["']$/g, '');
+const key = envVal('STRIPE_SECRET_KEY_STOCKSENTINEL');
+if (!key) throw new Error('_shared/.env 缺少 STRIPE_SECRET_KEY_STOCKSENTINEL');
+if (key === envVal('STRIPE_SECRET_KEY')) throw new Error('这是 HousingSentinel 所在账户的密钥，拒绝执行');
+
+async function stripe(method, p, params) {
+  const res = await fetch(`https://api.stripe.com/v1${p}`, {
+    method, headers: { Authorization: `Bearer ${key}` },
+    ...(params ? { body: new URLSearchParams(params) } : {}),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(`${method} ${p}: ${data.error?.code || res.status}`);
+  return data;
+}
+
+const products = (await stripe('GET', '/products?limit=100')).data;
+const hooks = (await stripe('GET', '/webhook_endpoints?limit=100')).data;
+const foreign = [...products.filter(p => p.name !== 'StockSentinel').map(p => p.name),
+  ...hooks.filter(h => h.url !== HOOK_URL).map(h => h.url)];
+if (foreign.length) throw new Error(`账户里有其他项目，拒绝执行：${foreign.join(', ')}`);
+console.log(`账户检查通过：产品 ${products.length} 个，webhook ${hooks.length} 个`);
+if (!apply) { console.log('仅检查；加 --apply 执行创建'); process.exit(0); }
+
+const product = products.find(p => p.active) || await stripe('POST', '/products', { name: 'StockSentinel' });
+const existing = (await stripe('GET', `/prices?product=${product.id}&active=true&limit=100`)).data;
+const prices = {};
+for (const [name, [amount, interval]] of Object.entries(PRICES)) {
+  const found = existing.find(p => p.lookup_key === name && p.unit_amount === amount
+    && p.currency === 'usd' && p.recurring?.interval === interval);
+  prices[name] = (found || await stripe('POST', '/prices', {
+    product: product.id, currency: 'usd', unit_amount: String(amount), 'recurring[interval]': interval,
+    lookup_key: name, transfer_lookup_key: 'true', nickname: name,
+  })).id;
+}
+let hook = hooks.find(h => h.url === HOOK_URL);
+if (!hook) {
+  const params = new URLSearchParams({ url: HOOK_URL });
+  EVENTS.forEach(e => params.append('enabled_events[]', e));
+  hook = await stripe('POST', '/webhook_endpoints', params);
+  // 签名密钥只在创建时返回一次
+  const line = `STRIPE_WEBHOOK_SECRET_STOCKSENTINEL=${hook.secret}`;
+  const re = /^STRIPE_WEBHOOK_SECRET_STOCKSENTINEL=.*$/m;
+  fs.writeFileSync(ENV_PATH, re.test(envText) ? envText.replace(re, () => line) : `${envText.trimEnd()}\n${line}\n`);
+}
+const cfg = JSON.parse(fs.readFileSync(CFG_PATH, 'utf8'));
+fs.writeFileSync(CFG_PATH, `${JSON.stringify({ ...cfg, productId: product.id, webhookId: hook.id, prices }, null, 2)}\n`);
+console.log('完成：', product.id, hook.id, prices);

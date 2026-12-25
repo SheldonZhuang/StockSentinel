@@ -12,8 +12,10 @@
 
 import express from 'express';
 import crypto from 'crypto';
+import fs from 'fs';
 import { asyncRoute } from '../utils/async-route.js';
 import { requireAuth } from './auth.js';
+import { invalidateKeyCache } from './public.js';
 import {
   getUserById, getUserByEmail, updateUserAdmin, createApiKey, listApiKeys,
 } from '../utils/storage.js';
@@ -23,15 +25,18 @@ const router = express.Router();
 const STRIPE_API = 'https://api.stripe.com/v1';
 const FRONTEND_URL = () => (process.env.FRONTEND_URL || 'https://stock-sentinel-eight.vercel.app');
 
-// 方案 → Stripe Price（价格 2026-12-25 在 StockSentinel 产品 prod_VsGxgQTKbQqTTo 下创建）
+// 方案 → Stripe Price。价格 ID 由 scripts/stripe-setup.mjs 写入 config/stripe.config.json
+const stripeCfg = JSON.parse(fs.readFileSync(new URL('../config/stripe.config.json', import.meta.url), 'utf8'));
+const plan = (name, tier, label) => ({ priceId: stripeCfg.prices[name] || null, tier, label });
 export const BILLING_PLANS = {
-  pro_monthly: { priceId: 'price_1UqWQDLXl1topsbNEo03Dk0L', tier: 'pro', label: 'Pro 月付 $9/月' },
-  pro_yearly: { priceId: 'price_1UqWQELXl1topsbNGYsq5Nns', tier: 'pro', label: 'Pro 年付 $79/年' },
-  builder_monthly: { priceId: 'price_1UqWQELXl1topsbNbpLs4GDL', tier: 'builder', label: 'Builder 月付 $29/月' },
-  enterprise_yearly: { priceId: 'price_1UqWQELXl1topsbNYTHrEKCz', tier: 'enterprise', label: 'Enterprise 年付 $999/年' },
+  pro_monthly: plan('pro_monthly', 'pro', 'Pro 月付 $9/月'),
+  pro_yearly: plan('pro_yearly', 'pro', 'Pro 年付 $79/年'),
+  builder_monthly: plan('builder_monthly', 'builder', 'Builder 月付 $29/月'),
+  enterprise_yearly: plan('enterprise_yearly', 'enterprise', 'Enterprise 年付 $999/年'),
 };
 
 export function planForPrice(priceId) {
+  if (!priceId) return null;
   for (const [name, p] of Object.entries(BILLING_PLANS)) {
     if (p.priceId === priceId) return name;
   }
@@ -131,83 +136,67 @@ async function resolveUserId(userId, email, deps) {
   return null;
 }
 
+const HANDLED_EVENTS = new Set(['checkout.session.completed', 'customer.subscription.created',
+  'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.paid']);
+
+function subscriptionIdOf(type, obj) {
+  if (type.startsWith('customer.subscription.')) return obj.id;
+  return obj.subscription || obj.parent?.subscription_details?.subscription
+    || obj.lines?.data?.[0]?.parent?.subscription_item_details?.subscription || null;
+}
+
+// 一次付款会近乎同时到达多个事件；串行处理，避免并发时重复签发 key
+let eventQueue = Promise.resolve();
+export function handleStripeEvent(event, deps = {}) {
+  const run = eventQueue.then(() => processStripeEvent(event, deps));
+  eventQueue = run.catch(() => {});
+  return run;
+}
+
 /**
- * 处理 Stripe 事件（导出供单测；deps 可注入假实现）。
- * 幂等：Stripe 至少一次投递，同一事件重复到达只会重写相同的订阅状态。
+ * 处理 Stripe 事件（deps 可注入假实现）。
+ * Stripe 不保证事件顺序，所以事件只当通知，状态一律回查订阅；回查失败抛错 → 500 → Stripe 重试。
+ * 只认本项目的价格：不认识的价格直接忽略，不能按 pro 兜底（同账户其他产品的买家会白拿 Pro）。
  */
-export async function handleStripeEvent(event, deps = {}) {
+async function processStripeEvent(event, deps) {
   const { stripe = stripeRequest } = deps;
   const updateUser = deps.updateUserAdmin || updateUserAdmin;
-  const ensureKey = (uid, tier) => ensureTierKey(uid, tier, deps);
+  const getUser = deps.getUserById || getUserById;
   const type = event?.type;
   const obj = event?.data?.object || {};
+  if (!HANDLED_EVENTS.has(type)) return { handled: false, reason: 'ignored_event' };
+  if (type === 'checkout.session.completed' && obj.mode !== 'subscription') return { handled: false, reason: 'not_subscription' };
+  const subId = subscriptionIdOf(type, obj);
+  if (!subId) return { handled: false, reason: 'no_subscription' };
 
-  if (type === 'checkout.session.completed') {
-    if (obj.mode !== 'subscription') return { handled: false, reason: 'not_subscription' };
-    const userEmail = obj.customer_email || obj.customer_details?.email || null;
-    const userId = await resolveUserId(obj.client_reference_id || obj.metadata?.user_id, userEmail, deps);
-    if (!userId) return { handled: false, reason: 'user_not_found' };
-    let sub = null;
-    if (obj.subscription) {
-      try { sub = await stripe('GET', `/subscriptions/${obj.subscription}`); }
-      catch (err) { console.warn('[stripe] subscription retrieve failed:', err.message); }
+  const sub = await stripe('GET', `/subscriptions/${subId}`);
+  const tier = BILLING_PLANS[planForPrice(sub.items?.data?.[0]?.price?.id)]?.tier;
+  if (!tier) return { handled: false, reason: 'unknown_price' };
+  const userId = await resolveUserId(sub.metadata?.user_id || obj.client_reference_id,
+    obj.customer_email || obj.customer_details?.email, deps);
+  if (!userId) return { handled: false, reason: 'user_not_found' };
+
+  const { status } = sub;
+  // 首付未完成：还没有付过款，不动用户现有状态
+  if (['incomplete', 'incomplete_expired'].includes(status)) return { handled: false, reason: status };
+  const periodEnd = periodEndOf(sub);
+  if (!periodEnd) throw new Error(`subscription ${subId} has no period end`);
+  const expiresAt = unixToSql(periodEnd);
+  // canceled 但仍在已付周期内：保留到周期末，之后 isSubscriptionActive 自动判失效
+  const active = ['active', 'trialing', 'past_due'].includes(status)
+    || (status === 'canceled' && Number(periodEnd) * 1000 > Date.now());
+
+  if (!active) {
+    // 用户可能已换购另一档：旧订阅结束不能关掉新订阅
+    const u = await getUser(userId);
+    if (u?.subscription_tier && (u.subscription_tier !== tier || u.subscription_expires_at > expiresAt)) {
+      return { handled: false, reason: 'superseded' };
     }
-    const planKey = obj.metadata?.plan || (sub ? planForPrice(sub.items?.data?.[0]?.price?.id) : null);
-    const tier = (planKey && BILLING_PLANS[planKey]?.tier) || 'pro';
-    const periodEnd = periodEndOf(sub);
-    if (periodEnd) {
-      await updateUser(userId, { subscribed: true, subscriptionExpiresAt: unixToSql(periodEnd), subscriptionTier: tier });
-    }
-    const issued = await ensureKey(userId, tier);
-    return { handled: true, action: 'activated', tier, keyIssued: !!issued, periodEnd: periodEnd || null };
   }
-
-  if (['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'].includes(type)) {
-    const sub = obj;
-    const userId = await resolveUserId(sub.metadata?.user_id, sub.customer_email, deps);
-    if (!userId) return { handled: false, reason: 'user_not_found' };
-    const planKey = sub.metadata?.plan || planForPrice(sub.items?.data?.[0]?.price?.id);
-    const tier = (planKey && BILLING_PLANS[planKey]?.tier) || 'pro';
-    const periodEnd = periodEndOf(sub);
-    const periodEndMs = periodEnd ? Number(periodEnd) * 1000 : 0;
-    const status = sub.status;
-    // canceled 但仍在已付周期内：保留到周期末；到期后 isSubscriptionActive 自动判失效降 free
-    const active = ['active', 'trialing', 'past_due'].includes(status)
-      || (status === 'canceled' && periodEndMs > Date.now());
-    await updateUser(userId, {
-      subscribed: active,
-      ...(periodEnd ? { subscriptionExpiresAt: unixToSql(periodEnd) } : {}),
-      subscriptionTier: tier,
-    });
-    let issued = null;
-    if (active && type !== 'customer.subscription.deleted') issued = await ensureKey(userId, tier);
-    return { handled: true, action: active ? 'sync_active' : 'sync_inactive', tier, status, keyIssued: !!issued };
-  }
-
-  if (type === 'invoice.paid') {
-    // 续费：以订阅当前状态为准（Stripe 各版本的订阅字段位置不同，统一回查订阅对象）
-    const invoice = obj;
-    const subId = invoice.subscription || invoice.parent?.subscription_details?.subscription
-      || invoice.lines?.data?.[0]?.parent?.subscription_item_details?.subscription;
-    if (!subId) return { handled: false, reason: 'no_subscription' };
-    let sub;
-    try { sub = await stripe('GET', `/subscriptions/${subId}`); }
-    catch (err) { console.warn('[stripe] invoice.paid retrieve failed:', err.message); return { handled: false, reason: 'retrieve_failed' }; }
-    const userId = await resolveUserId(sub.metadata?.user_id, sub.customer_email || invoice.customer_email, deps);
-    if (!userId) return { handled: false, reason: 'user_not_found' };
-    const planKey = sub.metadata?.plan || planForPrice(sub.items?.data?.[0]?.price?.id);
-    const tier = (planKey && BILLING_PLANS[planKey]?.tier) || 'pro';
-    const periodEnd = periodEndOf(sub) || invoice.lines?.data?.[0]?.period?.end || null;
-    await updateUser(userId, {
-      subscribed: true,
-      ...(periodEnd ? { subscriptionExpiresAt: unixToSql(periodEnd) } : {}),
-      subscriptionTier: tier,
-    });
-    const issued = await ensureKey(userId, tier);
-    return { handled: true, action: 'renewed', tier, keyIssued: !!issued, periodEnd: periodEnd || null };
-  }
-
-  return { handled: false, reason: 'ignored_event' };
+  await updateUser(userId, { subscribed: active, subscriptionExpiresAt: expiresAt, subscriptionTier: tier });
+  const issued = active && status !== 'canceled' ? await ensureTierKey(userId, tier, deps) : null;
+  (deps.invalidateKeyCache || invalidateKeyCache)(); // 付款后立即生效，不等 5 分钟缓存
+  return { handled: true, action: active ? 'active' : 'inactive', tier, status, keyIssued: !!issued };
 }
 
 // POST /api/stripe/webhook — 由 server.js 在 express.json 之前用 express.raw 挂载
@@ -235,6 +224,7 @@ router.post('/checkout', requireAuth, asyncRoute(async (req, res) => {
   const planKey = req.body?.plan;
   const plan = BILLING_PLANS[planKey];
   if (!plan) return res.status(400).json({ error: 'unknown_plan', plans: Object.keys(BILLING_PLANS) });
+  if (!plan.priceId || !process.env.STRIPE_SECRET_KEY) return res.status(503).json({ error: 'billing_not_configured' });
   const user = await getUserById(req.user.id);
   if (!user) return res.status(404).json({ error: 'user not found' });
   const front = FRONTEND_URL();

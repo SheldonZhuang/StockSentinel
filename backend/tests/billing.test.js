@@ -1,9 +1,16 @@
 // Stripe 收费链路测试（2026-12-25）：验签、事件处理（开通/续费/到期）、计划映射
 import { describe, it, expect, vi } from 'vitest';
 import crypto from 'crypto';
-import {
+
+vi.mock('fs', async (orig) => {
+  const real = await orig();
+  const prices = Object.fromEntries(['pro_monthly', 'pro_yearly', 'builder_monthly', 'enterprise_yearly'].map(n => [n, `price_${n}`]));
+  const readFileSync = (p, ...a) => (String(p).includes('stripe.config.json') ? JSON.stringify({ prices }) : real.readFileSync(p, ...a));
+  return { ...real, readFileSync, default: { ...real.default, readFileSync } };
+});
+const {
   BILLING_PLANS, planForPrice, verifyStripeSignature, handleStripeEvent,
-} from '../api/billing.js';
+} = await import('../api/billing.js');
 
 function sign(raw, secret, t = Math.floor(Date.now() / 1000)) {
   const sig = crypto.createHmac('sha256', secret).update(`${t}.${raw}`).digest('hex');
@@ -44,106 +51,82 @@ describe('付费方案映射', () => {
   });
 });
 
-function makeDeps(overrides = {}) {
+const DAY = 86400;
+const now = () => Math.floor(Date.now() / 1000);
+const subOf = (plan, status, periodEnd, extra = {}) => ({
+  id: 'sub_1', status, metadata: { user_id: '7' },
+  items: { data: [{ price: { id: BILLING_PLANS[plan]?.priceId ?? 'price_other_project' }, current_period_end: periodEnd }] }, ...extra,
+});
+function makeDeps(sub, overrides = {}) {
+  const keys = [];
   return {
-    stripe: vi.fn(),
+    stripe: vi.fn().mockResolvedValue(sub),
     updateUserAdmin: vi.fn(),
-    listApiKeys: vi.fn().mockResolvedValue([]),
-    createApiKey: vi.fn().mockResolvedValue({ id: 1 }),
+    listApiKeys: vi.fn(async () => [...keys]),
+    createApiKey: vi.fn(async (key, name, tier, user_id) => { keys.push({ user_id, tier, disabled: 0 }); }),
     getUserById: vi.fn().mockResolvedValue({ id: 7, email: 'buyer@test.com' }),
-    getUserByEmail: vi.fn().mockResolvedValue(null),
-    sendApiKeyEmail: vi.fn().mockResolvedValue({ sent: 1, failed: 0 }),
-    sendAdminNotice: vi.fn().mockResolvedValue({ sent: 1, failed: 0 }),
+    getUserByEmail: vi.fn().mockResolvedValue({ id: 7, email: 'buyer@test.com' }),
+    sendApiKeyEmail: vi.fn().mockResolvedValue({ sent: 1 }),
+    sendAdminNotice: vi.fn().mockResolvedValue({ sent: 1 }),
+    invalidateKeyCache: vi.fn(),
     ...overrides,
   };
 }
+const checkoutEvt = { type: 'checkout.session.completed', data: { object: { mode: 'subscription', client_reference_id: '7', subscription: 'sub_1' } } };
+const subEvt = (kind, object = { id: 'sub_1' }) => ({ type: `customer.subscription.${kind}`, data: { object } });
+const invoiceEvt = { type: 'invoice.paid', data: { object: { parent: { subscription_details: { subscription: 'sub_1' } } } } };
 
-describe('handleStripeEvent 订阅开通/续费/到期', () => {
-  it('checkout.session.completed → 开通订阅、写到期时间与档位、签发 key 并邮件', async () => {
-    const periodEnd = Math.floor(Date.now() / 1000) + 30 * 86400;
-    const deps = makeDeps();
-    deps.stripe.mockResolvedValue({
-      id: 'sub_1', status: 'active', metadata: { user_id: '7', plan: 'pro_monthly' },
-      items: { data: [{ price: { id: BILLING_PLANS.pro_monthly.priceId }, current_period_end: periodEnd }] },
-    });
-    const r = await handleStripeEvent({
-      type: 'checkout.session.completed',
-      data: { object: { mode: 'subscription', client_reference_id: '7', metadata: { user_id: '7', plan: 'pro_monthly' }, subscription: 'sub_1', customer_email: 'buyer@test.com' } },
-    }, deps);
-    expect(r).toMatchObject({ handled: true, action: 'activated', tier: 'pro', keyIssued: true });
-    expect(deps.updateUserAdmin).toHaveBeenCalledWith(7, expect.objectContaining({
-      subscribed: true, subscriptionTier: 'pro', subscriptionExpiresAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/),
-    }));
-    expect(deps.createApiKey).toHaveBeenCalledWith(expect.stringMatching(/^sk_ss_[0-9a-f]{48}$/), 'Stripe pro', 'pro', 7);
+describe('handleStripeEvent', () => {
+  it('付款 → 开通、写到期时间、发 key 并立即清缓存', async () => {
+    const deps = makeDeps(subOf('pro_monthly', 'active', now() + 30 * DAY));
+    expect(await handleStripeEvent(checkoutEvt, deps)).toMatchObject({ handled: true, action: 'active', tier: 'pro', keyIssued: true });
+    expect(deps.updateUserAdmin).toHaveBeenCalledWith(7, expect.objectContaining({ subscribed: true, subscriptionTier: 'pro' }));
     expect(deps.sendApiKeyEmail).toHaveBeenCalledWith('buyer@test.com', expect.objectContaining({ tier: 'pro' }));
+    expect(deps.invalidateKeyCache).toHaveBeenCalled();
   });
-
-  it('已有同档位 key → 不重复签发', async () => {
-    const deps = makeDeps({ listApiKeys: vi.fn().mockResolvedValue([{ user_id: 7, tier: 'pro', disabled: 0 }]) });
-    deps.stripe.mockResolvedValue({
-      id: 'sub_1', status: 'active',
-      items: { data: [{ price: { id: BILLING_PLANS.pro_yearly.priceId }, current_period_end: Math.floor(Date.now() / 1000) + 86400 }] },
-    });
-    const r = await handleStripeEvent({
-      type: 'checkout.session.completed',
-      data: { object: { mode: 'subscription', client_reference_id: '7', metadata: { user_id: '7', plan: 'pro_yearly' }, subscription: 'sub_1' } },
-    }, deps);
-    expect(r.keyIssued).toBe(false);
+  it('一次付款的多个事件并发到达 → 只签发一把 key', async () => {
+    const deps = makeDeps(subOf('builder_monthly', 'active', now() + 30 * DAY));
+    await Promise.all([checkoutEvt, subEvt('created'), invoiceEvt].map(e => handleStripeEvent(e, deps)));
+    expect(deps.createApiKey).toHaveBeenCalledTimes(1);
+  });
+  it('同账户其他项目的价格 → 忽略，不送 Pro', async () => {
+    const deps = makeDeps(subOf('other', 'active', now() + 30 * DAY));
+    expect(await handleStripeEvent(invoiceEvt, deps)).toMatchObject({ handled: false, reason: 'unknown_price' });
+    expect(deps.updateUserAdmin).not.toHaveBeenCalled();
     expect(deps.createApiKey).not.toHaveBeenCalled();
   });
-
-  it('非订阅模式会话忽略', async () => {
-    const deps = makeDeps();
-    const r = await handleStripeEvent({ type: 'checkout.session.completed', data: { object: { mode: 'payment' } } }, deps);
-    expect(r).toMatchObject({ handled: false, reason: 'not_subscription' });
+  it('乱序：事件内容是旧的 incomplete，回查已 active → 以回查为准', async () => {
+    const deps = makeDeps(subOf('pro_yearly', 'active', now() + 365 * DAY));
+    expect(await handleStripeEvent(subEvt('created', { id: 'sub_1', status: 'incomplete' }), deps)).toMatchObject({ action: 'active' });
+  });
+  it('首付未完成 → 不动用户状态', async () => {
+    const deps = makeDeps(subOf('pro_monthly', 'incomplete', now() + 30 * DAY));
+    expect(await handleStripeEvent(subEvt('created'), deps)).toMatchObject({ handled: false, reason: 'incomplete' });
     expect(deps.updateUserAdmin).not.toHaveBeenCalled();
   });
-
-  it('subscription.deleted：到期时间已过 → subscribed=false（到期降级）', async () => {
-    const deps = makeDeps();
-    const past = Math.floor(Date.now() / 1000) - 60;
-    const r = await handleStripeEvent({
-      type: 'customer.subscription.deleted',
-      data: { object: { id: 'sub_1', status: 'canceled', metadata: { user_id: '7', plan: 'builder_monthly' }, items: { data: [{ price: { id: BILLING_PLANS.builder_monthly.priceId }, current_period_end: past }] } } },
-    }, deps);
-    expect(r).toMatchObject({ handled: true, action: 'sync_inactive', tier: 'builder' });
-    expect(deps.updateUserAdmin).toHaveBeenCalledWith(7, expect.objectContaining({ subscribed: false, subscriptionTier: 'builder' }));
-    expect(deps.createApiKey).not.toHaveBeenCalled();
+  it('已取消：周期内保留、过期关闭，都不再发 key', async () => {
+    const inPeriod = makeDeps(subOf('pro_monthly', 'canceled', now() + 10 * DAY));
+    expect(await handleStripeEvent(subEvt('deleted'), inPeriod)).toMatchObject({ action: 'active', keyIssued: false });
+    const ended = makeDeps(subOf('pro_monthly', 'canceled', now() - 60));
+    expect(await handleStripeEvent(subEvt('deleted'), ended)).toMatchObject({ action: 'inactive', keyIssued: false });
+    expect(ended.updateUserAdmin).toHaveBeenCalledWith(7, expect.objectContaining({ subscribed: false }));
   });
-
-  it('subscription.updated：canceled 但周期未结束 → 保留有效至周期末', async () => {
-    const deps = makeDeps();
-    const future = Math.floor(Date.now() / 1000) + 10 * 86400;
-    const r = await handleStripeEvent({
-      type: 'customer.subscription.updated',
-      data: { object: { id: 'sub_1', status: 'canceled', metadata: { user_id: '7', plan: 'pro_monthly' }, items: { data: [{ price: { id: BILLING_PLANS.pro_monthly.priceId }, current_period_end: future }] } } },
-    }, deps);
-    expect(r).toMatchObject({ handled: true, action: 'sync_active' });
-    expect(deps.updateUserAdmin).toHaveBeenCalledWith(7, expect.objectContaining({ subscribed: true }));
-  });
-
-  it('invoice.paid：回查订阅并延长到期时间（续费）', async () => {
-    const deps = makeDeps();
-    const future = Math.floor(Date.now() / 1000) + 365 * 86400;
-    deps.stripe.mockResolvedValue({
-      id: 'sub_1', status: 'active', metadata: { user_id: '7', plan: 'enterprise_yearly' },
-      items: { data: [{ price: { id: BILLING_PLANS.enterprise_yearly.priceId }, current_period_end: future }] },
-    });
-    const r = await handleStripeEvent({
-      type: 'invoice.paid',
-      data: { object: { parent: { subscription_details: { subscription: 'sub_1' } }, customer_email: 'buyer@test.com' } },
-    }, deps);
-    expect(r).toMatchObject({ handled: true, action: 'renewed', tier: 'enterprise', keyIssued: true });
-    expect(deps.stripe).toHaveBeenCalledWith('GET', '/subscriptions/sub_1');
-  });
-
-  it('找不到用户 → 不激活、不签 key', async () => {
-    const deps = makeDeps({ getUserById: vi.fn().mockResolvedValue(null), getUserByEmail: vi.fn().mockResolvedValue(null) });
-    const r = await handleStripeEvent({
-      type: 'checkout.session.completed',
-      data: { object: { mode: 'subscription', metadata: { user_id: '999', plan: 'pro_monthly' }, subscription: 'sub_1' } },
-    }, deps);
-    expect(r).toMatchObject({ handled: false, reason: 'user_not_found' });
+  it('已换购 Builder，旧 Pro 结束 → 不关闭 Builder', async () => {
+    const deps = makeDeps(subOf('pro_monthly', 'canceled', now() - 60),
+      { getUserById: vi.fn().mockResolvedValue({ id: 7, subscription_tier: 'builder', subscription_expires_at: '2099-01-01 00:00:00' }) });
+    expect(await handleStripeEvent(subEvt('deleted'), deps)).toMatchObject({ handled: false, reason: 'superseded' });
     expect(deps.updateUserAdmin).not.toHaveBeenCalled();
+  });
+  it('回查 Stripe 失败 → 抛错让 Stripe 重试，且不堵后续事件', async () => {
+    const bad = makeDeps(null, { stripe: vi.fn().mockRejectedValue(new Error('down')) });
+    await expect(handleStripeEvent(invoiceEvt, bad)).rejects.toThrow('down');
+    const ok = makeDeps(subOf('pro_monthly', 'active', now() + DAY));
+    expect(await handleStripeEvent(invoiceEvt, ok)).toMatchObject({ handled: true });
+  });
+  it('找不到用户 / 非订阅会话 → 忽略', async () => {
+    const none = vi.fn().mockResolvedValue(null);
+    const deps = makeDeps(subOf('pro_monthly', 'active', now() + DAY), { getUserById: none, getUserByEmail: none });
+    expect(await handleStripeEvent(checkoutEvt, deps)).toMatchObject({ reason: 'user_not_found' });
+    expect(await handleStripeEvent({ type: 'checkout.session.completed', data: { object: { mode: 'payment' } } }, deps)).toMatchObject({ reason: 'not_subscription' });
   });
 });

@@ -809,7 +809,7 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 # 131号：定价与付费墙执行 + Stripe + Track Record 更正留痕 + S5 分档再入场（2026-12-25）
 
 - [x] 新档位：Free / Pro $9月或$79年 / Builder $29月 / Enterprise $999年 / RapidAPI $19.99月 20k日（ULTRA 下架）
-- [x] Stripe 产品 StockSentinel（prod_VsGxgQTKbQqTTo）+ 5 个价格已建（受限密钥无 Payment Links 权限，改用 Checkout Session）
+- [x] 更正：Stripe 产品/价格/webhook 误建在 HousingSentinel 所在账户，已全部停用（无订阅）
 - [x] 后端：builder/enterprise 配额、subscription_tier 生效档、到期降 free、free 自选 1 个、free/keyless API 历史 30 天
 - [x] `/api/billing/checkout` + `/api/stripe/webhook`（验签/开通/续费/到期，自动发对应档位 key）；前端 `/pricing` 页 + 7 语言文案
 - [x] Track Record 文案：全部「不可篡改」改为「每日归档、更正留痕」；新增 corrections JSON/接口/页面区块，记录 2026-12-08 更正
@@ -817,6 +817,6 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] 测试：backend 923 项（新增 billing 12 项 + builder/enterprise 5 项）、frontend 42 项、构建通过
 - [x] S5 分档再入场回测（7/10/14/20 天 × 1/3、10 天 × 1/2）：仅 20 天 +0.51pp 且危机年不变，结论维持 30 天不变
 - [x] 盘中风险雷达方案文档（只告警不改判定，默认关，待确认行情源后实施）
-- [x] Stripe webhook 端点已创建 `we_1UqWyPLXl1topsbN9mtnKMvI` → Railway `/api/stripe/webhook`（签名密钥已存 `_shared/.env` 的 `STRIPE_WEBHOOK_SECRET_STOCKSENTINEL`）
-- [ ] 待用户：Railway 加 `STRIPE_SECRET_KEY` 与 `STRIPE_WEBHOOK_SECRET`（auto mode 拦截了密钥写入；值见 `_shared/.env`）
+- [x] webhook 修复：只认本项目价格（原先未知价格按 pro 兜底）、状态以回查为准、并发只发一把 key
+- [ ] 待用户：在 SheldonTek 组织下新建 StockSentinel 账户并给出密钥 → 跑 stripe-setup.mjs --apply → 写 Railway 变量（用户已批准）
 - [ ] 待用户：RapidAPI 网页后台把 PRO 改为 $19.99/20,000 并下架 ULTRA

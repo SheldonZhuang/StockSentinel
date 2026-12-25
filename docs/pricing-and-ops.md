@@ -16,30 +16,32 @@
 > ULTRA（$49.99/月 30 万次/月）已下架：与 Pro 额度重复。RapidAPI 后台无改价 API，需在网页后台把 PRO 改为
 > $19.99/月 20,000 次/日并下架 ULTRA（见 `publishing-guide.md` 3b）。
 
-## Stripe（已建，产品名 StockSentinel）
+## Stripe（待建独立账户，收款尚未启用）
 
-- 账号：`acct_1RY49yLXl1topsbN`（SheldonTek 组织下）
-- 产品：`prod_VsGxgQTKbQqTTo`（StockSentinel）
+- 目标：SheldonTek 组织下单独一个 **StockSentinel** 账户，与 HousingSentinel 平级。
+- 2026-12-25 曾误建到 HousingSentinel 所在账户 `acct_1RY49yLXl1topsbN`；当天已停用产品、5 个价格和 webhook（均无订阅）。
+- 新账户建好后：把该账户密钥存为 `_shared/.env` 的 `STRIPE_SECRET_KEY_STOCKSENTINEL`，在 backend 目录运行
+  `node scripts/stripe-setup.mjs`（检查）和 `--apply`（创建）。脚本发现账户里有其他项目会拒绝执行，
+  产品/价格 ID 写入 `backend/config/stripe.config.json`。
+- 密钥所需权限：Products、Prices、Checkout Sessions、Webhook Endpoints 写；Subscriptions 读。
 
-| 方案 key | 价格 ID | 金额 |
-|---|---|---|
-| `pro_monthly` | `price_1UqWQDLXl1topsbNEo03Dk0L` | $9.00/月 |
-| `pro_yearly` | `price_1UqWQELXl1topsbNGYsq5Nns` | $79.00/年 |
-| `builder_monthly` | `price_1UqWQELXl1topsbNbpLs4GDL` | $29.00/月 |
-| `enterprise_yearly` | `price_1UqWQELXl1topsbNYTHrEKCz` | $999.00/年 |
-| `rapidapi_monthly` | `price_1UqWQELXl1topsbNbsCVvhvo` | $19.99/月（仅在 RapidAPI 后台标价用，不走站内结算） |
+| 方案 key | 金额 |
+|---|---|
+| `pro_monthly` | $9/月 |
+| `pro_yearly` | $79/年 |
+| `builder_monthly` | $29/月 |
+| `enterprise_yearly` | $999/年 |
+| `rapidapi_monthly` | $19.99/月（仅记录，由 RapidAPI 收款，不走站内结算） |
 
 ## 收款路径
 
-1. **站内 Stripe Checkout（2026-12-25 上线）**：`/pricing` → `POST /api/billing/checkout {plan}`
+1. **站内 Stripe Checkout（代码已上线，待新账户密钥后启用）**：`/pricing` → `POST /api/billing/checkout {plan}`
    → Stripe 托管结算页（订阅模式）→ webhook `POST /api/stripe/webhook`：
    - `checkout.session.completed` / `customer.subscription.created|updated|deleted` / `invoice.paid`
    - 写 `users.is_subscribed`、`subscription_expires_at`、`subscription_tier`（pro/builder/enterprise）
    - 自动签发对应档位 API key 并邮件发送（明文 key 只发一次；邮件失败转交管理员）
    - 到期后 `isSubscriptionActive=false` → `resolveTier`/`effectiveTierFor` 自动按 free 配额计，key 不禁用，续费即恢复
    - 所需 Railway 环境变量：`STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`（端点签名密钥）
-   - **注意**：当前受限密钥 `rk_live_…` 没有 `payment_links_write`，所以未用 Payment Links，改走 Checkout Session
-     （已实测可创建）；若要用 Payment Link，在 Stripe 后台给该密钥开启 Payment Links Write 即可
 2. **管理后台手动兜底**：用户管理里设到期时间 + 签发/绑定 key；或把 `subscription_tier` 设为对应档位。
 3. **企业合同**：线下签，人工开 key。
 4. **RapidAPI 内置计费**：平台代收，网页后台改价/下架 ULTRA。
@@ -52,7 +54,7 @@
 | 用户管理 + 按次调用明细监控 | ✅ 已上线（123号，2026-08-15） |
 | 订阅到期自动降级 | ✅ 已上线（2026-12-25 扩展 pro/builder/enterprise → free） |
 | 付费墙（自选股/历史窗口） | ✅ 已上线（free 1 个自选；free/keyless API 历史 30 天） |
-| Stripe Checkout + webhook 自动开 key | ✅ 已上线（2026-12-25，需在 Railway 配置 STRIPE_* 环境变量并注册 webhook） |
+| Stripe Checkout + webhook 自动开 key | ⏳ 代码已上线，待 StockSentinel 独立账户 |
 | 正常运行监控 | ✅ UptimeRobot 已配置（5分钟/次） |
 | 数据库每日备份到 GitHub 私有仓库 | ✅ 代码已上线，见下方配置步骤 |
 | CDN / 正式SLA | 暂缓（等机构客户） |
