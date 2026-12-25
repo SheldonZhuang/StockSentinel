@@ -15,9 +15,11 @@ import crypto from 'crypto';
 import fs from 'fs';
 import { asyncRoute } from '../utils/async-route.js';
 import { requireAuth } from './auth.js';
+import { ipRateLimit } from '../utils/ip-rate-limit.js';
 import { invalidateKeyCache } from './public.js';
 import {
   getUserById, getUserByEmail, updateUserAdmin, createApiKey, listApiKeys,
+  setApiKeyTier, setApiKeyDisabled, isSubscriptionActive,
 } from '../utils/storage.js';
 import { sendApiKeyEmail, sendAdminNotice } from '../utils/mailer.js';
 
@@ -100,14 +102,32 @@ export function verifyStripeSignature(rawBody, signatureHeader, secret, toleranc
   });
 }
 
+// 刚签发的明文 key 在内存里留 30 分钟，供付款成功页显示（库里只存哈希）；过期或重启后用「重置」拿新 key
+const FRESH_KEY_MS = 30 * 60 * 1000;
+const freshKeys = new Map(); // userId → { key, at }
+function rememberKey(userId, key) {
+  for (const [id, v] of freshKeys) if (Date.now() - v.at > FRESH_KEY_MS) freshKeys.delete(id);
+  freshKeys.set(userId, { key, at: Date.now() });
+}
+const TIER_RANK = { pro: 1, builder: 2, enterprise: 3 };
+const rankOf = user => (isSubscriptionActive(user) ? TIER_RANK[user.subscription_tier] || 0 : 0);
+const isStripeKey = (k, userId) => k.user_id === userId && !k.disabled && String(k.name || '').startsWith('Stripe ');
+
 async function ensureTierKey(userId, tier, deps) {
   const { listApiKeys: listKeys = listApiKeys, createApiKey: createKey = createApiKey,
     getUserById: getUser = getUserById, sendApiKeyEmail: emailKey = sendApiKeyEmail,
     sendAdminNotice: notifyAdmin = sendAdminNotice } = deps;
   const keys = await listKeys();
+  // 换购套餐沿用同一把 key 并同步档位：旧 key 若保留高档位，降购后仍会按高档计额度
+  const own = keys.filter(k => isStripeKey(k, userId));
+  if (own.length) {
+    for (const k of own) if (k.tier !== tier) await (deps.setApiKeyTier || setApiKeyTier)(k.id, tier);
+    return null;
+  }
   if (keys.some(k => k.user_id === userId && k.tier === tier && !k.disabled)) return null;
   const key = 'sk_ss_' + crypto.randomBytes(24).toString('hex');
   await createKey(key, `Stripe ${tier}`, tier, userId);
+  rememberKey(userId, key);
   const user = await getUser(userId);
   const sent = await emailKey(user?.email, { key, tier });
   if (!sent?.sent) {
@@ -186,9 +206,11 @@ async function processStripeEvent(event, deps) {
   const active = ['active', 'trialing', 'past_due'].includes(status)
     || (status === 'canceled' && Number(periodEnd) * 1000 > Date.now());
 
+  const u = await getUser(userId);
+  // 升级后旧的低档订阅仍可能续费：不能把用户降回低档
+  if (active && rankOf(u) > TIER_RANK[tier]) return { handled: false, reason: 'superseded' };
   if (!active) {
     // 用户可能已换购另一档：旧订阅结束不能关掉新订阅
-    const u = await getUser(userId);
     if (u?.subscription_tier && (u.subscription_tier !== tier || u.subscription_expires_at > expiresAt)) {
       return { handled: false, reason: 'superseded' };
     }
@@ -227,6 +249,10 @@ router.post('/checkout', requireAuth, asyncRoute(async (req, res) => {
   if (!plan.priceId || !process.env.STRIPE_SECRET_KEY) return res.status(503).json({ error: 'billing_not_configured' });
   const user = await getUserById(req.user.id);
   if (!user) return res.status(404).json({ error: 'user not found' });
+  // 防重复扣款：同档或更低档在有效期内不能再买；升级放行
+  if (rankOf(user) >= TIER_RANK[plan.tier]) {
+    return res.status(409).json({ error: 'already_subscribed', tier: user.subscription_tier, expiresAt: user.subscription_expires_at });
+  }
   const front = FRONTEND_URL();
   const params = {
     mode: 'subscription',
@@ -249,6 +275,29 @@ router.post('/checkout', requireAuth, asyncRoute(async (req, res) => {
     console.error('[billing] checkout session failed:', err.message);
     res.status(502).json({ error: 'checkout_unavailable', message: 'Payment provider is temporarily unavailable' });
   }
+}));
+
+// GET /api/billing/key — 我的 API key：平时只给前缀；刚签发 30 分钟内附完整 key（付款成功页用）
+router.get('/key', requireAuth, asyncRoute(async (req, res) => {
+  const own = (await listApiKeys()).find(k => isStripeKey(k, req.user.id)); // 按 id 倒序，取最新
+  const fresh = freshKeys.get(req.user.id);
+  const key = own && fresh && Date.now() - fresh.at < FRESH_KEY_MS ? fresh.key : null;
+  res.set('Cache-Control', 'no-store');
+  res.json({ prefix: own?.key || null, tier: own?.tier || null, key });
+}));
+
+// POST /api/billing/key/reset — 作废旧 key，换一把新的（仅有效订阅；只动 Stripe 签发的 key）
+router.post('/key/reset', ipRateLimit({ max: 5 }), requireAuth, asyncRoute(async (req, res) => {
+  const user = await getUserById(req.user.id);
+  if (!isSubscriptionActive(user) || !TIER_RANK[user.subscription_tier]) return res.status(403).json({ error: 'no_active_subscription' });
+  const old = (await listApiKeys()).filter(k => isStripeKey(k, user.id));
+  const key = 'sk_ss_' + crypto.randomBytes(24).toString('hex');
+  await createApiKey(key, `Stripe ${user.subscription_tier}`, user.subscription_tier, user.id);
+  for (const k of old) await setApiKeyDisabled(k.id, true);
+  invalidateKeyCache();
+  rememberKey(user.id, key);
+  res.set('Cache-Control', 'no-store');
+  res.json({ prefix: `${key.slice(0, 12)}…`, tier: user.subscription_tier, key });
 }));
 
 export default router;

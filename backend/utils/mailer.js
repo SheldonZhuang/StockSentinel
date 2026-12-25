@@ -368,7 +368,7 @@ export async function sendApiKeyEmail(to, { key, tier }) {
     <div style="font-family: -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px;">
       <h2 style="color: #1e9e6a;">股哨兵订阅已开通 · Subscription activated</h2>
       <p style="font-size: 14px; color: #222;">档位 Tier：<strong>${escapeHtml(tier)}</strong></p>
-      <p style="font-size: 13px; color: #444; line-height: 1.7;">你的 API key（只显示这一次，请妥善保存）：</p>
+      <p style="font-size: 13px; color: #444; line-height: 1.7;">你的 API key（请妥善保存；遗失可在网站「定价」页重置）：</p>
       <pre style="background: #f3f4f6; padding: 12px; border-radius: 8px; font-size: 13px; word-break: break-all;">${escapeHtml(key)}</pre>
       <p style="font-size: 13px; color: #444; line-height: 1.7;">
         用法：请求头 <code>X-API-Key: ${escapeHtml(key.slice(0, 12))}…</code><br>

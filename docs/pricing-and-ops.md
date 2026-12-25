@@ -42,12 +42,17 @@
    → Stripe 托管结算页（订阅模式）→ webhook `POST /api/stripe/webhook`：
    - `checkout.session.completed` / `customer.subscription.created|updated|deleted` / `invoice.paid`
    - 写 `users.is_subscribed`、`subscription_expires_at`、`subscription_tier`（pro/builder/enterprise）
-   - 自动签发对应档位 API key 并邮件发送（明文 key 只发一次；邮件失败转交管理员）
+   - 自动签发 API key：付款成功页直接显示（签发后 30 分钟内可见完整 key），同时邮件发送；邮件失败转交管理员
+   - 登录后在 `/pricing` 可重置 key（旧 key 立即失效）；换购套餐沿用同一把 key 并同步档位
+   - 防重复扣款：有效期内不能再买同档或更低档（409 `already_subscribed`），升级放行；
+     升级后旧的低档订阅仍会续费，需在 Stripe 后台取消
    - 到期后 `isSubscriptionActive=false` → `resolveTier`/`effectiveTierFor` 自动按 free 配额计，key 不禁用，续费即恢复
    - 所需 Railway 环境变量：`STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`（端点签名密钥）
 2. **管理后台手动兜底**：用户管理里设到期时间 + 签发/绑定 key；或把 `subscription_tier` 设为对应档位。
 3. **企业合同**：线下签，人工开 key。
-4. **RapidAPI 内置计费**：平台代收，网页后台改价/下架 ULTRA。
+4. **RapidAPI 内置计费**：平台代收，网页后台改价/下架 ULTRA。后端按网关密钥识别订阅者（2026-12-26）：
+   Railway 变量 `RAPIDAPI_PROXY_SECRET` = RapidAPI 后台该 API 的 Proxy Secret；付费套餐 20,000 次/日，BASIC 25 次/日，
+   按订阅者分别计数。未配置时所有 RapidAPI 请求仍按 IP 走 25 次/日，**配好前不要改价**。
 
 ## 基础设施对照表（收费前置条件）
 

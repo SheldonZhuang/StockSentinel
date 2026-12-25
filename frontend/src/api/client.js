@@ -92,6 +92,8 @@ export const api = {
 
   // Billing（2026-12-25 Stripe 订阅）
   billingCheckout: (plan) => request('/billing/checkout', { method: 'POST', body: JSON.stringify({ plan }) }),
+  getMyApiKey: () => request('/billing/key'),
+  resetMyApiKey: () => request('/billing/key/reset', { method: 'POST' }),
   // Track Record 更正留痕
   getTrackRecordCorrections: () => request('/track-record/corrections'),
 

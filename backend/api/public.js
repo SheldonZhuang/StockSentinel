@@ -2,6 +2,7 @@
 // 鉴权：X-API-Key 请求头（或 ?api_key=）；无 key 走按 IP 的试用额度
 // 限流：内存计数按 UTC 日重置（进程重启即重置——MVP 取舍，接入计费后换持久化）
 import express from 'express';
+import crypto from 'crypto';
 import cors from 'cors';
 import { asyncRoute } from '../utils/async-route.js';
 import { buildSignalPayload, buildAiChainPayload } from './payloads.js';
@@ -21,8 +22,24 @@ const router = express.Router();
 // 公开API对所有来源开放（区别于内部 /api/* 的白名单CORS）
 router.use(cors({ origin: '*' }));
 
+/**
+ * 识别经 RapidAPI 网关转发的请求（2026-12-26）。网关会带 X-RapidAPI-Proxy-Secret（只有平台和我们知道）、
+ * X-RapidAPI-User、X-RapidAPI-Subscription。密钥核对通过才采信其余两个头，否则任何人都能伪造付费身份。
+ * 返回 null = 不是 RapidAPI 请求（未配 RAPIDAPI_PROXY_SECRET 时恒为 null，行为同旧版：按 IP 走试用额度）。
+ */
+const sha = s => crypto.createHash('sha256').update(String(s)).digest();
+export function rapidApiCaller(req) {
+  const secret = process.env.RAPIDAPI_PROXY_SECRET;
+  const given = req.get('X-RapidAPI-Proxy-Secret');
+  const user = req.get('X-RapidAPI-User');
+  if (!secret || !given || !user || !crypto.timingSafeEqual(sha(given), sha(secret))) return null;
+  const plan = String(req.get('X-RapidAPI-Subscription') || '').toUpperCase();
+  // BASIC 是免费套餐，额度与 keyless 相同，但按订阅者计数（同一网关出口 IP 不再互相挤占）
+  return { id: `rapid:${user.slice(0, 64)}`, tier: plan && plan !== 'BASIC' ? 'rapidapi' : 'keyless' };
+}
+
 // 按 IP 保底限流：无效 key / keyless 走 401 路径不计日额度，需此闸防止匿名高频刷 DB 与烧配额
-router.use(ipRateLimit({ max: 120 }));
+router.use(ipRateLimit({ max: 120, keyFn: req => rapidApiCaller(req)?.id || normalizeIpForQuota(req.ip) }));
 
 // GET /v1/openapi.yaml — API 自发现（125号 GEO）：让 AI Agent/GPT Actions 从 API 宿主
 // 直接拿到规范，无需绕道 GitHub raw。注册在计量中间件之前=发现流程免日配额
@@ -40,8 +57,8 @@ router.get('/openapi.yaml', asyncRoute(async (req, res) => {
 }));
 
 // 每日请求额度（UTC日）：keyless 试用 / free / pro / builder / enterprise
-const TIER_DAILY_LIMITS = { keyless: 25, free: 250, pro: 10000, builder: 50000, enterprise: 100000 };
-const PAID_TIERS = new Set(['pro', 'builder', 'enterprise']);
+const TIER_DAILY_LIMITS = { keyless: 25, free: 250, pro: 10000, rapidapi: 20000, builder: 50000, enterprise: 100000 };
+const PAID_TIERS = new Set(['pro', 'rapidapi', 'builder', 'enterprise']);
 // free/keyless 开放 API 历史窗口（2026-12-25 付费墙）：Pro 及以上 365 天，免费 30 天
 const FREE_HISTORY_LIMIT = 30;
 
@@ -111,6 +128,8 @@ async function resolveTier(req) {
   // 只认 X-API-Key 请求头：查询参数 ?api_key= 会泄漏到代理/平台日志、浏览器历史、Referer，
   // 等于把长期有效的付费密钥写进多处明文日志，已移除该支持
   const key = req.get('X-API-Key');
+  const rapid = key ? null : rapidApiCaller(req);
+  if (rapid) return rapid;
   if (!key) return { id: `ip:${normalizeIpForQuota(req.ip)}`, tier: 'keyless' };
 
   const cached = keyCache.get(key);

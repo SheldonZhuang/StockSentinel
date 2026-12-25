@@ -483,6 +483,20 @@ function initSchema() {
   db.run('CREATE INDEX IF NOT EXISTS idx_call_logs_ts ON api_call_logs(ts)');
   db.run('CREATE INDEX IF NOT EXISTS idx_call_logs_user ON api_call_logs(user_id, ts)');
 
+  // 盘中风险雷达事件（2026-12-26）：同日同条件同方向只记一次；与 signal_snapshots 完全独立
+  db.run(`
+    CREATE TABLE IF NOT EXISTS risk_radar_events (
+      date TEXT NOT NULL,
+      condition TEXT NOT NULL,
+      direction TEXT NOT NULL,
+      value REAL,
+      detail TEXT,
+      ts TEXT NOT NULL,
+      alerted INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (date, condition, direction)
+    )
+  `);
+
   db.run(`
     CREATE TABLE IF NOT EXISTS daily_reports (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -871,6 +885,30 @@ export async function saveSignalSnapshot(data) {
   ]);
 }
 
+/** 雷达事件入库，返回新增的事件（当日已有的忽略） */
+export async function addRadarEvents(date, events) {
+  await getDb();
+  const fresh = events.filter(e => !get(
+    'SELECT 1 AS x FROM risk_radar_events WHERE date = ? AND condition = ? AND direction = ?', [date, e.condition, e.direction]));
+  for (const e of fresh) {
+    run('INSERT INTO risk_radar_events (date, condition, direction, value, detail, ts) VALUES (?, ?, ?, ?, ?, ?)',
+      [date, e.condition, e.direction, e.value, e.detail, new Date().toISOString()]);
+  }
+  return fresh;
+}
+
+export async function getUnalertedRadarEvents(date) {
+  await getDb();
+  return all('SELECT * FROM risk_radar_events WHERE date = ? AND alerted = 0 ORDER BY ts', [date]);
+}
+
+export async function markRadarEventsAlerted(date, events) {
+  await getDb();
+  for (const e of events) {
+    run('UPDATE risk_radar_events SET alerted = 1 WHERE date = ? AND condition = ? AND direction = ?', [date, e.condition, e.direction]);
+  }
+}
+
 export async function getLatestSnapshot() {
   await getDb();
   return get('SELECT * FROM signal_snapshots ORDER BY date DESC, id DESC LIMIT 1');
@@ -1225,6 +1263,13 @@ export async function listApiKeys() {
 export async function setApiKeyDisabled(id, disabled) {
   await getDb();
   run('UPDATE api_keys SET disabled = ? WHERE id = ?', [disabled ? 1 : 0, id]);
+  notifyUserWrite();
+}
+
+/** 改 key 档位（Stripe 换购套餐时沿用同一把 key） */
+export async function setApiKeyTier(id, tier) {
+  await getDb();
+  run('UPDATE api_keys SET tier = ? WHERE id = ?', [tier, id]);
   notifyUserWrite();
 }
 

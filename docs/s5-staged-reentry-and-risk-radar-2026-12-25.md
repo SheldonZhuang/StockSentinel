@@ -73,9 +73,12 @@
 2. VIX 阈值（+20% / 30）是经验值，先影子运行 2–4 周统计误报率再定终值。
 3. 是否对 Builder 档开放（定价页已标“盘中风险雷达（上线后）”），首期仅管理员邮件。
 
-### 实施清单（待用户确认后）
+### 实施结果（2026-12-26 已实现，默认关闭）
 
-- [ ] `backend/utils/risk-radar.js`（纯函数评估 + 去重状态 + 告警发送）
-- [ ] `backend/tests/risk-radar.test.js`（阈值/去重/数据缺失）
-- [ ] `server.js` 挂载 `RISK_RADAR_ENABLED` 定时任务
-- [ ] 若开放给 Builder：`/api/risk-radar` 只读端点 + 邮件订阅开关
+- 代码 `backend/utils/risk-radar.js`，测试 `backend/tests/risk-radar.test.js`；事件写 `risk_radar_events` 表。
+- 行情源：Yahoo chart 接口（现有来源）实测可取 SPY、^VIX、CL=F 及主力单合约，均带报价时间；
+  超过 30 分钟未更新视为休市或延迟，跳过。CBOE 拒绝访问，未采用。Yahoo 无服务保证，失败时本轮跳过。
+- 均线用 SPY（与 21:00 判定同口径），不是 SPX 点位；WTI 用主力单合约 30 天涨跌（与判定同口径）。
+- 每项与昨晚快照状态比较，状态改变才算事件；同日同条件同方向只记一次。
+- 开关：`RISK_RADAR_ENABLED=1` 影子运行（只写表和日志）；再加 `RISK_RADAR_ALERT=1` 才发管理员邮件。
+- 未做：对 Builder 档开放（定价页仍标“上线后”）。

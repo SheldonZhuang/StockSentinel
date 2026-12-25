@@ -114,6 +114,7 @@ app.use('/api', (req, res, next) => { req.body ??= {}; next(); });
 // 绕的是整个 /api 前缀）。120/min 与 /v1 分钟闸持平：正常前端一次加载十余请求远够用，
 // 挡住的是把 /api 当免费开放 API 刷的脚本。auth 路由自带更严格的双层闸（先到先算，正交）
 import { ipRateLimit } from './utils/ip-rate-limit.js';
+import { runRiskRadar } from './utils/risk-radar.js';
 app.use('/api', ipRateLimit({ max: 120 }));
 
 // 网站渠道调用明细埋点（123号用户管理）：登录用户的请求归属到人（最后调用时间/功能热度
@@ -868,6 +869,14 @@ if (FED_REFRESH_ENABLED) {
     cron.schedule(`${minute} ${hour} * * *`, () => eventSweep(tag), { timezone: 'America/New_York' });
   }
   cron.schedule('5 14 * * *', () => eventSweep('afternoon-fomc'), { timezone: 'America/New_York' });
+}
+
+// 盘中风险雷达（2026-12-26）：只告警、不改判定，默认关。
+// RISK_RADAR_ENABLED=1 影子运行（只写 risk_radar_events）；再加 RISK_RADAR_ALERT=1 才给管理员发邮件
+if (process.env.RISK_RADAR_ENABLED === '1' && (process.env.INSTANCE_ROLE || 'primary') === 'primary') {
+  cron.schedule('*/15 9-16 * * 1-5', () => {
+    runRiskRadar().catch(err => console.warn('[risk-radar] run failed:', err.message));
+  }, { timezone: 'America/New_York' });
 }
 
 // 补更新看门狗（118号）：每小时检查快照是否过点未更新（21:00 任务被错过/中途失败时，

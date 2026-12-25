@@ -12,6 +12,17 @@
         }) }}
       </div>
 
+      <div v-if="keyPending" class="banner">{{ $t('pricing.keyPending') }}</div>
+      <div v-if="apiKey?.prefix || canReset" class="key-panel">
+        <div class="key-title">{{ $t('pricing.keyTitle') }}</div>
+        <div class="key-row">
+          <code class="key-value">{{ apiKey?.key || apiKey?.prefix || '—' }}</code>
+          <button v-if="apiKey?.key" class="key-btn" @click="copyKey">{{ $t(copied ? 'pricing.keyCopied' : 'pricing.keyCopy') }}</button>
+          <button v-if="canReset" class="key-btn" :disabled="resetting" @click="resetKey">{{ $t('pricing.keyReset') }}</button>
+        </div>
+        <p class="key-hint">{{ $t(keyError ? 'pricing.keyError' : apiKey?.key ? 'pricing.keySave' : 'pricing.keyHidden') }}</p>
+      </div>
+
       <div class="plan-grid">
         <div v-for="p in plans" :key="p.key" :class="['plan-card', { featured: p.featured }]">
           <div class="plan-name">{{ $t(p.nameKey) }}</div>
@@ -38,7 +49,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { api } from '../api/client.js';
@@ -50,6 +61,46 @@ const router = useRouter();
 const auth = useAuthStore();
 const busy = ref('');
 const banner = ref('');
+
+const apiKey = ref(null); // { prefix, tier, key }；key 只在刚签发 30 分钟内有值
+const keyPending = ref(false);
+const keyError = ref(false);
+const copied = ref(false);
+const resetting = ref(false);
+let alive = true;
+const canReset = computed(() => {
+  const s = auth.user.value?.subscription;
+  return !!(s?.active && s.tier && s.tier !== 'free');
+});
+
+async function loadKey() {
+  try { apiKey.value = await api.getMyApiKey(); } catch { /* 未登录或网络故障：不显示面板 */ }
+}
+async function copyKey() {
+  try {
+    await navigator.clipboard.writeText(apiKey.value.key);
+    copied.value = true;
+    setTimeout(() => { copied.value = false; }, 2000);
+  } catch { /* 浏览器不允许时用户可手动选中复制 */ }
+}
+async function resetKey() {
+  if (!window.confirm(t('pricing.keyResetConfirm'))) return;
+  resetting.value = true;
+  keyError.value = false;
+  try { apiKey.value = await api.resetMyApiKey(); } catch { keyError.value = true; } finally { resetting.value = false; }
+}
+// 付款后等 Stripe 通知到达（通常几秒），最多等 40 秒
+async function waitForActivation() {
+  keyPending.value = true;
+  for (let i = 0; i < 20 && alive; i++) {
+    await loadKey();
+    if (apiKey.value?.prefix) break;
+    await new Promise(r => setTimeout(r, 2000));
+  }
+  keyPending.value = false;
+  try { auth.user.value = await api.getMe(); } catch { /* ignore */ }
+}
+onUnmounted(() => { alive = false; });
 
 const plans = [
   { key: 'free', nameKey: 'pricing.freeName', priceKey: 'pricing.freePrice', featuresKey: 'pricing.freeFeatures' },
@@ -73,8 +124,9 @@ const plans = [
   },
 ];
 
+// 文案用换行分隔：vue-i18n 会把 | 当成单复数分隔符，只返回其中一段
 function featuresOf(key) {
-  return t(key).split('|').map(s => s.trim()).filter(Boolean);
+  return t(key).split('\n').map(s => s.trim()).filter(Boolean);
 }
 
 async function checkout(plan) {
@@ -89,7 +141,7 @@ async function checkout(plan) {
     window.location.href = res.url;
   } catch (e) {
     console.error(e);
-    banner.value = 'error';
+    banner.value = e.status === 409 ? 'already' : 'error';
   } finally {
     busy.value = '';
   }
@@ -99,14 +151,9 @@ onMounted(async () => {
   const q = route.query.checkout;
   if (q === 'success' || q === 'cancel') {
     banner.value = q;
-    // webhook 可能晚几秒到达：成功页刷新一次订阅状态，稍后再取一次
-    if (q === 'success') {
-      try { auth.user.value = await api.getMe(); } catch { /* ignore */ }
-      setTimeout(async () => {
-        try { auth.user.value = await api.getMe(); } catch { /* ignore */ }
-      }, 4000);
-    }
+    if (q === 'success') { await waitForActivation(); return; }
   }
+  if (localStorage.getItem('token')) await loadKey();
 });
 </script>
 
@@ -128,6 +175,14 @@ onMounted(async () => {
 .banner.success { border-color: var(--green); color: var(--green); }
 .banner.error { border-color: var(--red); color: var(--red); }
 .banner.active { border-color: var(--green); }
+.banner.already { border-color: var(--red); }
+.key-panel { margin: 0 0 16px; padding: 14px; border: 1px solid var(--green); border-radius: 10px; background: var(--bg-card); }
+.key-title { font-size: var(--fs-sm); font-weight: 700; color: var(--text-1); margin-bottom: 8px; }
+.key-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.key-value { flex: 1 1 240px; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-2); font-size: var(--fs-sm); color: var(--text-1); overflow-wrap: anywhere; user-select: all; }
+.key-btn { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-2); background: transparent; color: var(--text-1); font-size: var(--fs-sm); cursor: pointer; }
+.key-btn:disabled { opacity: 0.6; cursor: default; }
+.key-hint { margin: 8px 0 0; font-size: var(--fs-xs); color: var(--text-3); }
 .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .plan-card {
   display: flex; flex-direction: column; gap: 10px;

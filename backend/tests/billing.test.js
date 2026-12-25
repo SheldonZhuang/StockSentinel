@@ -63,7 +63,8 @@ function makeDeps(sub, overrides = {}) {
     stripe: vi.fn().mockResolvedValue(sub),
     updateUserAdmin: vi.fn(),
     listApiKeys: vi.fn(async () => [...keys]),
-    createApiKey: vi.fn(async (key, name, tier, user_id) => { keys.push({ user_id, tier, disabled: 0 }); }),
+    createApiKey: vi.fn(async (key, name, tier, user_id) => { keys.push({ id: keys.length + 1, name, user_id, tier, disabled: 0 }); }),
+    setApiKeyTier: vi.fn(async (id, tier) => { keys.find(k => k.id === id).tier = tier; }),
     getUserById: vi.fn().mockResolvedValue({ id: 7, email: 'buyer@test.com' }),
     getUserByEmail: vi.fn().mockResolvedValue({ id: 7, email: 'buyer@test.com' }),
     sendApiKeyEmail: vi.fn().mockResolvedValue({ sent: 1 }),
@@ -115,6 +116,19 @@ describe('handleStripeEvent', () => {
     const deps = makeDeps(subOf('pro_monthly', 'canceled', now() - 60),
       { getUserById: vi.fn().mockResolvedValue({ id: 7, subscription_tier: 'builder', subscription_expires_at: '2099-01-01 00:00:00' }) });
     expect(await handleStripeEvent(subEvt('deleted'), deps)).toMatchObject({ handled: false, reason: 'superseded' });
+    expect(deps.updateUserAdmin).not.toHaveBeenCalled();
+  });
+  it('Builder 到期后改买 Pro → 沿用原 key 且档位降为 pro', async () => {
+    const deps = makeDeps(subOf('builder_monthly', 'active', now() + DAY));
+    await handleStripeEvent(invoiceEvt, deps);
+    deps.stripe.mockResolvedValue(subOf('pro_monthly', 'active', now() + 30 * DAY));
+    expect(await handleStripeEvent(invoiceEvt, deps)).toMatchObject({ action: 'active', tier: 'pro', keyIssued: false });
+    expect((await deps.listApiKeys()).map(k => k.tier)).toEqual(['pro']);
+  });
+  it('已升级 Builder，旧 Pro 续费 → 不降回 Pro', async () => {
+    const deps = makeDeps(subOf('pro_monthly', 'active', now() + 30 * DAY),
+      { getUserById: vi.fn().mockResolvedValue({ id: 7, is_subscribed: 1, subscription_tier: 'builder', subscription_expires_at: '2099-01-01 00:00:00' }) });
+    expect(await handleStripeEvent(invoiceEvt, deps)).toMatchObject({ handled: false, reason: 'superseded' });
     expect(deps.updateUserAdmin).not.toHaveBeenCalled();
   });
   it('回查 Stripe 失败 → 抛错让 Stripe 重试，且不堵后续事件', async () => {

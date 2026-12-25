@@ -820,4 +820,8 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] webhook 修复：只认本项目价格（原先未知价格按 pro 兜底）、状态以回查为准、并发只发一把 key
 - [x] StockSentinel 独立账户 acct_1UqZ4vLa19afLT3b：产品/5 价格/webhook 已建，Railway 两个变量已写，沙盒端到端通过（scripts/stripe-e2e.mjs）
 - [ ] Resend 未配发件域名（onboarding@resend.dev）：买家可能收不到 API key 邮件，需验证域名并设 RESEND_FROM
+- [x] 网站直接显示/重置 API key（邮件并行）；防重复订阅；换购沿用同一把 key 并同步档位；登录后回到定价页
+- [x] 后端识别 RapidAPI 订阅者（RAPIDAPI_PROXY_SECRET），付费套餐 20,000 次/日
+- [x] 盘中风险雷达已实现，默认关闭（RISK_RADAR_ENABLED / RISK_RADAR_ALERT）
+- [ ] 待用户：提供 RapidAPI Proxy Secret；确认是否开启雷达影子运行
 - [ ] 待用户：RapidAPI 网页后台把 PRO 改为 $19.99/20,000 并下架 ULTRA

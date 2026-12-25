@@ -101,6 +101,12 @@ try {
   const keys = mails.join('\n').match(/sk_ss_[0-9a-f]{48}/g) || [];
   assert.equal(new Set(keys).size, 1, `应只签发 1 个 key，实际 ${new Set(keys).size}`);
   assert.equal((await storage.listApiKeys()).filter(k => k.user_id === user.id).length, 1);
+  const authed = { headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } };
+  const shown = await (await realFetch(`${base}/api/billing/key`, authed)).json();
+  assert.equal(shown.key, keys[0]);
+  const again = await realFetch(`${base}/api/billing/checkout`, { ...authed, method: 'POST', body: JSON.stringify({ plan: planName }) });
+  assert.equal(again.status, 409);
+  ok('网站显示的 key 与邮件一致；重复订阅被拦下');
   const paidLimit = await limitFor(keys[0]);
   assert(Number(paidLimit) > 250);
   ok(`只签发 1 个 key 并写入邮件，每日额度 ${paidLimit}`);
@@ -119,4 +125,4 @@ try {
 } catch (err) { code = 1; console.error('E2E FAIL', err); }
 server.close();
 fs.rmSync(tmp, { recursive: true, force: true });
-process.exit(code);
+setTimeout(() => process.exit(code), 500); // 等连接关闭；Windows 上立即退出会触发 libuv 断言

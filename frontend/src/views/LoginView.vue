@@ -29,10 +29,11 @@
 <script setup>
 import { i18n } from '../i18n/index.js';
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth.js';
 
 const router = useRouter();
+const route = useRoute();
 const auth = useAuthStore();
 
 const email = ref('');
@@ -50,7 +51,9 @@ async function submit() {
     } else {
       await auth.login(email.value, password.value);
     }
-    router.push('/');
+    // 只接受站内路径，防止被拼成跳往外站的链接
+    const to = route.query.redirect;
+    router.push(typeof to === 'string' && /^\/(?![/\\])/.test(to) ? to : '/');
   } catch (e) {
     // 按状态码映射到本地化文案，不直接显示后端英文原文
     const t = i18n.global.t;
