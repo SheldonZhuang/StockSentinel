@@ -84,12 +84,17 @@ if (!process.env.JWT_SECRET) {
   console.error('[startup] CRITICAL: JWT_SECRET is not set — auth tokens and unsubscribe HMAC are insecure/broken. Set JWT_SECRET immediately.');
 }
 
-// 部署在 Railway：只信任最外层一跳代理，使 req.ip 取到真实客户端 IP（而非代理层 IP，
-// 否则所有匿名用户塌缩进同一个 keyless 桶，任一人 25 次即耗尽全网免费额度）。
-// 不用 true（信任全链）——那样 X-Forwarded-For 可被客户端完全伪造以刷额度。
-// replica（本机，无代理直连）不信任任何跳（120号）：直连场景下 trust proxy 1 会把
+// 部署在 Railway：信任 2 跳代理，使 req.ip 取到真实客户端 IP（而非代理层 IP）。
+// 2026-12-26 实测（/api/__ipdebug）：直连 api.stocksentinel.org 时 Railway 看到的
+// X-Forwarded-For = "客户端真实IP, Railway 边缘节点IP"（边缘IP 每请求都变），
+// 只信任 1 跳会取到边缘节点 IP（所有用户塌缩/轮换进不同桶）；客户端自带的 XFF 会被 Railway 整体丢弃，
+// 所以信任 2 跳取最左项是安全的。不用 true（信任全链）。
+// 经 Vercel 重写转发时 XFF 只剩 Vercel 边缘/出口 IP（真实客户端在 x-vercel-forwarded-for），
+// 这是站点前端改为生产环境直连 api.stocksentinel.org 的原因（见 frontend/src/api/client.js）；
+// Vercel 重写仅保留给旧缓存页面（旧页面请求会落到 Vercel 出口 IP 的共享桶）。
+// replica（本机，无代理直连）不信任任何跳（120号）：直连场景下信任代理会把
 // 客户端自带的 X-Forwarded-For 头当真实 IP，全部 IP 限流可被旋转伪造头绕过
-app.set('trust proxy', (process.env.INSTANCE_ROLE || 'primary') === 'replica' ? false : 1);
+app.set('trust proxy', (process.env.INSTANCE_ROLE || 'primary') === 'replica' ? false : 2);
 
 const allowedOrigins = [
   'http://localhost:5173',

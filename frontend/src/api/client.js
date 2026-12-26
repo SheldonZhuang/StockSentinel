@@ -1,4 +1,8 @@
-const BASE = '/api';
+// 生产环境直连 API 域名：2026-12-26 实测经 Vercel 重写时 X-Forwarded-For 只剩 Vercel 边缘/出口 IP，
+// 真实客户端只在 x-vercel-forwarded-for 里，服务端限流会按 Vercel 出口 IP 把全站塌缩进同一桶。
+// 本地开发走 Vite 代理到 localhost:3001（import.meta.env.DEV），因此 BASE 仍为 /api
+const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || (import.meta.env.DEV ? '' : 'https://api.stocksentinel.org');
+const BASE = `${API_ORIGIN}/api`;
 
 function getToken() {
   return localStorage.getItem('token');
@@ -42,6 +46,7 @@ export const api = {
   getSignal: () => request('/signal'),
   getDailyReport: () => request('/daily-report'),
   getSignalHistory: (limit) => request('/signal/history' + (limit ? `?limit=${limit}` : '')), // 不传 = 全部历史
+  getBacktestSummary: () => request('/backtest/summary'),
 
   // Auth
   register: (email, password) => request('/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),

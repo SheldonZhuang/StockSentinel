@@ -128,9 +128,7 @@ async function load() {
 
 async function loadBacktest() {
   try {
-    const res = await fetch('/api/backtest/summary');
-    if (!res.ok) return;
-    const { summary } = await res.json();
+    const { summary } = await api.getBacktestSummary();
     const o = summary?.overall;
     if (!o) return;
     bt.value = {
