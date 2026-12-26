@@ -908,3 +908,33 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 
 ### 验证
 - 后端 `npx vitest run`：63 文件 / 957 通过；前端 `npm test`：7 文件 / 52 通过；`npm run build` 成功。
+
+## 133 号 · 主站与 API 切到 stocksentinel.org（2026-12-26 晚）
+
+### 做了什么
+- 买域名：Cloudflare Registrar 购买 `stocksentinel.org`（首年 $8.50，续费 $11.20/年，自动续费开，WHOIS 隐私免费，卡尾号 9022）。
+- DNS（Cloudflare zone，均 DNS only）：`@` A `76.76.21.21`（Vercel）；`www` CNAME `cname.vercel-dns.com`；`api` CNAME `pk30pjfa.up.railway.app`；`_railway-verify.api` TXT `railway-verify=…`。
+- Vercel：项目 `stock-sentinel` 绑定 `stocksentinel.org`、`www.stocksentinel.org`；旧 `stocksentinel.sheldontek.com` 与 `www.stocksentinel.org` 设为 301 → `https://stocksentinel.org`。
+- Railway：服务 StockSentinel 自定义域名 `api.stocksentinel.org`（certs 已自动签发）；环境变量 `FRONTEND_URL=https://stocksentinel.org`、`BACKEND_PUBLIC_URL=https://api.stocksentinel.org`。
+- Stripe：webhook endpoint 改为 `https://api.stocksentinel.org/api/stripe/webhook`；客户门户 default_return_url 改为 `https://stocksentinel.org/pricing`。
+- 代码/文档 20+ 文件域名替换（canonical/OG/JSON-LD/llms.txt/sitemap/robots/OpenAPI/README/MCP 默认地址/邮件默认 BACKEND_PUBLIC_URL/billing 默认 FRONTEND_URL/vercel.json 重写目标）；`server.js` CORS 白名单加新域（apex+www），旧子域与旧 Vercel 域名保留；`frontend/index.html` 加新域 GSC 验证 meta。
+- `mcp/package.json`、`server.json`、`index.js` 升 1.1.2（默认 API 地址改为 api.stocksentinel.org）。**npm 未登录（ENEEDAUTH），1.1.2 尚未发布**；npm 上 1.1.1 仍指旧域且旧域可用。需要发时先 `! npm login` 再 `cd mcp && npm publish`。
+- GitHub homepage 改为 `https://stocksentinel.org`。
+- IndexNow：POST `api.indexnow.org/indexnow` 推送 host `stocksentinel.org` 的 4 个 URL，返回 202。
+- GSC：新建网址前缀资源 `https://stocksentinel.org/`（HTML 标记验证，已自动验证成功），已提交 `/sitemap.xml`（成功，4 页）。另建了网域资源 `stocksentinel.org` 但未验证（需 Cloudflare OAuth 授权 Google；未做）。
+- Bing：浏览器无 Microsoft 登录态，未登录 Bing Webmaster Tools；IndexNow 已覆盖 Bing 推送。
+
+### 验证（2026-12-26 晚）
+- 后端 63 文件 / 957 测试通过；前端 7 文件 / 52 测试通过；`npm run build` 成功。
+- `https://stocksentinel.org/` 200，canonical/og:url/JSON-LD 均为新域；`/pricing` `/track-record` `/llms.txt` `/terms.html` `/privacy.html` `/sitemap.xml` 均 200；sitemap 4 条全为新域；robots 指向新 sitemap；两条 `google-site-verification` meta 在线。
+- `https://www.stocksentinel.org/` 301 → `https://stocksentinel.org/`；`https://stocksentinel.sheldontek.com/pricing` 301 → `https://stocksentinel.org/pricing`。
+- `https://api.stocksentinel.org/v1/signal` 200、`/api/signal` 200、`/v1/openapi.yaml` servers 为 `https://api.stocksentinel.org/v1`；`POST /api/stripe/webhook` 无签名 400（路由存在、验签生效）；CORS 对 apex 与 www 均返回 `access-control-allow-origin`。
+- 旧 `https://api.stocksentinel.sheldontek.com/v1/signal` 仍 200。
+- 提交：`b698672`（域名迁移）、`f1208fa`（GSC 验证 meta），已推送 main。
+
+### 未做 / 待用户
+- npm 发布 MCP 1.1.2：需用户 `! npm login`。
+- Bing Webmaster Tools 加站：需 Microsoft 账号登录（IndexNow 已推）。
+- GSC 网域资源验证（可选）：需授权 Google 访问 Cloudflare，或改用 TXT 记录（未取到 TXT 值）。
+- RapidAPI：Studio → Definitions → Import OpenAPI 上传了新 `backend/openapi.yaml` 并点 Save，但公开页无域名可核验，未能独立确认保存结果；需在 Studio 打开 Definitions 确认 endpoint 描述已更新。
+- 发信仍 `noreply@sheldontek.com`（按用户决定）；以后要独立发信再在 Resend 验证新域。
