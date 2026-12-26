@@ -574,6 +574,8 @@
     "keySlow": "Pago recibido, pero la activación aún se está procesando. Recarga esta página en unos instantes; si el nuevo plan o la clave siguen sin aparecer tras unos minutos, escribe a hello@sheldontek.com.",
     "getFreeKey": "Obtener clave free (250/día)",
     "switchPlan": "Cambiar a {plan}",
-    "switchHint": "Cambia de plan en cualquier momento en el portal de Stripe: sube, baja o cambia entre mensual y anual, con prorrateo."
+    "switchHint": "¿Ya tienes suscripción? Pulsa el botón de un plan para cambiar (subir, bajar o mensual/anual): se aplica al momento y la diferencia se prorratea en la próxima factura.",
+    "switchConfirm": "¿Cambiar a {plan}? Se aplica al momento; la diferencia se prorratea en la próxima factura.",
+    "switched": "Plan cambiado y activo al momento. La diferencia prorrateada aparecerá en la próxima factura."
   }
 }

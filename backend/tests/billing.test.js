@@ -9,7 +9,7 @@ vi.mock('fs', async (orig) => {
   return { ...real, readFileSync, default: { ...real.default, readFileSync } };
 });
 const {
-  BILLING_PLANS, planForPrice, verifyStripeSignature, handleStripeEvent,
+  BILLING_PLANS, planForPrice, verifyStripeSignature, handleStripeEvent, switchSubscription,
 } = await import('../api/billing.js');
 
 function sign(raw, secret, t = Math.floor(Date.now() / 1000)) {
@@ -225,5 +225,81 @@ describe('134号：门户自助换方案（同一订阅改价）', () => {
     const deps = makeDeps(subOf('pro_monthly', 'active', now() + 30 * DAY, { id: 'sub_old', customer: 'cus_1' }),
       { getUserById: vi.fn().mockResolvedValue({ id: 7, is_subscribed: 1, subscription_tier: 'builder', subscription_expires_at: '2099-01-01 00:00:00', stripe_subscription_id: 'sub_new' }) });
     expect(await handleStripeEvent(subEvt('updated', { id: 'sub_old' }), deps)).toMatchObject({ handled: false, reason: 'superseded' });
+  });
+});
+
+describe('134号追加：/api/billing/switch 自助换方案（直接改订阅价格）', () => {
+  const activeUser = (extra = {}) => ({ id: 7, email: 'buyer@test.com', is_subscribed: 1, subscription_tier: 'pro', subscription_expires_at: '2099-01-01 00:00:00', stripe_subscription_id: 'sub_cur', stripe_customer_id: 'cus_1', ...extra });
+  const subWith = (plan, extra = {}) => ({
+    id: 'sub_cur', status: 'active', metadata: { user_id: '7', plan: 'pro_monthly' },
+    items: { data: [{ id: 'si_1', price: { id: BILLING_PLANS[plan].priceId }, current_period_end: now() + 30 * DAY }] }, ...extra,
+  });
+  function switchDeps(sub, userOverrides = {}, stripeOverrides = {}) {
+    const stripe = vi.fn(async (method, p) => {
+      if (method === 'GET' && p === '/subscriptions/sub_cur') return sub;
+      if (method === 'POST' && p === '/subscriptions/sub_cur') return {};
+      if (method === 'GET' && p.startsWith('/subscriptions?')) return { data: [] };
+      return {};
+    });
+    Object.assign(stripe, stripeOverrides);
+    return { stripe, getUser: vi.fn().mockResolvedValue(activeUser(userOverrides)) };
+  }
+  const postOf = stripe => stripe.mock.calls.find(([m]) => m === 'POST');
+
+  it('Pro 月付 → Pro 年付（同档换周期）：改 item 价格、按比例结算、恢复续费、写 metadata.plan', async () => {
+    const deps = switchDeps(subWith('pro_monthly'));
+    const r = await switchSubscription(7, 'pro_yearly', deps);
+    expect(r).toMatchObject({ status: 200, body: { ok: true, plan: 'pro_yearly', tier: 'pro' }, subId: 'sub_cur' });
+    expect(postOf(deps.stripe)).toEqual(['POST', '/subscriptions/sub_cur', {
+      'items[0][id]': 'si_1', 'items[0][price]': BILLING_PLANS.pro_yearly.priceId,
+      proration_behavior: 'create_prorations', 'metadata[plan]': 'pro_yearly', cancel_at_period_end: 'false',
+    }]);
+  });
+  it('Builder 月付 → Pro 月付（降档）同样放行', async () => {
+    const deps = switchDeps(subWith('builder_monthly'), { subscription_tier: 'builder' });
+    expect(await switchSubscription(7, 'pro_monthly', deps)).toMatchObject({ status: 200, body: { tier: 'pro' } });
+    expect(postOf(deps.stripe)[2]['items[0][price]']).toBe(BILLING_PLANS.pro_monthly.priceId);
+  });
+  it('已是目标方案 → 409 already_on_plan，不调用 Stripe 写接口', async () => {
+    const deps = switchDeps(subWith('pro_monthly'));
+    expect(await switchSubscription(7, 'pro_monthly', deps)).toMatchObject({ status: 409, body: { error: 'already_on_plan' } });
+    expect(postOf(deps.stripe)).toBeUndefined();
+  });
+  it('其他产品/非本项目订阅 → 409 unsupported_subscription，不改价', async () => {
+    const sub = { id: 'sub_cur', status: 'active', metadata: {}, items: { data: [{ id: 'si_1', price: { id: 'price_other_project' } }] } };
+    const deps = switchDeps(sub);
+    expect(await switchSubscription(7, 'pro_monthly', deps)).toMatchObject({ status: 409, body: { error: 'unsupported_subscription' } });
+    expect(postOf(deps.stripe)).toBeUndefined();
+  });
+  it('多个 item 的订阅 → 不支持', async () => {
+    const sub = subWith('pro_monthly');
+    sub.items.data.push({ id: 'si_2', price: { id: 'price_other_project' } });
+    expect(await switchSubscription(7, 'pro_monthly', switchDeps(sub))).toMatchObject({ status: 409, body: { error: 'unsupported_subscription' } });
+  });
+  it('没有有效订阅 / 没有 Stripe 订阅 / 订阅已取消 → 拒绝', async () => {
+    expect(await switchSubscription(7, 'pro_yearly', switchDeps(subWith('pro_monthly'), { is_subscribed: 0 }))).toMatchObject({ status: 403 });
+    expect(await switchSubscription(7, 'pro_yearly', switchDeps(subWith('pro_monthly'), { stripe_subscription_id: null }))).toMatchObject({ status: 409, body: { error: 'no_stripe_subscription' } });
+    expect(await switchSubscription(7, 'pro_yearly', switchDeps(subWith('pro_monthly', { status: 'canceled' })))).toMatchObject({ status: 409, body: { error: 'subscription_not_active' } });
+  });
+  it('未知方案 → 400；Stripe 改价失败 → 502', async () => {
+    expect(await switchSubscription(7, 'gold', switchDeps(subWith('pro_monthly')))).toMatchObject({ status: 400, body: { error: 'unknown_plan' } });
+    const stripe = vi.fn(async (method, p) => {
+      if (method === 'GET') return subWith('pro_monthly');
+      throw new Error('denied');
+    });
+    expect(await switchSubscription(7, 'pro_yearly', { stripe, getUser: vi.fn().mockResolvedValue(activeUser()) })).toMatchObject({ status: 502, body: { error: 'switch_unavailable' } });
+  });
+  it('改价后立即同步档位（走 webhook 同一路径），不等 Stripe 推送', async () => {
+    // 直接调 export 的 switchSubscription 不会自动同步；路由层负责调用 handleStripeEvent（此处验证事件路径可处理改价后的订阅）
+    const deps = makeDeps(subWith('pro_yearly', { customer: 'cus_1' }), {
+      getUserById: vi.fn().mockResolvedValue({ id: 7, is_subscribed: 1, subscription_tier: 'builder', subscription_expires_at: '2099-01-01 00:00:00', stripe_subscription_id: 'sub_cur' }),
+    });
+    deps.stripe.mockImplementation(async (method, p) => {
+      if (method === 'GET' && p === '/subscriptions/sub_cur') return subWith('pro_yearly', { customer: 'cus_1' });
+      if (method === 'GET' && p.startsWith('/subscriptions?')) return { data: [] };
+      return {};
+    });
+    expect(await handleStripeEvent({ type: 'customer.subscription.updated', data: { object: { id: 'sub_cur', client_reference_id: '7' } } }, deps))
+      .toMatchObject({ handled: true, tier: 'pro' });
   });
 });

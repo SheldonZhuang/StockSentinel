@@ -104,6 +104,7 @@ export const api = {
   claimFreeKey: () => request('/billing/free-key', { method: 'POST' }),
   resetMyApiKey: () => request('/billing/key/reset', { method: 'POST' }),
   billingPortal: () => request('/billing/portal', { method: 'POST' }),
+  billingSwitch: (plan) => request('/billing/switch', { method: 'POST', body: JSON.stringify({ plan }) }),
   // Track Record 更正留痕
   getTrackRecordCorrections: () => request('/track-record/corrections'),
 

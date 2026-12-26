@@ -59,6 +59,11 @@
      需要正式密钥加 `customer_portal_write`、`subscription_write` 权限，并跑一次
      `node scripts/stripe-setup.mjs --apply --portal` 创建门户配置并写入 `stripe.config.json` 的
      `portalConfigurationId`；未配置/缺权限时门户接口返回 502 `portal_unavailable`。
+  - 自助换方案（2026-12-26 追加）：`POST /api/billing/switch {plan}` 直接改当前 Stripe 订阅的价格
+     （升级/降级/月付↔年付，`proration_behavior=create_prorations` 差额按比例计入下期账单，
+     同时清除期末取消恢复续费），改价后立即走 webhook 同一路径更新档位与 key 档位，Stripe 随后的
+     `customer.subscription.updated` 幂等重放。**不能用门户的 subscription_update**：Stripe 限制同一产品
+     同一计费周期只能暴露一个价格（Pro 月付 vs Builder 月付、Pro 年付 vs Enterprise 年付冲突，400）。
    - 到期后 `isSubscriptionActive=false` → `resolveTier`/`effectiveTierFor` 自动按 free 配额计，key 不禁用，续费即恢复
    - 所需 Railway 环境变量：`STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`（端点签名密钥）
    - 邮件（2026-12-26 起）：`sheldontek.com` 已在 Resend 验证（DKIM + send/rsend CNAME，Cloudflare 自动配置）；

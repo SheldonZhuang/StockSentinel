@@ -574,6 +574,8 @@
     "keySlow": "Payment received, but activation is still processing. Refresh this page shortly; if the new plan or key still does not appear after a few minutes, email hello@sheldontek.com.",
     "getFreeKey": "Get free key (250/day)",
     "switchPlan": "Switch to {plan}",
-    "switchHint": "Change plan anytime in the Stripe portal — upgrade, downgrade, or switch monthly/yearly; charges are prorated."
+    "switchHint": "Subscribed? Click a plan button to switch (upgrade, downgrade, or monthly/yearly) — effective immediately, with the difference prorated on your next invoice.",
+    "switchConfirm": "Switch to {plan}? It takes effect immediately; the difference is prorated on your next invoice.",
+    "switched": "Plan switched and active now. The prorated difference will appear on your next invoice."
   }
 }

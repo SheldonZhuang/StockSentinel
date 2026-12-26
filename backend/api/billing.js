@@ -276,6 +276,58 @@ async function processStripeEvent(event, deps) {
   return { handled: true, action: active ? 'active' : 'inactive', tier, status, keyIssued: !!issued, canceledOld };
 }
 
+// 换方案（2026-12-26，134号追加）：直接改当前订阅的价格（升级/降级/月付↔年付），按比例结算。
+// 为什么不用 Stripe 客户门户的 subscription_update：Stripe 限制同一产品同一计费周期只能暴露一个价格，
+// 而我们的 Pro 月付与 Builder 月付(、Pro 年付与 Enterprise 年付)同属一个产品，门户会 400
+// 「Prices for the same product and currency must have unique billing intervals」。
+// 门户只负责取消订阅/发票/改付款方式；换方案走这里。
+// 只改本项目自己的订阅（价格能映射到 BILLING_PLANS 或 metadata.plan 为本项目方案）；
+// proration_behavior=create_prorations：差额按剩余周期比例计入下一期账单（升档不立即扣款，
+// 降档的剩余金额留作抵扣）；billing_cycle_anchor 不变；之前设了期末取消的，切换即恢复续费。
+export async function switchSubscription(userId, planKey, deps = {}) {
+  const { stripe = stripeRequest, getUser = getUserById } = deps;
+  const target = BILLING_PLANS[planKey];
+  if (!target || !target.priceId) return { status: 400, body: { error: 'unknown_plan', plans: Object.keys(BILLING_PLANS) } };
+  const user = await getUser(userId);
+  if (!user) return { status: 404, body: { error: 'user not found' } };
+  if (!isSubscriptionActive(user) || !TIER_RANK[user.subscription_tier]) {
+    return { status: 403, body: { error: 'no_active_subscription' } };
+  }
+  const subId = user.stripe_subscription_id;
+  if (!subId) return { status: 409, body: { error: 'no_stripe_subscription' } };
+  let sub;
+  try {
+    sub = await stripe('GET', `/subscriptions/${subId}`);
+  } catch (err) {
+    console.error('[billing] switch: fetch subscription failed:', err.message);
+    return { status: 502, body: { error: 'switch_unavailable' } };
+  }
+  if (!sub || !['active', 'trialing', 'past_due'].includes(sub.status)) {
+    return { status: 409, body: { error: 'subscription_not_active', status: sub?.status || null } };
+  }
+  const items = Array.isArray(sub.items?.data) ? sub.items.data : [];
+  if (items.length !== 1 || !items[0]?.id) return { status: 409, body: { error: 'unsupported_subscription' } };
+  const item = items[0];
+  const curPriceId = item.price?.id;
+  if (curPriceId === target.priceId) return { status: 409, body: { error: 'already_on_plan', plan: planKey } };
+  // 同账户其他产品/手工建的订阅：价格与 metadata.plan 都认不出本项目方案 → 不动
+  const curPlan = planForPrice(curPriceId) || (BILLING_PLANS[sub.metadata?.plan] ? sub.metadata.plan : null);
+  if (!curPlan) return { status: 409, body: { error: 'unsupported_subscription' } };
+  try {
+    await stripe('POST', `/subscriptions/${subId}`, {
+      'items[0][id]': item.id,
+      'items[0][price]': target.priceId,
+      proration_behavior: 'create_prorations',
+      'metadata[plan]': planKey,
+      cancel_at_period_end: 'false',
+    });
+  } catch (err) {
+    console.error('[billing] switch failed:', err.message);
+    return { status: 502, body: { error: 'switch_unavailable' } };
+  }
+  return { status: 200, body: { ok: true, plan: planKey, tier: target.tier, proration: 'next_invoice' }, subId };
+}
+
 // POST /api/stripe/webhook — 由 server.js 在 express.json 之前用 express.raw 挂载
 export async function stripeWebhookHandler(req, res) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -348,6 +400,21 @@ router.post('/portal', requireAuth, ipRateLimit({ max: 10, keyFn: req => `u:${re
     console.error('[billing] portal session failed:', err.message);
     res.status(502).json({ error: 'portal_unavailable' });
   }
+}));
+
+// POST /api/billing/switch {plan} — 已有 Stripe 订阅的用户自助换方案（升级/降级/月付↔年付）
+router.post('/switch', requireAuth, ipRateLimit({ max: 10, keyFn: req => `u:${req.user.id}` }), asyncRoute(async (req, res) => {
+  if (!process.env.STRIPE_SECRET_KEY) return res.status(503).json({ error: 'billing_not_configured' });
+  const result = await switchSubscription(req.user.id, req.body?.plan);
+  if (result.status !== 200) return res.status(result.status).json(result.body);
+  // 立即按 webhook 同一条路径更新档位、key 档位与缓存，不等 Stripe 推送；
+  // 失败只记日志——Stripe 的 customer.subscription.updated webhook 随后仍会补上
+  try {
+    await handleStripeEvent({ type: 'customer.subscription.updated', data: { object: { id: result.subId, client_reference_id: String(req.user.id) } } });
+  } catch (err) {
+    console.warn('[billing] switch: immediate sync failed, webhook will retry:', err.message);
+  }
+  res.json(result.body);
 }));
 
 // 名下的 Stripe key / Free key（Free 为定价页 Free 档 250 次/日，登记用户可自助领取一把）

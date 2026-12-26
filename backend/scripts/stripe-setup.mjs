@@ -70,15 +70,15 @@ if (!hook) {
   fs.writeFileSync(ENV_PATH, re.test(envText) ? envText.replace(re, () => line) : `${envText.trimEnd()}\n${line}\n`);
 }
 const cfg = JSON.parse(fs.readFileSync(CFG_PATH, 'utf8'));
-// --portal：建/复用/更新客户自助门户配置（取消订阅=期末生效；开放自助换方案 subscription_update：
-// 用户可在 4 个 Stripe 方案间自由切换月付/年付或升降档，费用按 Stripe 按比例规则计算；
-// 只开放 BILLING_PLANS 里的 4 个价格——rapidapi_monthly 不在站内方案映射里，不能放进门户，
-// 否则切换后 webhook 会按 unknown_price 忽略）。需要受限密钥带 customer_portal_write 权限。
+// --portal：建/复用/更新客户自助门户配置（取消订阅=期末生效；看发票、改付款方式）。
+// 注意：门户的 subscription_update（自助换方案）用不了——Stripe 限制同一产品同一计费周期只能
+// 暴露一个价格，而站内 4 个价格同属一个产品（Pro 月付与 Builder 月付冲突、Pro 年付与
+// Enterprise 年付冲突），开启会 400「Prices for the same product and currency must have
+// unique billing intervals」。换方案改走站内 POST /api/billing/switch（直接改订阅价格，按比例结算）。
+// 需要受限密钥带 customer_portal_write 权限。
 if (process.argv.includes('--portal')) {
   const cfgs = (await stripe('GET', '/billing_portal/configurations?limit=100')).data;
   const found = cfgs.find(c => c.active && c.metadata?.app === 'stock-sentinel');
-  const portalPrices = ['pro_monthly', 'pro_yearly', 'builder_monthly', 'enterprise_yearly']
-    .map(n => prices[n] || cfg.prices?.[n]).filter(Boolean);
   const params = new URLSearchParams({
     'business_profile[headline]': 'Stock Sentinel',
     default_return_url: 'https://stocksentinel.org/pricing',
@@ -86,18 +86,13 @@ if (process.argv.includes('--portal')) {
     'features[payment_method_update][enabled]': 'true',
     'features[subscription_cancel][enabled]': 'true',
     'features[subscription_cancel][mode]': 'at_period_end',
-    'features[subscription_update][enabled]': 'true',
-    'features[subscription_update][default_allowed_updates][]': 'price',
-    'features[subscription_update][proration_behavior]': 'create_prorations',
-    'features[subscription_update][products][0][product]': product.id,
     'metadata[app]': 'stock-sentinel',
   });
-  portalPrices.forEach((id, i) => params.append(`features[subscription_update][products][0][prices][${i}]`, id));
   const portal = found
     ? await stripe('POST', `/billing_portal/configurations/${found.id}`, params)
     : await stripe('POST', '/billing_portal/configurations', params);
   cfg.portalConfigurationId = portal.id;
-  console.log('客户门户配置：', portal.id, '可切换价格数：', portalPrices.length);
+  console.log('客户门户配置：', portal.id);
 }
 fs.writeFileSync(CFG_PATH, `${JSON.stringify({ ...cfg, productId: product.id, webhookId: hook.id, prices }, null, 2)}\n`);
 console.log('完成：', product.id, hook.id, prices);

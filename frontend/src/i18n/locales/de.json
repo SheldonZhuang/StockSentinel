@@ -574,6 +574,8 @@
     "keySlow": "Zahlung erhalten, die Aktivierung wird noch verarbeitet. Bitte laden Sie diese Seite gleich neu; erscheint der neue Tarif oder Schlüssel nach einigen Minuten noch nicht, schreiben Sie an hello@sheldontek.com.",
     "getFreeKey": "Free-Key holen (250/Tag)",
     "switchPlan": "Wechseln zu {plan}",
-    "switchHint": "Wechsle jederzeit im Stripe-Portal – Upgrade, Downgrade oder monatlich/jährlich, anteilig abgerechnet."
+    "switchHint": "Bereits abonniert? Klicke auf einen Plan-Button, um zu wechseln (Upgrade, Downgrade oder monatlich/jährlich) – sofort wirksam, die Differenz wird anteilig auf der nächsten Rechnung berechnet.",
+    "switchConfirm": "Auf {plan} wechseln? Die Änderung wird sofort wirksam; die Differenz wird anteilig auf der nächsten Rechnung berechnet.",
+    "switched": "Plan gewechselt und sofort aktiv. Die anteilige Differenz erscheint auf der nächsten Rechnung."
   }
 }

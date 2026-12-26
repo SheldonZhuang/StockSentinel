@@ -574,6 +574,8 @@
     "keySlow": "付款已收到，但开通还在处理中。请稍后刷新本页；如几分钟后仍未显示新档位或 key，请发邮件到 hello@sheldontek.com。",
     "getFreeKey": "领取 free key（250 次/日）",
     "switchPlan": "切换为 {plan}",
-    "switchHint": "可在 Stripe 门户中随时升级、降级或切换月付/年付，费用按比例结算。"
+    "switchHint": "已订阅的用户点击方案按钮即可切换（升级、降级或月付/年付互换），立即生效，差额按比例计入下一期账单。",
+    "switchConfirm": "确认切换为 {plan}？立即生效，差额按比例计入下一期账单。",
+    "switched": "方案已切换，立即生效；费用差额按比例计入下一期账单。"
   }
 }

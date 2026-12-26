@@ -36,7 +36,7 @@
             <button
               v-for="a in p.actions" :key="a.plan" class="plan-btn"
               :disabled="busy === a.plan"
-              @click="canManage ? openPortal() : checkout(a.plan)"
+              @click="canManage ? switchPlan(a.plan) : checkout(a.plan)"
             >
               {{ chooseLabel(a) }}
             </button>
@@ -120,6 +120,28 @@ async function openPortal() {
     banner.value = 'portalError';
   } finally {
     openingPortal.value = false;
+  }
+}
+// 换方案：直接改 Stripe 订阅价格（升级/降级/月付↔年付，按比例计入下期账单）。
+// 不用门户的 subscription_update：同一产品同一计费周期只能暴露一个价格，门户会 400（后端 billing.js 注释详述）
+async function switchPlan(plan) {
+  const a = plans.flatMap(p => p.actions || []).find(x => x.plan === plan);
+  const label = a ? `${t(a.nameKey)} ${t(a.priceKey)}` : plan;
+  if (!window.confirm(t('pricing.switchConfirm', { plan: label }))) return;
+  busy.value = plan;
+  banner.value = '';
+  try {
+    await api.billingSwitch(plan);
+    banner.value = 'switched';
+    try { auth.user.value = await api.getMe(); } catch { /* 档位/到期时间随后由 webhook 落库，刷新即见 */ }
+    await loadKey();
+  } catch (e) {
+    console.error(e);
+    if (e.status === 409 && e.code === 'already_on_plan') banner.value = 'already';
+    else if (e.status === 409 && e.code === 'no_stripe_subscription') banner.value = 'portalError';
+    else banner.value = 'error';
+  } finally {
+    busy.value = '';
   }
 }
 // 当前方案显示：tier 代码 → 本地化档位名；ISO 时间 → 本地日期
@@ -218,7 +240,7 @@ const plans = [
 ];
 
 // 每个按钮都写明买的是哪一档、什么周期（Pro 有月付/年付两个按钮，未登录时不能显示成两个一样的按钮）。
-// 已有 Stripe 订阅的用户：点任何方案都用门户自助切换（升级/降级/换周期，按比例结算）
+// 已有 Stripe 订阅的用户：点任何方案直接换订阅方案（升级/降级/换周期，按比例计入下期账单）
 function chooseLabel(a) {
   const plan = `${t(a.nameKey)} ${t(a.priceKey)}`;
   return t(canManage.value ? 'pricing.switchPlan' : 'pricing.choose', { plan });

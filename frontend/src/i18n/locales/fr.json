@@ -574,6 +574,8 @@
     "keySlow": "Paiement reçu, mais l'activation est encore en cours. Actualisez cette page dans un instant ; si la nouvelle formule ou la clé n'apparaît toujours pas après quelques minutes, écrivez à hello@sheldontek.com.",
     "getFreeKey": "Obtenir une clé free (250/j)",
     "switchPlan": "Passer à {plan}",
-    "switchHint": "Changez de formule à tout moment dans le portail Stripe — montée, descente ou passage mensuel/annuel, avec prorata."
+    "switchHint": "Déjà abonné ? Cliquez sur un bouton de formule pour changer (montée, descente ou mensuel/annuel) — effet immédiat, la différence est calculée au prorata sur la prochaine facture.",
+    "switchConfirm": "Passer à {plan} ? Le changement prend effet immédiatement ; la différence est calculée au prorata sur la prochaine facture.",
+    "switched": "Formule changée et active immédiatement. La différence au prorata apparaîtra sur la prochaine facture."
   }
 }
