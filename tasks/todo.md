@@ -835,7 +835,7 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] 2026-12-26 新域名：`stocksentinel.sheldontek.com`（Vercel，CNAME + TXT 验证）与 `api.stocksentinel.sheldontek.com`（Railway，CNAME + TXT 验证）已上线，HTTPS 200
 - [x] 2026-12-26 代码/文档替换新域名（index.html canonical/OG、robots、sitemap、llms.txt、privacy、router.js、openapi.yaml、mailer、mcp、README、billing、stripe-setup）；server.js CORS 白名单加新站并保留旧站
 - [x] 2026-12-26 Railway 变量 `FRONTEND_URL` / `BACKEND_PUBLIC_URL`；Stripe 门户 default_return_url 与 webhook URL 已切新域名
-- [ ] 可选：独立域名 stocksentinel.io / .org / .co 等可注册（Cloudflare：.org 首年 $8.50 续费 $11.20/年；.io 首年 $32 续费 $50/年；.co $30/年；.com/.ai/.net/.dev 已被占），需用户拍板并付款
+- [x] 2026-12-26 用户拍板：先用 `stocksentinel.sheldontek.com` 子域；独立域名（.org / .io 等可注册）等有付费用户或对外投放时再买；邮件保持 `hello@sheldontek.com` 收、`noreply@sheldontek.com` 发，将来若用独立域名发信再做 MX/Resend 验证/Railway 变量切换
 
 ## 2026-12-26 复核
 
