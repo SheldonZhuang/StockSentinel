@@ -935,7 +935,7 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 ### 未做 / 待用户
 - npm 发布 MCP 1.1.2（已完成）：官方源 latest = 1.1.2，shasum 与本地包一致。
 - 轮换 RapidAPI 网关注入的 Pro key（已完成）：新 key id 5（`sk_ss_2f0bfb…`）已写入 Gateway，旧 key id 3 已禁用，禁用后经网关实测 200。
-- **待决定：RapidAPI 订阅者识别实际未生效**。网关给每个请求注入 X-API-Key，`resolveTier` 有 key 就不看 RapidAPI 身份，实测 BASIC 订阅返回 limit=10000（应为 25）；所有订阅者共用同一个 Pro key 的 10,000 次/日。修法：`backend/api/public.js` 先识别 RapidAPI 再看 key，并补“同时带两者”的测试。
+- RapidAPI 订阅者识别（已修复，`faff529`）：网关给每个请求注入 X-API-Key，原 `resolveTier` 先看 key，BASIC 实测拿到 10,000 次/日。改为先核对 RapidAPI 身份再看 key；补测试（旧代码失败、新代码通过），后端 958 通过；部署后经网关实测 BASIC limit=25、连续调用 24→23。PRO 20,000 仅自动测试验证，未用真实 PRO 订阅实测。以后更换 Proxy Secret 必须 RapidAPI 与 Railway 同步，否则订阅者会落回注入的 Pro key 共用 10,000 次/日。
 - RapidAPI Proxy Secret：用户 2026-12-26 决定暂不轮换。
 - RapidAPI（已完成）：重新导入 OpenAPI 后端点列表已出现 `research` 组；Website、Base URL、长描述均为新域，公开页已核对。
 - 发信已由用户在 Railway 改为 `Stock Sentinel <hello@sheldontek.com>`（变量已核对，未发测试邮件）。
