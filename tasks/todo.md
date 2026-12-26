@@ -819,9 +819,12 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] 盘中风险雷达方案文档（只告警不改判定，默认关，待确认行情源后实施）
 - [x] webhook 修复：只认本项目价格（原先未知价格按 pro 兜底）、状态以回查为准、并发只发一把 key
 - [x] StockSentinel 独立账户 acct_1UqZ4vLa19afLT3b：产品/5 价格/webhook 已建，Railway 两个变量已写，沙盒端到端通过（scripts/stripe-e2e.mjs）
-- [ ] Resend 未配发件域名（onboarding@resend.dev）：买家可能收不到 API key 邮件，需验证域名并设 RESEND_FROM
+- [ ] Resend 发件域名：2026-12-26 已由用户添加并验证 `sheldontek.com`（自动配置 Cloudflare）；Railway 写 `RESEND_FROM` / `RESEND_REPLY_TO` 并实测
 - [x] 网站直接显示/重置 API key（邮件并行）；防重复订阅；换购沿用同一把 key 并同步档位；登录后回到定价页
+- [x] 定价页修复（2026-12-26）：Pro 月付/年付按钮未登录时显示成两个一样的按钮 → 每个按钮写明方案与价格；RapidAPI 卡片加商品页链接并注明价格以商品页为准
+- [x] 客户自助门户（2026-12-26）：`POST /api/billing/portal` + 定价页「管理订阅 / 取消订阅」按钮；升级后旧订阅自动设「期末取消」；记录 `stripe_customer_id` / `stripe_subscription_id`
+- [ ] 待用户：Stripe 受限密钥加 `customer_portal_write`、`subscription_write` 权限，然后跑 `stripe-setup.mjs --apply --portal`
 - [x] 后端识别 RapidAPI 订阅者（RAPIDAPI_PROXY_SECRET），付费套餐 20,000 次/日
 - [x] 盘中风险雷达已实现，默认关闭（RISK_RADAR_ENABLED / RISK_RADAR_ALERT）
-- [ ] 待用户：提供 RapidAPI Proxy Secret；确认是否开启雷达影子运行
+- [ ] 待用户：RapidAPI Proxy Secret 在 Studio → My APIs → Stock Sentinel → Hub Listing → Definitions → Security 标签（不是 Console → Security，也不是 Application Key）；放进 `_shared/.env` 的 `RAPIDAPI_PROXY_SECRET` 后写 Railway
 - [ ] 待用户：RapidAPI 网页后台把 PRO 改为 $19.99/20,000 并下架 ULTRA

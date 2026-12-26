@@ -165,6 +165,32 @@ function subscriptionIdOf(type, obj) {
     || obj.lines?.data?.[0]?.parent?.subscription_item_details?.subscription || null;
 }
 
+// 升级后旧订阅会继续续费扣款：新订阅生效时把同一客户下其他本项目订阅设为「期末取消」。
+// 不立即取消，已付的周期仍然有效；也不碰其他产品/其他项目的订阅（只认本项目价格）。
+// 失败只记日志不回滚：订阅动作需要 subscription_write 权限，缺权限不能拖垮开通 webhook。
+async function cancelSupersededSubscriptions(stripe, customerId, keepSubId) {
+  let list;
+  try {
+    list = await stripe('GET', `/subscriptions?customer=${encodeURIComponent(customerId)}&status=all&limit=20`);
+  } catch (err) {
+    console.warn('[stripe] list subscriptions for upgrade cleanup failed:', err.message);
+    return [];
+  }
+  const canceled = [];
+  for (const other of Array.isArray(list?.data) ? list.data : []) {
+    if (!other?.id || other.id === keepSubId) continue;
+    if (!['active', 'trialing', 'past_due'].includes(other.status) || other.cancel_at_period_end) continue;
+    if (!BILLING_PLANS[planForPrice(other.items?.data?.[0]?.price?.id)]) continue;
+    try {
+      await stripe('POST', `/subscriptions/${other.id}`, { cancel_at_period_end: 'true' });
+      canceled.push(other.id);
+    } catch (err) {
+      console.warn(`[stripe] cancel superseded subscription ${other.id} failed:`, err.message);
+    }
+  }
+  return canceled;
+}
+
 // 一次付款会近乎同时到达多个事件；串行处理，避免并发时重复签发 key
 let eventQueue = Promise.resolve();
 export function handleStripeEvent(event, deps = {}) {
@@ -191,6 +217,7 @@ async function processStripeEvent(event, deps) {
 
   const sub = await stripe('GET', `/subscriptions/${subId}`);
   const tier = BILLING_PLANS[planForPrice(sub.items?.data?.[0]?.price?.id)]?.tier;
+  const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id || null;
   if (!tier) return { handled: false, reason: 'unknown_price' };
   const userId = await resolveUserId(sub.metadata?.user_id || obj.client_reference_id,
     obj.customer_email || obj.customer_details?.email, deps);
@@ -215,10 +242,18 @@ async function processStripeEvent(event, deps) {
       return { handled: false, reason: 'superseded' };
     }
   }
-  await updateUser(userId, { subscribed: active, subscriptionExpiresAt: expiresAt, subscriptionTier: tier });
+  await updateUser(userId, {
+    subscribed: active, subscriptionExpiresAt: expiresAt, subscriptionTier: tier,
+    // 门户会话与升级清理都靠这两列；canceled（周期内仍可用）时不改当前订阅 id
+    ...(customerId ? { stripeCustomerId: customerId } : {}),
+    ...(status !== 'canceled' ? { stripeSubscriptionId: subId } : {}),
+  });
+  const canceledOld = active && status !== 'canceled' && customerId
+    ? await cancelSupersededSubscriptions(stripe, customerId, subId) : [];
   const issued = active && status !== 'canceled' ? await ensureTierKey(userId, tier, deps) : null;
   (deps.invalidateKeyCache || invalidateKeyCache)(); // 付款后立即生效，不等 5 分钟缓存
-  return { handled: true, action: active ? 'active' : 'inactive', tier, status, keyIssued: !!issued };
+  if (canceledOld.length) console.log('[stripe] old subscriptions set to cancel at period end:', canceledOld.join(','));
+  return { handled: true, action: active ? 'active' : 'inactive', tier, status, keyIssued: !!issued, canceledOld };
 }
 
 // POST /api/stripe/webhook — 由 server.js 在 express.json 之前用 express.raw 挂载
@@ -258,7 +293,8 @@ router.post('/checkout', requireAuth, asyncRoute(async (req, res) => {
     mode: 'subscription',
     'line_items[0][price]': plan.priceId,
     'line_items[0][quantity]': '1',
-    customer_email: user.email,
+    // 已记录过客户就复用同一客户（升级后的订阅与原订阅同属一个客户，门户与旧订阅清理才找得到）
+    ...(user.stripe_customer_id ? { customer: user.stripe_customer_id } : { customer_email: user.email }),
     client_reference_id: String(user.id),
     'metadata[user_id]': String(user.id),
     'metadata[plan]': planKey,
@@ -274,6 +310,23 @@ router.post('/checkout', requireAuth, asyncRoute(async (req, res) => {
   } catch (err) {
     console.error('[billing] checkout session failed:', err.message);
     res.status(502).json({ error: 'checkout_unavailable', message: 'Payment provider is temporarily unavailable' });
+  }
+}));
+
+// POST /api/billing/portal — 客户自助门户（取消订阅、看发票、改付款方式），返回 Stripe 托管页 URL
+router.post('/portal', ipRateLimit({ max: 10 }), requireAuth, asyncRoute(async (req, res) => {
+  if (!process.env.STRIPE_SECRET_KEY) return res.status(503).json({ error: 'billing_not_configured' });
+  const user = await getUserById(req.user.id);
+  if (!isSubscriptionActive(user) || !TIER_RANK[user.subscription_tier]) return res.status(403).json({ error: 'no_active_subscription' });
+  if (!user.stripe_customer_id) return res.status(409).json({ error: 'no_customer' });
+  const params = { customer: user.stripe_customer_id, return_url: `${FRONTEND_URL()}/pricing` };
+  if (stripeCfg.portalConfigurationId) params.configuration = stripeCfg.portalConfigurationId;
+  try {
+    const session = await stripeRequest('POST', '/billing_portal/sessions', params);
+    res.json({ url: session.url });
+  } catch (err) {
+    console.error('[billing] portal session failed:', err.message);
+    res.status(502).json({ error: 'portal_unavailable' });
   }
 }));
 

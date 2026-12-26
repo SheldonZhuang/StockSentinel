@@ -214,6 +214,15 @@ function migrateSchema() {
     db.run('ALTER TABLE users ADD COLUMN subscription_tier TEXT');
     changed = true;
   }
+  // 客户自助门户（2026-12-26）：记录 Stripe 客户与当前订阅，用于门户会话与升级后停掉旧订阅
+  if (!existingUserCols.has('stripe_customer_id')) {
+    db.run('ALTER TABLE users ADD COLUMN stripe_customer_id TEXT');
+    changed = true;
+  }
+  if (!existingUserCols.has('stripe_subscription_id')) {
+    db.run('ALTER TABLE users ADD COLUMN stripe_subscription_id TEXT');
+    changed = true;
+  }
   // API key 归属用户（123号）：可空——存量 key 与匿名签发 key 不强制归属
   if (!existingKeyCols.has('user_id')) {
     db.run('ALTER TABLE api_keys ADD COLUMN user_id INTEGER');
@@ -733,7 +742,7 @@ function isoDaysAgo(n) {
 }
 
 /** 管理员编辑用户：禁用位 / 订阅到期时间（设到期时间即视为订阅用户，清空到期+取消订阅用 subscribed=false） */
-export async function updateUserAdmin(userId, { disabled, subscribed, subscriptionExpiresAt, subscriptionTier } = {}) {
+export async function updateUserAdmin(userId, { disabled, subscribed, subscriptionExpiresAt, subscriptionTier, stripeCustomerId, stripeSubscriptionId } = {}) {
   await getDb();
   const sets = [];
   const params = [];
@@ -741,6 +750,8 @@ export async function updateUserAdmin(userId, { disabled, subscribed, subscripti
   if (subscribed !== undefined) { sets.push('is_subscribed = ?'); params.push(subscribed ? 1 : 0); }
   if (subscriptionExpiresAt !== undefined) { sets.push('subscription_expires_at = ?'); params.push(subscriptionExpiresAt); }
   if (subscriptionTier !== undefined) { sets.push('subscription_tier = ?'); params.push(subscriptionTier); }
+  if (stripeCustomerId !== undefined) { sets.push('stripe_customer_id = ?'); params.push(stripeCustomerId); }
+  if (stripeSubscriptionId !== undefined) { sets.push('stripe_subscription_id = ?'); params.push(stripeSubscriptionId); }
   if (!sets.length) return getUserById(userId);
   params.push(userId);
   run(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, params);

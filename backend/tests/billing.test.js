@@ -144,3 +144,47 @@ describe('handleStripeEvent', () => {
     expect(await handleStripeEvent({ type: 'checkout.session.completed', data: { object: { mode: 'payment' } } }, deps)).toMatchObject({ reason: 'not_subscription' });
   });
 });
+
+describe('升级后旧订阅不再续费（客户门户 2026-12-26）', () => {
+  const newSub = () => subOf('builder_monthly', 'active', now() + 30 * DAY, { id: 'sub_new', customer: 'cus_1' });
+  const newSubEvt = { type: 'customer.subscription.updated', data: { object: { id: 'sub_new' } } };
+  const oldPro = { id: 'sub_old', status: 'active', cancel_at_period_end: false, items: { data: [{ price: { id: BILLING_PLANS.pro_monthly.priceId } }] } };
+  const otherProject = { id: 'sub_other', status: 'active', cancel_at_period_end: false, items: { data: [{ price: { id: 'price_housing' } }] } };
+  const asPro = () => ({ getUserById: vi.fn().mockResolvedValue({ id: 7, email: 'buyer@test.com', is_subscribed: 1, subscription_tier: 'pro', subscription_expires_at: '2099-01-01 00:00:00' }) });
+
+  it('新订阅生效：同客户旧订阅设为期末取消；当前订阅与其他项目的订阅不动；记录客户与订阅 id', async () => {
+    const stripe = vi.fn(async (method, p) => {
+      if (method === 'GET' && p === '/subscriptions/sub_new') return newSub();
+      if (method === 'GET' && p.startsWith('/subscriptions?')) return { data: [newSub(), oldPro, otherProject] };
+      return {};
+    });
+    const deps = makeDeps(null, { stripe, ...asPro() });
+    const r = await handleStripeEvent(newSubEvt, deps);
+    expect(r).toMatchObject({ handled: true, action: 'active', tier: 'builder' });
+    expect(r.canceledOld).toEqual(['sub_old']);
+    expect(stripe).toHaveBeenCalledWith('POST', '/subscriptions/sub_old', { cancel_at_period_end: 'true' });
+    expect(stripe).not.toHaveBeenCalledWith('POST', '/subscriptions/sub_new', expect.anything());
+    expect(stripe).not.toHaveBeenCalledWith('POST', '/subscriptions/sub_other', expect.anything());
+    expect(deps.updateUserAdmin).toHaveBeenCalledWith(7, expect.objectContaining({ stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_new' }));
+  });
+  it('列出订阅失败（例如缺 subscription_write 权限）：开通照常完成，不抛错', async () => {
+    const stripe = vi.fn(async (method, p) => {
+      if (method === 'GET' && p === '/subscriptions/sub_new') return newSub();
+      if (method === 'GET' && p.startsWith('/subscriptions?')) throw new Error('permission denied');
+      return {};
+    });
+    const deps = makeDeps(null, { stripe, ...asPro() });
+    expect(await handleStripeEvent(newSubEvt, deps)).toMatchObject({ handled: true, canceledOld: [] });
+  });
+  it('周期内已取消的订阅：不改记录里的当前订阅 id，也不触发清理', async () => {
+    const stripe = vi.fn(async (method, p) => {
+      if (method === 'GET' && p === '/subscriptions/sub_1') return subOf('pro_monthly', 'canceled', now() + 10 * DAY, { id: 'sub_1', customer: 'cus_1' });
+      return { data: [oldPro] };
+    });
+    const deps = makeDeps(null, { stripe });
+    expect(await handleStripeEvent(subEvt('deleted'), deps)).toMatchObject({ handled: true, action: 'active', canceledOld: [] });
+    expect(deps.updateUserAdmin).toHaveBeenCalledWith(7, expect.objectContaining({ stripeCustomerId: 'cus_1' }));
+    expect(deps.updateUserAdmin.mock.calls[0][1]).not.toHaveProperty('stripeSubscriptionId');
+    expect(stripe).not.toHaveBeenCalledWith('POST', expect.anything(), expect.anything());
+  });
+});

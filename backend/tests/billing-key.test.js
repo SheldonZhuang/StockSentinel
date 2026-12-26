@@ -1,5 +1,5 @@
 // 网站显示/重置 API key、防重复订阅、RapidAPI 网关识别（2026-12-26）——真实临时库 + HTTP
-import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import os from 'os';
 import path from 'path';
 import express from 'express';
@@ -72,5 +72,55 @@ describe('RapidAPI 网关识别', () => {
     expect(await limitOf(h('guess', 'PRO'))).toBe('25');
     process.env.RAPIDAPI_PROXY_SECRET = 's3cret';
     expect(await limitOf(h('guess', 'PRO'))).toBe('25');
+  });
+});
+
+describe('客户自助门户与结账复用客户（2026-12-26）', () => {
+  const origFetch = globalThis.fetch;
+  afterEach(() => { globalThis.fetch = origFetch; });
+  const mockStripe = (reply) => {
+    const calls = [];
+    globalThis.fetch = vi.fn(async (url, opts) => {
+      calls.push({ url: String(url), body: opts?.body ? Object.fromEntries(new URLSearchParams(opts.body)) : null });
+      const data = typeof reply === 'function' ? reply(String(url), opts) : reply;
+      const status = data?.__status || 200;
+      return { ok: status < 400, status, json: async () => data };
+    });
+    return calls;
+  };
+
+  it('未登录 401；未订阅 403；没有 Stripe 客户记录 409', async () => {
+    expect((await request(app).post('/api/billing/portal')).status).toBe(401);
+    const free = await makeUser();
+    expect((await request(app).post('/api/billing/portal').set('Authorization', free.auth)).body.error).toBe('no_active_subscription');
+    const paid = await makeUser('pro');
+    expect((await request(app).post('/api/billing/portal').set('Authorization', paid.auth)).body.error).toBe('no_customer');
+  });
+  it('有效订阅：创建门户会话并带客户与回跳地址', async () => {
+    const u = await makeUser('pro');
+    await storage.updateUserAdmin(u.id, { stripeCustomerId: 'cus_1' });
+    const calls = mockStripe({ url: 'https://billing.stripe.com/session/abc' });
+    const r = await request(app).post('/api/billing/portal').set('Authorization', u.auth);
+    expect(r.status).toBe(200);
+    expect(r.body.url).toBe('https://billing.stripe.com/session/abc');
+    expect(calls[0].url).toContain('/billing_portal/sessions');
+    expect(calls[0].body).toMatchObject({ customer: 'cus_1' });
+    expect(calls[0].body.return_url).toMatch(/\/pricing$/);
+  });
+  it('Stripe 拒绝（如缺门户权限）→ 502 portal_unavailable', async () => {
+    const u = await makeUser('pro');
+    await storage.updateUserAdmin(u.id, { stripeCustomerId: 'cus_2' });
+    mockStripe({ __status: 403, error: { code: 'more_permissions_required' } });
+    const r = await request(app).post('/api/billing/portal').set('Authorization', u.auth);
+    expect([r.status, r.body.error]).toEqual([502, 'portal_unavailable']);
+  });
+  it('升级结账复用已记录的 Stripe 客户（不再按邮箱新建客户）', async () => {
+    const u = await makeUser('pro');
+    await storage.updateUserAdmin(u.id, { stripeCustomerId: 'cus_9' });
+    const calls = mockStripe({ url: 'https://checkout.stripe.com/c/pay/xyz', id: 'cs_1' });
+    const r = await request(app).post('/api/billing/checkout').set('Authorization', u.auth).send({ plan: 'builder_monthly' });
+    expect(r.status).toBe(200);
+    expect(calls[0].body.customer).toBe('cus_9');
+    expect(calls[0].body.customer_email).toBeUndefined();
   });
 });

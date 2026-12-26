@@ -22,7 +22,9 @@ const isReplica = () => (process.env.INSTANCE_ROLE || 'primary') === 'replica';
 // 限流/额度超限等全部失败都会被计为"发送成功"，重试与升级告警链路全部变成死代码。
 // 另：Resend 默认限速 2 req/s，群发必须串行加间隔，并发 allSettled 会自撞 429
 async function sendOne(resend, msg) {
-  const { error } = await resend.emails.send(msg);
+  // 发件走后已验证域名（RESEND_FROM），回复统一转到公司邮箱（RESEND_REPLY_TO）；未设则用 Resend 默认
+  const replyTo = process.env.RESEND_REPLY_TO;
+  const { error } = await resend.emails.send(replyTo ? { ...msg, replyTo } : msg);
   if (error) throw new Error(error.message || error.name || 'resend send failed');
 }
 

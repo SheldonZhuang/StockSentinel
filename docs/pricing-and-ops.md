@@ -45,9 +45,18 @@
    - 自动签发 API key：付款成功页直接显示（签发后 30 分钟内可见完整 key），同时邮件发送；邮件失败转交管理员
    - 登录后在 `/pricing` 可重置 key（旧 key 立即失效）；换购套餐沿用同一把 key 并同步档位
    - 防重复扣款：有效期内不能再买同档或更低档（409 `already_subscribed`），升级放行；
-     升级后旧的低档订阅仍会续费，需在 Stripe 后台取消
+     升级后新订阅生效时，同客户下其他本项目订阅自动设为「期末取消」（不立即作废，已付周期仍有效；
+     不碰其他项目价格；缺 `subscription_write` 权限时只记日志不阻塞开通）
+  - 客户自助门户（2026-12-26）：`POST /api/billing/portal` → Stripe 客户门户（取消订阅=期末生效、看发票、
+     改付款方式；不开放自助换档）。定价页登录后「管理订阅 / 取消订阅」按钮进入。
+     需要正式密钥加 `customer_portal_write`、`subscription_write` 权限，并跑一次
+     `node scripts/stripe-setup.mjs --apply --portal` 创建门户配置并写入 `stripe.config.json` 的
+     `portalConfigurationId`；未配置/缺权限时门户接口返回 502 `portal_unavailable`。
    - 到期后 `isSubscriptionActive=false` → `resolveTier`/`effectiveTierFor` 自动按 free 配额计，key 不禁用，续费即恢复
    - 所需 Railway 环境变量：`STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`（端点签名密钥）
+   - 邮件（2026-12-26 起）：`sheldontek.com` 已在 Resend 验证（DKIM + send/rsend CNAME，Cloudflare 自动配置）；
+     Railway `RESEND_FROM` = `Stock Sentinel <noreply@sheldontek.com>`，`RESEND_REPLY_TO` = `hello@sheldontek.com`
+     （回复转到公司邮箱；不改 Google MX）。
 2. **管理后台手动兜底**：用户管理里设到期时间 + 签发/绑定 key；或把 `subscription_tier` 设为对应档位。
 3. **企业合同**：线下签，人工开 key。
 4. **RapidAPI 内置计费**：平台代收，网页后台改价/下架 ULTRA。后端按网关密钥识别订阅者（2026-12-26）：

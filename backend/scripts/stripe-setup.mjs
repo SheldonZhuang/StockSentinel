@@ -70,5 +70,24 @@ if (!hook) {
   fs.writeFileSync(ENV_PATH, re.test(envText) ? envText.replace(re, () => line) : `${envText.trimEnd()}\n${line}\n`);
 }
 const cfg = JSON.parse(fs.readFileSync(CFG_PATH, 'utf8'));
+// --portal：建/复用客户自助门户配置（取消订阅=期末生效；不开放自助换档，避免与站内价格/档位不同步）。
+// 需要受限密钥带 customer_portal_write 权限。
+if (process.argv.includes('--portal')) {
+  const cfgs = (await stripe('GET', '/billing_portal/configurations?limit=100')).data;
+  const found = cfgs.find(c => c.active && c.metadata?.app === 'stock-sentinel');
+  const params = new URLSearchParams({
+    'business_profile[headline]': 'Stock Sentinel',
+    default_return_url: 'https://stock-sentinel-eight.vercel.app/pricing',
+    'features[invoice_history][enabled]': 'true',
+    'features[payment_method_update][enabled]': 'true',
+    'features[subscription_cancel][enabled]': 'true',
+    'features[subscription_cancel][mode]': 'at_period_end',
+    'features[subscription_update][enabled]': 'false',
+    'metadata[app]': 'stock-sentinel',
+  });
+  const portal = found || await stripe('POST', '/billing_portal/configurations', params);
+  cfg.portalConfigurationId = portal.id;
+  console.log('客户门户配置：', portal.id);
+}
 fs.writeFileSync(CFG_PATH, `${JSON.stringify({ ...cfg, productId: product.id, webhookId: hook.id, prices }, null, 2)}\n`);
 console.log('完成：', product.id, hook.id, prices);
