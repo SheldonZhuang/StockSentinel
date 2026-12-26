@@ -85,7 +85,7 @@ if (!process.env.JWT_SECRET) {
 }
 
 // 部署在 Railway：信任 2 跳代理，使 req.ip 取到真实客户端 IP（而非代理层 IP）。
-// 2026-12-26 实测（/api/__ipdebug）：直连 api.stocksentinel.org 时 Railway 看到的
+// 2026-12-26 实测：直连 api.stocksentinel.org 时 Railway 看到的
 // X-Forwarded-For = "客户端真实IP, Railway 边缘节点IP"（边缘IP 每请求都变），
 // 只信任 1 跳会取到边缘节点 IP（所有用户塌缩/轮换进不同桶）；客户端自带的 XFF 会被 Railway 整体丢弃，
 // 所以信任 2 跳取最左项是安全的。不用 true（信任全链）。
@@ -118,13 +118,6 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), strip
 app.use(express.json({ limit: '256kb' })); // 限制请求体，防超大 JSON 打满内存
 // Express 5 无请求体时 req.body 是 undefined，路由里解构会抛 TypeError 变成 500；补成空对象走正常的 400 校验
 app.use('/api', (req, res, next) => { req.body ??= {}; next(); });
-
-// TEMP-IPDEBUG (134号：排查 Railway/Vercel 代理链的 X-Forwarded-For，实测后立即删除)
-app.get('/api/__ipdebug', (req, res) => {
-  const pick = p => Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith(p)));
-  res.json({ xff: req.headers['x-forwarded-for'] || null, xri: req.headers['x-real-ip'] || null,
-    forwarded: req.headers.forwarded || null, vercel: pick('x-vercel'), railway: pick('x-railway'),
-    ip: req.ip, ips: req.ips, remote: req.socket.remoteAddress, host: req.headers.host, proto: req.protocol });
 });
 
 // 内部 /api 保底限流（120号）：CORS 白名单只约束浏览器，脚本/AI 客户端可直打 /api/signal
