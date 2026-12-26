@@ -224,3 +224,6 @@ grep 该函数全部调用点（api/ backtest/ tests/ 三处），状态机字�
 - **删代码块用括号配对，不要 `index("});\n")`**：匹配到 `res.json({...});` 里的 `});` 留下语法错误并推上生产；删后必须 `node --check` + 跑测试再提交。
 - **Railway 直连两跳**：XFF = 真实客户端 IP + 每次变化的边缘节点 IP，`x-real-ip` 为客户端，客户端伪造的 XFF 被整体丢弃；`trust proxy 1` 取到边缘节点 → 不同 IP 桶导致限流计数振荡。Vercel 重写会把 XFF 换成 Vercel 出口 IP，真实 IP 只在 x-vercel-forwarded-for，故前端生产改直连 api 子域。
 - Stripe 脚本 POST 返回 400 要打印响应体 `data.error.message`，否则无从排查。
+
+- **Stripe 门户 subscription_update 限制**：同一产品同一计费周期只能暴露一个价格；多档位同一产品无法用门户换档，只能后端 `POST /subscriptions/:id` 改 item 价格（create_prorations）。
+- npm 的 EOTP 验证 URL 在非 TTY 输出里被打码（`***`），无法代用户完成；只能请用户在会话里用 `!` 命令自己跑。

@@ -992,3 +992,9 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] openapi.yaml 保留 3.0.3（RapidAPI/GPT Actions 导入器兼容；3.1 需把 4 处 nullable 改类型数组，收益低风险高）。
 ### 追加验证
 - 后端 63 文件 / 966 通过；线上：/api/__ipdebug 404、/api/signal 200、/api/signal/history 全量 172 条、CORS 预检 204 + ACAO、stocksentinel.org/llms.txt 为 not limited、线上 bundle 含 api.stocksentinel.org 与 switchPlan/switchHint/claimFreeKey。
+
+### 134 号追加二：门户换方案被 Stripe 限制 → 改为自建 /api/billing/switch（2026-12-26，提交 8860312）
+- [x] `--portal` 实际运行报 400：`Prices for the same product and currency must have unique billing intervals`——门户 `subscription_update` 要求同一产品同一周期只能一个价格，站内 Pro 月付/Builder 月付、Pro 年付/Enterprise 年付冲突，门户无法实现换档。门户脚本改回只做取消/发票/付款方式（线上门户配置未变）。
+- [x] 新增 `POST /api/billing/switch {plan}`（`switchSubscription`）：直接改当前订阅 item 价格，`proration_behavior=create_prorations`（差额计入下期账单），清 `cancel_at_period_end`，写 `metadata.plan`；只认本项目订阅、单 item；改价后立即走 `handleStripeEvent` 同步档位/key。定价页方案按钮改调该接口（确认弹窗 + switched/already 提示，7 语言 switchHint/switchConfirm/switched）；条款 zh/en 与 docs/pricing-and-ops 同步。
+- [x] 后端 63 文件 / 974 通过（billing 新增 8 个 switch 用例）；前端 7 文件 / 54 通过；build 成功；线上 `/api/billing/switch` 无 token 返回 401（路由已上线）、bundle 含 billing/switch 与 switchConfirm/switchHint、terms 已更新。
+- [ ] npm 1.1.4 发布：npm 在任何非交互输出里把验证 URL 打码成 `***`，EOTP 无法代过；需用户在会话里 `! cd /d ...\mcp && npm publish --registry=https://registry.npmjs.org/` 完成浏览器验证。npm deprecate 1.1.3 同需 OTP。
