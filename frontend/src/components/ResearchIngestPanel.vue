@@ -144,6 +144,8 @@ const usd = v => `$${Number(v || 0).toFixed(2)}`;
 const realIssues = computed(() => (status.value?.issues || []).filter(i => i.kind !== 'pending_quarter'));
 const pendingCount = computed(() => (status.value?.issues || []).length - realIssues.value.length);
 
+let alive = true;
+
 async function load() {
   try {
     status.value = await api.adminResearchStatus();
@@ -153,9 +155,9 @@ async function load() {
   } finally {
     loading.value = false;
   }
-  // 运行中每 5 秒刷新一次，结束即停
+  // 运行中每 5 秒刷新一次，结束即停；卸载后不再续排（旧实现：请求飞行中卸载时，响应后仍会排新定时器）
   clearTimeout(pollTimer);
-  if (status.value?.running) pollTimer = setTimeout(load, 5000);
+  if (alive && status.value?.running) pollTimer = setTimeout(load, 5000);
 }
 
 async function startIngest() {
@@ -163,7 +165,8 @@ async function startIngest() {
   try {
     await api.adminResearchIngest();
     if (status.value) status.value.running = true;
-    pollTimer = setTimeout(load, 2000);
+    clearTimeout(pollTimer);
+    if (alive) pollTimer = setTimeout(load, 2000);
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -172,7 +175,7 @@ async function startIngest() {
 }
 
 onMounted(load);
-onUnmounted(() => clearTimeout(pollTimer));
+onUnmounted(() => { alive = false; clearTimeout(pollTimer); });
 </script>
 
 <style scoped>

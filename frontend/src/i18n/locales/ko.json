@@ -277,7 +277,9 @@
       "lastNDays": "최근 {n}일",
       "allChannels": "전체 채널",
       "endpointStats": "기능별 사용 현황(전체)",
-      "endpointStatsHint": "엔드포인트별 호출 수와 고유 사용자 수(익명 및 API 키 트래픽 포함) — 사용자가 가장 필요로 하는 방향, 리소스 투자의 근거"
+      "endpointStatsHint": "엔드포인트별 호출 수와 고유 사용자 수(익명 및 API 키 트래픽 포함) — 사용자가 가장 필요로 하는 방향, 리소스 투자의 근거",
+      "tierPlan": "구독 등급",
+      "tierAuto": "(미설정 — 기본값)"
     },
     "research": {
       "title": "리서치 문서 수집",
@@ -336,7 +338,8 @@
     "accountDisabled": "비활성화된 계정입니다.",
     "emailTaken": "이미 등록된 이메일입니다. 로그인해 주세요.",
     "emailReserved": "이 이메일로는 가입할 수 없습니다.",
-    "passwordShort": "비밀번호는 8자 이상이어야 합니다."
+    "passwordShort": "비밀번호는 8자 이상이어야 합니다.",
+    "watchlistLimit": "Free 플랜은 관심종목 {n}개까지 가능합니다. Pro에서 무제한으로 이용하세요"
   },
   "aiChain": {
     "title": "AI 산업 체인 자금 흐름",
@@ -371,7 +374,8 @@
     "guidanceFy": "연간 가이던스:",
     "guidanceFwd": "이후:",
     "watchCapex": "관찰: {name} CapEx {qtr} 분기 ${bn}B(전년비 {yoy}), 연초 이후 ${ytdBn}B({ytdYoy})",
-    "watchCapexHint": "관찰 목록, 표시 전용 — 4대 클라우드 합계와 판정에 포함하지 않음(2026-10-30 추가). 출처: SEC EDGAR 10-Q 현금흐름표 유형자산 취득. 상장 2년 미만이라 TTM 전년비는 아직 없음. 규모가 4개사 중 어느 하나에 근접하면 판정 편입을 재검토."
+    "watchCapexHint": "관찰 목록, 표시 전용 — 4대 클라우드 합계와 판정에 포함하지 않음(2026-10-30 추가). 출처: SEC EDGAR 10-Q 현금흐름표 유형자산 취득. 상장 2년 미만이라 TTM 전년비는 아직 없음. 규모가 4개사 중 어느 하나에 근접하면 판정 편입을 재검토.",
+    "modelUsageSource": "출처: OpenRouter (openrouter.ai/rankings), {date} 기준"
   },
   "recessionLock": {
     "banner": "방어 잠금 활성화",
@@ -567,6 +571,7 @@
     "error": "결제 세션을 생성할 수 없습니다. 잠시 후 다시 시도하세요.",
     "note": "구독이 만료되면 자동으로 Free 한도로 내려가며, 갱신하면 복구됩니다. 키는 비활성화되지 않습니다.",
     "pageTitle": "요금 — Stock Sentinel",
-    "keySlow": "결제는 완료되었지만 활성화를 처리 중입니다. 잠시 후 이 페이지를 새로고침하세요. 몇 분이 지나도 새 요금제나 키가 표시되지 않으면 hello@sheldontek.com 으로 연락해 주세요."
+    "keySlow": "결제는 완료되었지만 활성화를 처리 중입니다. 잠시 후 이 페이지를 새로고침하세요. 몇 분이 지나도 새 요금제나 키가 표시되지 않으면 hello@sheldontek.com 으로 연락해 주세요.",
+    "getFreeKey": "free 키 받기 (일 250회)"
   }
 }

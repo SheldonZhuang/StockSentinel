@@ -41,6 +41,8 @@
 <li><strong>Resend</strong>：发送信号提醒、API 密钥与账单相关邮件（发件域 sheldontek.com）。</li>
 <li><strong>GitHub</strong>（私有仓库）：每日加密数据库备份。</li>
 <li><strong>公开数据源</strong>：FRED、美联储、SEC EDGAR 等公开市场与监管数据（不涉及你的个人数据）。</li>
+<li><strong>大语言模型服务商</strong>（经 OpenRouter 路由的 Claude / Grok 接口）：仅当你使用「公司研究问答」时，将你的提问与相关公开财报片段发送用于生成回答；不发送你的邮箱或账号信息。</li>
+<li><strong>RapidAPI</strong>：经 RapidAPI 市场订阅并调用 API 时，订阅与计费由 RapidAPI 处理，请求经其网关转发（此时适用 RapidAPI 的隐私政策）。</li>
 </ul>
 
 <h2>邮件</h2>
@@ -72,7 +74,10 @@ UI preferences); the open API / MCP channels return only public market-signal da
 any user personal information.</p>
 <p><strong>Processors we use:</strong> Railway (backend &amp; database, US), Vercel (website),
 Stripe (payments), Resend (transactional email from sheldontek.com), GitHub (private encrypted daily
-backups), and public data sources (FRED, Federal Reserve, SEC EDGAR).</p>
+backups), public data sources (FRED, Federal Reserve, SEC EDGAR), large-language-model providers
+(Claude / Grok via OpenRouter) — only the text of your company-research question and public filing
+excerpts are sent, when you use the research ask feature, never your email or account details — and
+RapidAPI (subscription, billing and gateway forwarding when you buy through the RapidAPI marketplace).
 <p><strong>Email:</strong> signal alerts are sent only if you enable them, with a one-click
 unsubscribe link that takes effect immediately; account-related emails (API key issuance,
 subscription confirmation) go to your registered address.</p>

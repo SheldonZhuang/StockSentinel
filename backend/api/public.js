@@ -38,8 +38,18 @@ export function rapidApiCaller(req) {
   return { id: `rapid:${user.slice(0, 64)}`, tier: plan && plan !== 'BASIC' ? 'rapidapi' : 'keyless' };
 }
 
-// 按 IP 保底限流：无效 key / keyless 走 401 路径不计日额度，需此闸防止匿名高频刷 DB 与烧配额
-router.use(ipRateLimit({ max: 120, keyFn: req => rapidApiCaller(req)?.id || normalizeIpForQuota(req.ip) }));
+// 分钟保底闸：匿名/无效 key 按 IP（含 IPv6 /64）120/min；带 X-API-Key 的请求按 key 哈希分桶
+// （付费档公布的是 10,000–100,000 次/日，按 IP 分桶会让同一出口 IP 的多把 key 共享 120/min，
+// 突发 >120 次/分钟就 429）。另加一层宽松的 IP 天花板 1200/min，防止轮换随机 key 无限开桶刷 DB。
+const keyBucket = req => {
+  const rapid = rapidApiCaller(req);
+  if (rapid) return rapid.id;
+  const key = req.get('X-API-Key');
+  if (key) return `k:${sha(key).toString('hex').slice(0, 16)}`;
+  return normalizeIpForQuota(req.ip);
+};
+router.use(ipRateLimit({ max: 1200 }));
+router.use(ipRateLimit({ max: 120, keyFn: keyBucket }));
 
 // GET /v1/openapi.yaml — API 自发现（125号 GEO）：让 AI Agent/GPT Actions 从 API 宿主
 // 直接拿到规范，无需绕道 GitHub raw。注册在计量中间件之前=发现流程免日配额
@@ -80,9 +90,18 @@ let usageDirty = false;
 
 async function ensureUsageLoaded(day) {
   if (usageLoadedDay === day) return;
-  // 日切清理：昨日条目已失效，keyless 的 `ip:x` 键只增不删会随天数无界累积
+  // 日切清理：昨日条目已失效，keyless 的 `ip:x` 键只增不删会随天数无界累积。
+  // 删除前先把昨日未刷盘的计数落库，否则跨日那一刻（flushTimer 按当前 UTC 日过滤）会丢 ≤10 分钟底账
+  const staleByDay = new Map();
   for (const [k, v] of usage) {
-    if (v.day !== day) usage.delete(k);
+    if (v.day !== day) {
+      if (!staleByDay.has(v.day)) staleByDay.set(v.day, []);
+      staleByDay.get(v.day).push({ identifier: k, count: v.count });
+      usage.delete(k);
+    }
+  }
+  for (const [d, entries] of staleByDay) {
+    try { await upsertApiUsage(d, entries); } catch (err) { console.warn('[public-api] stale day flush failed:', err.message); }
   }
   try {
     const rows = await loadApiUsage(day);
@@ -104,16 +123,19 @@ async function ensureUsageLoaded(day) {
 const flushTimer = setInterval(async () => {
   if (!usageDirty) return;
   usageDirty = false;
-  const day = new Date().toISOString().slice(0, 10);
-  const entries = [...usage.entries()]
-    .filter(([, v]) => v.day === day)
-    .map(([identifier, v]) => ({ identifier, count: v.count }));
-  if (!entries.length) return;
-  try {
-    await upsertApiUsage(day, entries);
-  } catch (err) {
-    usageDirty = true; // 下轮重试
-    console.warn('[public-api] usage flush failed:', err.message);
+  // 按各自所属 UTC 日分组落库：跨日时内存里仍可能有昨日的未刷盘计数，不能只刷"今天"
+  const byDay = new Map();
+  for (const [identifier, v] of usage) {
+    if (!byDay.has(v.day)) byDay.set(v.day, []);
+    byDay.get(v.day).push({ identifier, count: v.count });
+  }
+  for (const [day, entries] of byDay) {
+    try {
+      await upsertApiUsage(day, entries);
+    } catch (err) {
+      usageDirty = true; // 下轮重试
+      console.warn('[public-api] usage flush failed:', err.message);
+    }
   }
 }, 600_000);
 flushTimer.unref(); // 不阻塞进程退出
@@ -144,7 +166,8 @@ async function resolveTier(req) {
   const cached = keyCache.get(key);
   let record = cached && Date.now() - cached.at < KEY_CACHE_TTL_MS ? cached.record : undefined;
   if (record === undefined) {
-    record = await getApiKeyRecord(key).catch(() => null);
+    // 存储瞬时异常不当作"无效 key"缓存 5 分钟（否则抖动时全部有效付费 key 401）：抛给统一错误处理 500
+    record = await getApiKeyRecord(key);
     // 容量上限：超限先清过期项，仍超则清空——防止轮换随机无效 key 撑爆内存
     if (keyCache.size >= KEY_CACHE_MAX) {
       const now = Date.now();
@@ -184,7 +207,7 @@ export async function rateLimit(req, res, next) {
   const day = new Date().toISOString().slice(0, 10);
   await ensureUsageLoaded(day);
   const entry = usage.get(resolved.id);
-  const count = entry && entry.day === day ? entry.count : 0;
+  let count = entry && entry.day === day ? entry.count : 0;
 
   if (count >= limit) {
     res.set('X-RateLimit-Limit', String(limit));
@@ -200,6 +223,17 @@ export async function rateLimit(req, res, next) {
     usage.clear();
     usageLoadedDay = null;
     await ensureUsageLoaded(day);
+    // 重载后重新读取该键的已落盘计数（旧实现沿用清空前的 0，会把已落盘当日计数覆盖为 1）
+    const reloaded = usage.get(resolved.id);
+    count = reloaded && reloaded.day === day ? reloaded.count : 0;
+    if (count >= limit) {
+      res.set('X-RateLimit-Limit', String(limit));
+      res.set('X-RateLimit-Remaining', '0');
+      return res.status(429).json({
+        error: 'rate_limited',
+        message: `Daily limit of ${limit} requests reached (tier: ${resolved.tier}). Get an API key for higher limits.`,
+      });
+    }
   }
   usage.set(resolved.id, { day, count: count + 1 });
   usageDirty = true;
@@ -286,7 +320,13 @@ export function takeAskQuota(meta = {}) {
   // 原逻辑把他们当 keyless 直接 403；RapidAPI 档按 pro 同额 50 次/日
   const tier = meta.tier && meta.tier !== 'keyless' ? meta.tier : (meta.keyId == null ? 'keyless' : (meta.tier || 'free'));
   const limit = ASK_DAILY_LIMITS[tier] ?? 0;
-  if (!limit) return { status: 403, error: 'api_key_required', message: 'ask requires an API key (free tier: 5/day)' };
+  if (!limit) {
+    // RapidAPI BASIC 是 RapidAPI 的免费套餐（tier=keyless、无 keyId）：提示升级 PRO，而不是引导去领 free key
+    const rapidBasic = typeof meta.identifier === 'string' && meta.identifier.startsWith('rapid:');
+    return rapidBasic
+      ? { status: 403, error: 'ask_not_in_plan', message: 'Company research ask is not included in RapidAPI BASIC; upgrade to PRO for 50 asks/day' }
+      : { status: 403, error: 'api_key_required', message: 'ask requires an API key (free tier: 5/day)' };
+  }
   const day = new Date().toISOString().slice(0, 10);
   const e = askUsage.get(meta.identifier);
   const count = e && e.day === day ? e.count : 0;

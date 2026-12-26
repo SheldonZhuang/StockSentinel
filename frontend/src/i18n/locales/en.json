@@ -284,7 +284,9 @@
       "lastNDays": "Last {n}d",
       "allChannels": "All channels",
       "endpointStats": "Feature usage (site-wide)",
-      "endpointStatsHint": "Calls and unique users per endpoint (incl. anonymous and API-key traffic) — where users need you most, guiding resource investment"
+      "endpointStatsHint": "Calls and unique users per endpoint (incl. anonymous and API-key traffic) — where users need you most, guiding resource investment",
+      "tierPlan": "Plan tier",
+      "tierAuto": "(not set — default fallback)"
     },
     "research": {
       "title": "Research filings ingest",
@@ -343,7 +345,8 @@
     "accountDisabled": "This account is disabled.",
     "emailTaken": "This email is already registered. Please log in.",
     "emailReserved": "This email cannot be used to register.",
-    "passwordShort": "Password must be at least 8 characters."
+    "passwordShort": "Password must be at least 8 characters.",
+    "watchlistLimit": "Free plan allows {n} watchlist symbol; upgrade to Pro for unlimited"
   },
   "aiChain": {
     "title": "AI Industry Chain Money Flow",
@@ -378,7 +381,8 @@
     "guidanceFy": "FY guidance:",
     "guidanceFwd": "Beyond:",
     "watchCapex": "Watch: {name} CapEx {qtr} quarter ${bn}B (YoY {yoy}), YTD ${ytdBn}B ({ytdYoy})",
-    "watchCapexHint": "Watch list — display only; not included in the four-hyperscaler total or the judgment (added 2026-10-30). Source: SEC EDGAR 10-Q cash-flow purchases of PP&E. Listed for under two years, so no TTM YoY yet. Will be reassessed for inclusion once its scale approaches any of the four."
+    "watchCapexHint": "Watch list — display only; not included in the four-hyperscaler total or the judgment (added 2026-10-30). Source: SEC EDGAR 10-Q cash-flow purchases of PP&E. Listed for under two years, so no TTM YoY yet. Will be reassessed for inclusion once its scale approaches any of the four.",
+    "modelUsageSource": "Source: OpenRouter (openrouter.ai/rankings), as of {date}"
   },
   "footer": {
     "sources": "Data: FRED · SEC EDGAR · OpenRouter · Market feeds",
@@ -567,6 +571,7 @@
     "error": "Could not create a checkout session. Please try again later.",
     "note": "When the subscription expires the quota drops to Free automatically; renewing restores it. The key is never disabled.",
     "pageTitle": "Pricing — Stock Sentinel",
-    "keySlow": "Payment received, but activation is still processing. Refresh this page shortly; if the new plan or key still does not appear after a few minutes, email hello@sheldontek.com."
+    "keySlow": "Payment received, but activation is still processing. Refresh this page shortly; if the new plan or key still does not appear after a few minutes, email hello@sheldontek.com.",
+    "getFreeKey": "Get free key (250/day)"
   }
 }

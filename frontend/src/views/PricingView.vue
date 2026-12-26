@@ -13,13 +13,13 @@
       </div>
 
       <div v-if="keyPending" class="banner">{{ $t('pricing.keyPending') }}</div>
-      <div v-if="apiKey?.prefix || canReset" class="key-panel">
+      <div v-else-if="apiKey?.prefix || canReset" class="key-panel">
         <div class="key-title">{{ $t('pricing.keyTitle') }}</div>
         <div class="key-row">
           <code class="key-value">{{ apiKey?.key || apiKey?.prefix || '—' }}</code>
           <button v-if="apiKey?.key" class="key-btn" @click="copyKey">{{ $t(copied ? 'pricing.keyCopied' : 'pricing.keyCopy') }}</button>
           <button v-if="canReset" class="key-btn" :disabled="resetting" @click="resetKey">{{ $t('pricing.keyReset') }}</button>
-          <button v-if="canReset" class="key-btn" :disabled="openingPortal" @click="openPortal">{{ $t('pricing.manageSub') }}</button>
+          <button v-if="canManage" class="key-btn" :disabled="openingPortal" @click="openPortal">{{ $t('pricing.manageSub') }}</button>
         </div>
         <p class="key-hint">{{ $t(keyError ? 'pricing.keyError' : apiKey?.key ? 'pricing.keySave' : 'pricing.keyHidden') }}</p>
       </div>
@@ -40,6 +40,12 @@
               {{ chooseLabel(a) }}
             </button>
           </template>
+          <button
+            v-else-if="p.key === 'free' && auth.user.value && !apiKey?.tier"
+            class="plan-btn" :disabled="freeBusy" @click="claimFreeKey"
+          >
+            {{ $t('pricing.getFreeKey') }}
+          </button>
           <div v-else-if="p.rapid" class="plan-rapid">
             <a class="plan-btn plan-link" :href="RAPIDAPI_URL" target="_blank" rel="noopener">{{ $t('pricing.rapidGo') }}</a>
             <div class="plan-note">{{ $t('pricing.rapidNote') }}</div>
@@ -72,11 +78,17 @@ const keyError = ref(false);
 const copied = ref(false);
 const resetting = ref(false);
 const openingPortal = ref(false);
+const freeBusy = ref(false);
 const RAPIDAPI_URL = 'https://rapidapi.com/SheldonZhuang/api/stock-sentinel';
 let alive = true;
 const canReset = computed(() => {
   const s = auth.user.value?.subscription;
-  return !!(s?.active && s.tier && s.tier !== 'free');
+  return !!((s?.active && s.tier && s.tier !== 'free') || apiKey.value?.tier === 'free');
+});
+// 只有 Stripe 订阅客户才有自助门户（管理员手工授权/Free key 用户没有 Stripe 客户号，点了必 409）
+const canManage = computed(() => {
+  const s = auth.user.value?.subscription;
+  return !!(s?.active && s.tier && s.tier !== 'free' && auth.user.value?.hasStripeCustomer && !apiKey.value?.tier?.startsWith?.('rapid'));
 });
 
 async function loadKey() {
@@ -122,29 +134,63 @@ function fmtDate(iso) {
 }
 
 // 付款后等 Stripe 通知到达（通常几秒），最多等 40 秒。
-// 新购：等 API key 出现；升级（已有 key）：等订阅档位变化（132号：此前只看 key 前缀，升级场景会立刻"成功"，
-// 实际档位还没变）。40 秒仍未生效时明确提示稍后刷新，而不是静默停在旧状态
+// 旧实现进入付款成功页后才读 me 当基线：webhook 先于跳转落地时基线已是新档 → 永远等不到变化误报超时；
+// "过期后重订"旧 Stripe key 前缀已存在 → 立即误判成功。现改为在点付款按钮时把付款前订阅快照
+// 存入 sessionStorage，成功页与它比较（档位/到期时间/激活态任一变化即生效）
+const PENDING_KEY = 'ss_checkout_before';
+function readPending() {
+  try { return JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null'); } catch { return null; }
+}
+function clearPending() { try { sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore */ } }
+
 async function waitForActivation() {
   keyPending.value = true;
-  let startTier = null;
-  try {
-    const me0 = await api.getMe();
-    auth.user.value = me0;
-    startTier = me0?.subscription?.active ? me0.subscription.tier : null;
-  } catch { /* ignore */ }
+  const before = readPending();
+  let startTier = before?.tier ?? null;
+  let startExpires = before?.expiresAt ?? null;
+  let startActive = before?.active ?? null;
+  if (!before) {
+    try {
+      const me0 = await api.getMe();
+      auth.user.value = me0;
+      startActive = !!me0?.subscription?.active;
+      startTier = startActive ? me0.subscription.tier : null;
+      startExpires = startActive ? me0.subscription.expiresAt : null;
+    } catch { /* ignore */ }
+  }
   let activated = false;
   for (let i = 0; i < 20 && alive; i++) {
     await loadKey();
-    let curTier = startTier;
-    if (startTier) {
-      try { auth.user.value = await api.getMe(); curTier = auth.user.value?.subscription?.tier ?? startTier; } catch { /* ignore */ }
+    let cur = before ? null : { active: startActive, tier: startTier, expiresAt: startExpires };
+    try {
+      if (before) { auth.user.value = await api.getMe(); cur = auth.user.value?.subscription || {}; }
+    } catch { /* ignore */ }
+    if (before) {
+      const nowActive = !!cur.active;
+      const tierChanged = (cur.tier || null) !== (startTier || null);
+      const expiresChanged = !!cur.expiresAt && cur.expiresAt !== (startExpires || null);
+      if (nowActive && (tierChanged || expiresChanged)) { activated = true; break; }
+    } else if (startActive ? (cur.tier !== startTier || (cur.expiresAt && cur.expiresAt !== startExpires)) : !!apiKey.value?.prefix) {
+      activated = true; break;
     }
-    if (startTier ? curTier !== startTier : !!apiKey.value?.prefix) { activated = true; break; }
     await new Promise(r => setTimeout(r, 2000));
   }
+  clearPending();
   keyPending.value = false;
   try { auth.user.value = await api.getMe(); } catch { /* ignore */ }
   if (!activated && alive) banner.value = 'keySlow';
+}
+async function claimFreeKey() {
+  freeBusy.value = true;
+  banner.value = '';
+  try {
+    apiKey.value = await api.claimFreeKey();
+  } catch (e) {
+    console.error(e);
+    banner.value = e.status === 409 ? 'already' : 'error';
+  } finally {
+    freeBusy.value = false;
+  }
 }
 onUnmounted(() => { alive = false; });
 
@@ -187,10 +233,19 @@ async function checkout(plan) {
   }
   busy.value = plan;
   banner.value = '';
+  // 付款前订阅快照：成功页据此判断 Stripe 通知是否已生效
+  const s = auth.user.value.subscription;
+  try {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({
+      plan, active: !!s?.active, tier: s?.active ? (s.tier || null) : null,
+      expiresAt: s?.active ? (s.expiresAt || null) : null,
+    }));
+  } catch { /* 隐私模式下不可用时回退到成功页现读 */ }
   try {
     const res = await api.billingCheckout(plan);
     window.location.href = res.url;
   } catch (e) {
+    sessionStorage.removeItem(PENDING_KEY);
     console.error(e);
     banner.value = e.status === 409 ? 'already' : 'error';
   } finally {
@@ -203,6 +258,7 @@ onMounted(async () => {
   if (q === 'success' || q === 'cancel') {
     banner.value = q;
     if (q === 'success') { await waitForActivation(); return; }
+    clearPending();
   }
   if (localStorage.getItem('token')) await loadKey();
 });

@@ -51,9 +51,9 @@ async function submit() {
     } else {
       await auth.login(email.value, password.value);
     }
-    // 只接受站内路径，防止被拼成跳往外站的链接
+    // 只接受站内路径（且不能再指回 /login 自身），防止被拼成跳往外站的链接或登录后循环跳转
     const to = route.query.redirect;
-    router.push(typeof to === 'string' && /^\/(?![/\\])/.test(to) ? to : '/');
+    router.push(typeof to === 'string' && /^\/(?![/\\])/.test(to) && !/^\/login(?:[/?#]|$)/.test(to) ? to : '/');
   } catch (e) {
     // 按状态码映射到本地化文案，不直接显示后端英文原文
     const t = i18n.global.t;

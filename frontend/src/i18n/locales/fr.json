@@ -277,7 +277,9 @@
       "lastNDays": "{n} derniers j",
       "allChannels": "Tous les canaux",
       "endpointStats": "Popularité des fonctions (global)",
-      "endpointStatsHint": "Appels et utilisateurs uniques par endpoint (trafic anonyme et par clé API inclus) — là où les utilisateurs ont le plus besoin de vous"
+      "endpointStatsHint": "Appels et utilisateurs uniques par endpoint (trafic anonyme et par clé API inclus) — là où les utilisateurs ont le plus besoin de vous",
+      "tierPlan": "Niveau d'abonnement",
+      "tierAuto": "(non défini — valeur par défaut)"
     },
     "research": {
       "title": "Collecte des documents de recherche",
@@ -336,7 +338,8 @@
     "accountDisabled": "Ce compte est désactivé.",
     "emailTaken": "Cet e-mail est déjà enregistré. Connectez-vous.",
     "emailReserved": "Cet e-mail ne peut pas être utilisé.",
-    "passwordShort": "Le mot de passe doit contenir au moins 8 caractères."
+    "passwordShort": "Le mot de passe doit contenir au moins 8 caractères.",
+    "watchlistLimit": "Le forfait Free autorise {n} valeur en liste de suivi ; passez à Pro pour un nombre illimité"
   },
   "aiChain": {
     "title": "Flux Financier de la Chaîne IA",
@@ -371,7 +374,8 @@
     "guidanceFy": "Prévision annuelle :",
     "guidanceFwd": "Au-delà :",
     "watchCapex": "Surveillance : {name} CapEx {qtr} trimestre ${bn} Md$ (sur un an {yoy}), depuis janvier ${ytdBn} Md$ ({ytdYoy})",
-    "watchCapexHint": "Liste de surveillance — affichage seul ; exclu du total des quatre hyperscalers et du jugement (ajout 2026-10-30). Source : SEC EDGAR 10-Q, tableau des flux (acquisitions d'immobilisations). Coté depuis moins de deux ans, pas encore de variation TTM. Son intégration sera réexaminée quand son échelle approchera celle de l'un des quatre."
+    "watchCapexHint": "Liste de surveillance — affichage seul ; exclu du total des quatre hyperscalers et du jugement (ajout 2026-10-30). Source : SEC EDGAR 10-Q, tableau des flux (acquisitions d'immobilisations). Coté depuis moins de deux ans, pas encore de variation TTM. Son intégration sera réexaminée quand son échelle approchera celle de l'un des quatre.",
+    "modelUsageSource": "Source : OpenRouter (openrouter.ai/rankings), au {date}"
   },
   "recessionLock": {
     "banner": "Verrou de Défense Actif",
@@ -567,6 +571,7 @@
     "error": "Impossible de créer la session de paiement. Réessayez plus tard.",
     "note": "À l'expiration, le quota repasse automatiquement à Free ; le renouvellement le rétablit. La clé n'est jamais désactivée.",
     "pageTitle": "Tarifs — Stock Sentinel",
-    "keySlow": "Paiement reçu, mais l'activation est encore en cours. Actualisez cette page dans un instant ; si la nouvelle formule ou la clé n'apparaît toujours pas après quelques minutes, écrivez à hello@sheldontek.com."
+    "keySlow": "Paiement reçu, mais l'activation est encore en cours. Actualisez cette page dans un instant ; si la nouvelle formule ou la clé n'apparaît toujours pas après quelques minutes, écrivez à hello@sheldontek.com.",
+    "getFreeKey": "Obtenir une clé free (250/j)"
   }
 }

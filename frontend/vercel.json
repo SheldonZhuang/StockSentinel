@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://stocksentinel-production-55ed.up.railway.app/api/$1"
+      "destination": "https://api.stocksentinel.org/api/$1"
     },
     {
       "source": "/:page(track-record|research|pricing|login|admin)",

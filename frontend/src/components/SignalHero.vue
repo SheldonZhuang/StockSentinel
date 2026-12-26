@@ -51,7 +51,7 @@
         <div v-if="tightDims.length" class="interpret-block">
           <span class="interpret-label">{{ $t('interpret.triggers') }}</span>
           <span v-for="d in tightDims" :key="d.key" class="interpret-item tight">
-            {{ $t(`signalPos.${d.key}`) }}<template v-if="d.detail">（{{ d.detail }}）</template>
+            {{ $t(`signalPos.${d.key}`) }}<template v-if="d.detail"> ({{ d.detail }})</template>
           </span>
         </div>
         <div v-if="signal.finalSignal === 'attack'" class="interpret-block">

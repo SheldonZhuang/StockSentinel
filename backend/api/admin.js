@@ -201,17 +201,21 @@ router.post('/api-keys', requireAdmin, asyncRoute(async (req, res) => {
 router.patch('/api-keys/:id', requireAdmin, asyncRoute(async (req, res) => {
   const id = parseInt(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'bad id' });
-  if (req.body?.disabled !== undefined) {
-    await setApiKeyDisabled(id, !!req.body.disabled);
-  }
+  // 先校验 userId 再写库：原顺序先落库 disabled，再因 userId 无效返回 400——部分更新已生效
+  let ownerId;
   if (req.body?.userId !== undefined) {
-    let ownerId = null;
+    ownerId = null;
     if (req.body.userId !== null && req.body.userId !== '') {
       ownerId = parseInt(req.body.userId);
       if (!Number.isInteger(ownerId) || !(await getUserById(ownerId))) {
         return res.status(400).json({ error: 'userId does not exist' });
       }
     }
+  }
+  if (req.body?.disabled !== undefined) {
+    await setApiKeyDisabled(id, !!req.body.disabled);
+  }
+  if (ownerId !== undefined) {
     await setApiKeyUser(id, ownerId);
   }
   invalidateKeyCache(); // 立即失效缓存，禁用/归属变更即时生效（否则最长 5 分钟仍按旧状态）

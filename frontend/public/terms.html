@@ -30,7 +30,7 @@
 <ul>
 <li>付费方案按月或按年计费，由 Stripe 处理付款，并自动续费直到你取消。</li>
 <li>你可随时在定价页的「管理订阅」中取消；取消后当前计费周期结束前仍可使用，之后自动降为 Free 配额，到期不退款（法律另有强制规定的除外）。</li>
-<li>升级方案后，旧订阅会在当前周期结束时自动取消，不重复收费。</li>
+<li>升级到更高方案后，新订阅立即生效并按所选周期全额计费；旧订阅会设为在当前周期结束时取消，不会自动续费。新旧订阅重叠期间不按比例抵扣；如需避免重叠，可先在「管理订阅」中取消旧订阅，待当前周期结束（自动降为 Free）后再订阅新方案。</li>
 <li>我们可能调整价格或配额，调整前会提前通知；已付周期内不受影响。</li>
 </ul>
 
@@ -61,9 +61,12 @@ responsible for activity under your account. We may suspend accounts that violat
 <p><strong>4. Subscriptions &amp; billing.</strong> Paid plans are billed monthly or yearly through Stripe
 and renew automatically until cancelled. You can cancel anytime via “Manage subscription” on the
 pricing page; access continues until the end of the paid period, then the account drops to Free
-quotas. Fees already paid are non-refundable except where required by law. When you upgrade, the old
-subscription is cancelled at the end of its period so you are not double-charged. We may change
-prices or quotas with advance notice.</p>
+quotas. Fees already paid are non-refundable except where required by law. When you upgrade, the new
+subscription starts immediately and is charged in full for the selected period; the old subscription is
+set to cancel at the end of its current period and will not renew. Overlapping periods are not
+prorated — to avoid overlap, cancel the old subscription via “Manage subscription” first and subscribe
+to the new plan after the current period ends (the account drops to Free quotas in between). We may
+change prices or quotas with advance notice.</p>
 <p><strong>5. API &amp; MCP use.</strong> Each tier has a daily quota (HTTP 429 when exceeded). Do not
 bypass quotas or rate limits, or attack, scan or disrupt the service. Resale or redistribution of API
 data requires a written licence (Enterprise). Keep your API key private; reset it on the pricing page

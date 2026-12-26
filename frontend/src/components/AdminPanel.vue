@@ -164,7 +164,7 @@
         <tbody>
           <tr v-for="h in history" :key="h.id">
             <td>{{ $te(`admin.typeNames.${h.type}`) ? $t(`admin.typeNames.${h.type}`) : h.type }}</td>
-            <td :class="['sig-badge', h.signal]">{{ h.signal === 'cleared' ? $t('admin.signalCleared') : $t(`signalPos.${h.signal}`) }}</td>
+            <td :class="['sig-badge', h.signal]">{{ h.signal === 'cleared' || h.signal === 'auto' ? $t('admin.signalCleared') : $t(`signalPos.${h.signal}`) }}</td>
             <td>{{ h.expires_at || '—' }}</td>
             <td>{{ h.note || '—' }}</td>
             <td>{{ h.created_at }}</td>

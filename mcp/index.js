@@ -28,7 +28,7 @@ const asText = body => ({ content: [{ type: 'text', text: body }] });
 
 const server = new McpServer({
   name: 'stock-sentinel',
-  version: '1.1.2', // 与 backend/api/mcp.js 保持同版（1.1.0：新增研究笔记 / ask_company；1.1.1：get_signal_history 说明免费档 30 天上限；1.1.2：默认 API 地址改为 api.stocksentinel.org）
+  version: '1.1.3', // 与 backend/api/mcp.js 保持同版（1.1.0：新增研究笔记 / ask_company；1.1.1：get_signal_history 说明免费档 30 天上限；1.1.2：默认 API 地址改为 api.stocksentinel.org；1.1.3：package.json 补 repository/homepage/engines）
 });
 
 server.tool(

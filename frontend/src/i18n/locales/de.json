@@ -277,7 +277,9 @@
       "lastNDays": "Letzte {n} T",
       "allChannels": "Alle Kanäle",
       "endpointStats": "Funktionsnutzung (gesamt)",
-      "endpointStatsHint": "Aufrufe und eindeutige Nutzer je Endpoint (inkl. anonymem und API-Key-Verkehr) — wo Nutzer Sie am meisten brauchen"
+      "endpointStatsHint": "Aufrufe und eindeutige Nutzer je Endpoint (inkl. anonymem und API-Key-Verkehr) — wo Nutzer Sie am meisten brauchen",
+      "tierPlan": "Abo-Stufe",
+      "tierAuto": "(nicht gesetzt — Standard)"
     },
     "research": {
       "title": "Erfassung von Research-Dokumenten",
@@ -336,7 +338,8 @@
     "accountDisabled": "Dieses Konto ist deaktiviert.",
     "emailTaken": "Diese E-Mail ist bereits registriert. Bitte anmelden.",
     "emailReserved": "Diese E-Mail kann nicht registriert werden.",
-    "passwordShort": "Das Passwort muss mindestens 8 Zeichen haben."
+    "passwordShort": "Das Passwort muss mindestens 8 Zeichen haben.",
+    "watchlistLimit": "Der Free-Tarif erlaubt {n} Watchlist-Titel; Upgrade auf Pro für unbegrenzt"
   },
   "aiChain": {
     "title": "KI-Wertschöpfungskette Geldfluss",
@@ -371,7 +374,8 @@
     "guidanceFy": "GJ-Prognose:",
     "guidanceFwd": "Darüber hinaus:",
     "watchCapex": "Beobachtung: {name} CapEx {qtr} Quartal ${bn} Mrd. $ (ggü. Vj. {yoy}), seit Jahresbeginn ${ytdBn} Mrd. $ ({ytdYoy})",
-    "watchCapexHint": "Beobachtungsliste – nur Anzeige; nicht in der Summe der vier Hyperscaler und nicht in der Beurteilung (seit 2026-10-30). Quelle: SEC EDGAR 10-Q, Kapitalflussrechnung (Erwerb von Sachanlagen). Weniger als zwei Jahre börsennotiert, daher noch kein TTM-Vergleich. Aufnahme wird geprüft, sobald die Größenordnung einem der vier nahekommt."
+    "watchCapexHint": "Beobachtungsliste – nur Anzeige; nicht in der Summe der vier Hyperscaler und nicht in der Beurteilung (seit 2026-10-30). Quelle: SEC EDGAR 10-Q, Kapitalflussrechnung (Erwerb von Sachanlagen). Weniger als zwei Jahre börsennotiert, daher noch kein TTM-Vergleich. Aufnahme wird geprüft, sobald die Größenordnung einem der vier nahekommt.",
+    "modelUsageSource": "Quelle: OpenRouter (openrouter.ai/rankings), Stand {date}"
   },
   "recessionLock": {
     "banner": "Verteidigungssperre Aktiv",
@@ -567,6 +571,7 @@
     "error": "Checkout-Sitzung konnte nicht erstellt werden. Bitte später erneut versuchen.",
     "note": "Nach Ablauf sinkt das Kontingent automatisch auf Free; eine Verlängerung stellt es wieder her. Der Key wird nie deaktiviert.",
     "pageTitle": "Preise — Stock Sentinel",
-    "keySlow": "Zahlung erhalten, die Aktivierung wird noch verarbeitet. Bitte laden Sie diese Seite gleich neu; erscheint der neue Tarif oder Schlüssel nach einigen Minuten noch nicht, schreiben Sie an hello@sheldontek.com."
+    "keySlow": "Zahlung erhalten, die Aktivierung wird noch verarbeitet. Bitte laden Sie diese Seite gleich neu; erscheint der neue Tarif oder Schlüssel nach einigen Minuten noch nicht, schreiben Sie an hello@sheldontek.com.",
+    "getFreeKey": "Free-Key holen (250/Tag)"
   }
 }

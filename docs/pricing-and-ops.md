@@ -7,7 +7,7 @@
 
 | 档位 | 价格 | 内容 |
 |---|---|---|
-| Free | $0 | 每日信号、公开 Track Record、最近 30 天 API 历史、无 key 25 次/日、free key 250 次/日、1 个自选股 |
+| Free | $0 | 每日信号、公开 Track Record、最近 30 天 API 历史、无 key 25 次/日、free key 250 次/日（注册用户在定价页自助领取，一人一把，`POST /api/billing/free-key`）、1 个自选股 |
 | Pro | **$9/月 或 $79/年** | 无限自选股、完整 365 天 API 历史、10,000 次/日、公司研究问答 50 次/日 |
 | Builder | **$29/月** | 完整 365 天 API 历史、50,000 次/日、盘中风险雷达（影子运行，仅告警不改判定）、Webhook（规划中）、研究问答 200 次/日 |
 | Enterprise | **$999/年起** | 完整 365 天 API 历史、100,000 次/日、数据再分发许可（另议）、SLA、优先支持、白标/团队席位、研究问答 500 次/日 |
@@ -82,7 +82,7 @@
 - Railway 变量：`FRONTEND_URL=https://stocksentinel.org`、`BACKEND_PUBLIC_URL=https://api.stocksentinel.org`。
 - Stripe：门户配置 `default_return_url` = `https://stocksentinel.org/pricing`、webhook 地址 = `https://api.stocksentinel.org/api/stripe/webhook`（`we_1UqgeILa19afLT3b19FKYzFN`）。
 - `frontend/vercel.json` 的 `/api/*` 重写指向 `https://api.stocksentinel.org/api/$1`。
-- MCP stdio 包默认 API 地址改为 `https://api.stocksentinel.org`（v1.1.2，待 npm 登录后发布；1.1.1 仍指旧域且旧域可用）。
+- MCP stdio 包默认 API 地址改为 `https://api.stocksentinel.org`（v1.1.3 已提交，待用户在浏览器完成一次性验证后 `npm publish`；npm 上现为 v1.1.2）。
 
 ## 基础设施对照表（收费前置条件）
 

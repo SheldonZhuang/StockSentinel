@@ -26,7 +26,7 @@ const asText = payload => ({
 });
 
 function buildServer(usageMeta = {}) {
-  const server = new McpServer({ name: 'stock-sentinel', version: '1.1.1' });
+  const server = new McpServer({ name: 'stock-sentinel', version: '1.1.3' });
 
   server.tool(
     'get_current_signal',

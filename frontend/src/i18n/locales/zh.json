@@ -284,7 +284,9 @@
       "lastNDays": "近{n}天",
       "allChannels": "全部渠道",
       "endpointStats": "功能调用热度（全站）",
-      "endpointStatsHint": "近周期各端点调用量与独立用户数（含匿名与API key流量）——用户最需要的方向，资源投放的依据"
+      "endpointStatsHint": "近周期各端点调用量与独立用户数（含匿名与API key流量）——用户最需要的方向，资源投放的依据",
+      "tierPlan": "订阅档位",
+      "tierAuto": "（未设置，按默认兜底）"
     },
     "research": {
       "title": "研究文档采集",
@@ -343,7 +345,8 @@
     "accountDisabled": "账号已停用",
     "emailTaken": "该邮箱已注册，请直接登录",
     "emailReserved": "该邮箱不能用于注册",
-    "passwordShort": "密码至少 8 位"
+    "passwordShort": "密码至少 8 位",
+    "watchlistLimit": "免费档自选股上限为 {n} 个，升级 Pro 可不限数量"
   },
   "aiChain": {
     "title": "AI产业链资金流向",
@@ -378,7 +381,8 @@
     "guidanceFy": "本财年指引:",
     "guidanceFwd": "未来:",
     "watchCapex": "观察：{name} CapEx {qtr} 单季 ${bn}B（同比 {yoy}），年初至今 ${ytdBn}B（{ytdYoy}）",
-    "watchCapexHint": "观察名单，只展示，不计入四大云厂商合计、不参与判定（2026-10-30 加入）。数据：SEC EDGAR 10-Q 现金流量表 purchases of PP&E。上市不足两年，暂无 TTM 同比。规模接近四家中任一家时再评估是否纳入判定。"
+    "watchCapexHint": "观察名单，只展示，不计入四大云厂商合计、不参与判定（2026-10-30 加入）。数据：SEC EDGAR 10-Q 现金流量表 purchases of PP&E。上市不足两年，暂无 TTM 同比。规模接近四家中任一家时再评估是否纳入判定。",
+    "modelUsageSource": "来源：OpenRouter (openrouter.ai/rankings)，截至 {date}"
   },
   "footer": {
     "sources": "数据源：FRED · SEC EDGAR · OpenRouter · 市场行情",
@@ -567,6 +571,7 @@
     "error": "无法创建结算会话，请稍后再试。",
     "note": "订阅到期后自动降为 Free 配额，续费即恢复；key 不会被禁用。",
     "pageTitle": "定价 — 股哨兵",
-    "keySlow": "付款已收到，但开通还在处理中。请稍后刷新本页；如几分钟后仍未显示新档位或 key，请发邮件到 hello@sheldontek.com。"
+    "keySlow": "付款已收到，但开通还在处理中。请稍后刷新本页；如几分钟后仍未显示新档位或 key，请发邮件到 hello@sheldontek.com。",
+    "getFreeKey": "领取 free key（250 次/日）"
   }
 }

@@ -85,7 +85,7 @@
         }) }}
       </div>
       <div v-if="bubble.modelUsageAsOf" class="bubble-source">
-        Source: OpenRouter (openrouter.ai/rankings), as of {{ bubble.modelUsageAsOf }}
+        {{ $t('aiChain.modelUsageSource', { date: bubble.modelUsageAsOf }) }}
       </div>
 
       <!-- capex指引自动检测 + 财报快报（常驻）：每家最近一次财报的指引方向（新闻稿→电话会/媒体
@@ -109,10 +109,10 @@
           </div>
           <div class="guidance-stats">
             <span v-if="g.qtrCapex != null" class="guidance-stat">
-              {{ $t('aiChain.guidanceQtr') }} {{ formatUsdB(g.qtrCapex) }}<template v-if="g.qtrCapexYoY != null">（{{ formatPct(g.qtrCapexYoY) }}）</template>
+              {{ $t('aiChain.guidanceQtr') }} {{ formatUsdB(g.qtrCapex) }}<template v-if="g.qtrCapexYoY != null"> ({{ formatPct(g.qtrCapexYoY) }})</template>
             </span>
             <span v-if="g.ttmCapex != null" class="guidance-stat">
-              {{ $t('aiChain.guidanceTtm') }} {{ formatUsdB(g.ttmCapex) }}<template v-if="g.ttmCapexYoY != null">（{{ formatPct(g.ttmCapexYoY) }}）</template>
+              {{ $t('aiChain.guidanceTtm') }} {{ formatUsdB(g.ttmCapex) }}<template v-if="g.ttmCapexYoY != null"> ({{ formatPct(g.ttmCapexYoY) }})</template>
             </span>
             <span v-if="g.fyGuidance" class="guidance-stat guidance-fy" :title="g.quote || ''">
               {{ $t('aiChain.guidanceFy') }} {{ g.fyGuidance }}

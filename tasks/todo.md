@@ -939,3 +939,46 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - RapidAPI Proxy Secret：用户 2026-12-26 决定暂不轮换。
 - RapidAPI（已完成）：重新导入 OpenAPI 后端点列表已出现 `research` 组；Website、Base URL、长描述均为新域，公开页已核对。
 - 发信已由用户在 Railway 改为 `Stock Sentinel <hello@sheldontek.com>`（变量已核对，未发测试邮件）。
+
+## 134 号 · 全面深度检查（2026-12-26 深夜，域名切换与 RapidAPI 修复之后）
+
+范围：网站前端（Vue）、后端（Express）、MCP 包、Claude Skill、文档与部署配置。本项目没有小程序端（用户消息里的「小程序版」是通用措辞，HousingSentinel 才有）。
+- [x] 自动检查：旧域名/旧价格/旧档名残留、测试、构建、密钥泄漏
+- [x] 子代理并行审查：前端 / 后端接口与计费 / MCP+脚本+文档
+- [x] 逐条复核发现，修复并补测试
+- [x] 线上验证（stocksentinel.org、api.stocksentinel.org、/mcp、Stripe webhook、301）
+- [x] 提交推送、发布（MCP 版本是否需要升）、GitHub 简介/README
+
+### 修复（三路只读子代理报告已逐条核实）
+前端：
+- 定价成功页等待激活基线改为点付款前存入 sessionStorage 的快照（原基线在 webhook 先到时误报超时；过期重订会因旧 key 前缀立即误判成功）。
+- AdminPanel 历史行 `signal='auto'` 与 `'cleared'` 同样显示「已清除」，不再露出 `signalPos.auto`。
+- client.js 保留 `err.code`/`err.limit` 与后端可读 message；WatchlistPanel 对 `watchlist_limit` 显示本地化升级提示（7 语言新键 `error.watchlistLimit`）。
+- UserPanel 编辑订阅增加档位选择（free/pro/builder/enterprise；空=不改），`listUsersWithStats` 补选 `subscription_tier`。
+- 定价页「管理订阅」仅在用户是 Stripe 客户时显示（/user/me 新增 `hasStripeCustomer`）；Researcher 轮询卸载后不再续排定时器。
+- redirect 参数排除 `/login` 自身（router.js 与 LoginView），修复登录后循环重定向。
+- S5Panel `spxAboveSma10` 用 `!= null`、playbook 缺失不再崩；AiChainPanel 的 OpenRouter 来源行改 i18n（`aiChain.modelUsageSource`），全角括号改 ASCII。
+- 条款（zh/en）：升级时新订阅立即按全价计费、旧订阅期末取消、重叠期不按比例抵扣；隐私政策补大语言模型服务商与 RapidAPI 两个处理方。
+- llms.txt：track-record 存档实际最多 365 天，改掉 “not limited”。
+后端：
+- `/v1` 分钟闸改为带 key 请求按 key 哈希分桶（120/min），另加 IP 天花板 1200/min 防轮换随机 key；限流消息不再一律写 per IP。
+- `getApiKeyRecord` 异常不再当无效 key 缓存 5 分钟（改抛 500 可重试）。
+- 用量表满清空重载后重新读取该键计数；跨日/定时刷盘按条目所属 UTC 日分组落库，日切删除前先刷昨日未落盘计数。
+- `takeAskQuota` 对 RapidAPI BASIC 提示 `ask_not_in_plan`（升级 PRO），不再误导去领 free key。
+- `/api/admin/api-keys/:id` PATCH 先校验 userId 再写库（原顺序会半更新）。
+- billing：`/key/reset` 按用户串行化（并发不再留两把有效 key）；管理员禁用的 key 不再被重置/续费事件自动补发；已有同档手工 key 的付费用户仍签发 Stripe key；价格 ID 不认识时回退 `metadata.plan` 识别（改价后老订阅仍有效）；checkout 加 per-user 10/min；portal/free-key/reset 限流改为按用户。
+- 新增 `POST /api/billing/free-key`：登录用户自助领取一把 free key（250/日，一人一把；付费用户 409），`GET /api/billing/key` 也返回 free key 前缀，free key 可重置 → 兑现定价页 Free 档 250 次/日承诺。
+- 示警邮件部分/全部失败、事件刷新失败发运维告警邮件；`/api/user/me` 加 hasStripeCustomer。
+- 子代理报告里“mcp.js 版本 1.1.1”已在本轮前半段修复（1.1.2）。
+文档/MCP：
+- vercel.json `/api/*` 重写改指 `https://api.stocksentinel.org/api/$1`（原仍指 Railway 旧域名）；pricing-and-ops/publishing-guide/SKILL/mcp README/README/llms.txt 同步（见本轮前半段）。
+- mcp/package.json 加 repository/homepage/engines，lock 同步 1.1.2；删除误跟踪的 3 个 `__pycache__/*.pyc`。
+- free key 领取说明写入 README / pricing-and-ops / mcp README。
+未改（理由）：
+- `trust proxy 1` 与 Vercel 代理是否塌缩客户端 IP：无法在线验证 Railway 的 XFF 组成，改动风险大于已知收益，保留现状并观察。
+- 同档月付→年付仍 409（产品决定：需 Stripe 门户 subscription_update 或先取消再购），条款已写明。
+- `mcp/package.json` 的 `license: MIT` 与 README「未声明开源许可证」矛盾：法律口径待用户决定。
+- `openapi.yaml` 仍 3.0.3（RapidAPI/GPT Actions 导入兼容），未升 3.1。
+- `PricingView` 订阅 active 但 tier 为 NULL 时显示 Pro 与后端 effectiveTierFor 兜底 pro 一致，未改。
+### 验证
+- 后端 `npx vitest run`：63 文件 / 964 通过（新增 6 个用例）；前端 `npm test`：7 文件 / 54 通过；`npm run build` 成功。

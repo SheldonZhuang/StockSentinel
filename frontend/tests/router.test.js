@@ -127,3 +127,26 @@ describe('router auth guard', () => {
     expect(document.title).toBe('Track Record — Stock Sentinel');
   });
 });
+
+describe('134号：redirect 指回 /login 自身时不死循环', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    const auth = useAuthStore();
+    auth.user.value = null;
+    auth.checked.value = false;
+    auth._resetInitState();
+    vi.clearAllMocks();
+  });
+  it('已登录访问 /login?redirect=/login → 回首页', async () => {
+      localStorage.setItem('token', 'fake-token');
+    // 前一个用例调过 vi.resetModules()：取路由器同源的 auth 模块实例
+    const { useAuthStore: freshAuthStore } = await import('../src/stores/auth.js');
+    const auth = freshAuthStore();
+    auth.user.value = { id: 1, email: 'user@example.com', isAdmin: false };
+    auth.checked.value = true;
+    const router = await buildRouter();
+    await router.push('/login?redirect=/login');
+    await router.isReady();
+    expect(router.currentRoute.value.path).toBe('/');
+  });
+});

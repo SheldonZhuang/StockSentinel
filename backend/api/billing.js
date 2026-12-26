@@ -119,12 +119,17 @@ async function ensureTierKey(userId, tier, deps) {
     sendAdminNotice: notifyAdmin = sendAdminNotice } = deps;
   const keys = await listKeys();
   // 换购套餐沿用同一把 key 并同步档位：旧 key 若保留高档位，降购后仍会按高档计额度
-  const own = keys.filter(k => isStripeKey(k, userId));
+  const stripeName = k => k.user_id === userId && String(k.name || '').startsWith('Stripe ');
+  const allStripe = keys.filter(stripeName);
+  const own = allStripe.filter(k => !k.disabled);
   if (own.length) {
     for (const k of own) if (k.tier !== tier) await (deps.setApiKeyTier || setApiKeyTier)(k.id, tier);
     return null;
   }
-  if (keys.some(k => k.user_id === userId && k.tier === tier && !k.disabled)) return null;
+  // 只剩被禁用的 Stripe key（管理员手动禁用）：不自动补发，否则禁用会被下一次续费事件静默解除
+  if (allStripe.length) return null;
+  // 已有同名档位的手工 key 也照常签发 Stripe key：付款成功页、重置与邮件都认 Stripe key，
+  // 否则已付费用户拿不到 key、页面空白（手工 key 保留可用，不回收）
   const key = 'sk_ss_' + crypto.randomBytes(24).toString('hex');
   await createKey(key, `Stripe ${tier}`, tier, userId);
   rememberKey(userId, key);
@@ -184,7 +189,8 @@ async function cancelSupersededSubscriptions(stripe, customerId, keepSubId, keep
     if (!other?.id || other.id === keepSubId) continue;
     if (typeof keepCreated === 'number' && typeof other.created === 'number' && other.created > keepCreated) continue;
     if (!['active', 'trialing', 'past_due'].includes(other.status) || other.cancel_at_period_end) continue;
-    if (!BILLING_PLANS[planForPrice(other.items?.data?.[0]?.price?.id)]) continue;
+    const otherPrice = other.items?.data?.[0]?.price?.id;
+    if (!BILLING_PLANS[planForPrice(otherPrice) || (BILLING_PLANS[other.metadata?.plan] ? other.metadata?.plan : null)]) continue;
     try {
       await stripe('POST', `/subscriptions/${other.id}`, { cancel_at_period_end: 'true' });
       canceled.push(other.id);
@@ -220,7 +226,12 @@ async function processStripeEvent(event, deps) {
   if (!subId) return { handled: false, reason: 'no_subscription' };
 
   const sub = await stripe('GET', `/subscriptions/${subId}`);
-  const tier = BILLING_PLANS[planForPrice(sub.items?.data?.[0]?.price?.id)]?.tier;
+  // 价格 ID 认识就用价格；改价后重建了 Price 时老订阅仍挂在旧价上，回退到我们写入的
+  // metadata.plan（checkout 时 subscription_data[metadata][plan]）。只认本项目自己的方案名，
+  // 其他产品的订阅没有该 metadata，仍按 unknown_price 忽略
+  const pricePlan = planForPrice(sub.items?.data?.[0]?.price?.id);
+  const metaPlan = BILLING_PLANS[sub.metadata?.plan] ? sub.metadata.plan : null;
+  const tier = BILLING_PLANS[pricePlan || metaPlan]?.tier;
   const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id || null;
   if (!tier) return { handled: false, reason: 'unknown_price' };
   const userId = await resolveUserId(sub.metadata?.user_id || obj.client_reference_id,
@@ -283,7 +294,7 @@ export async function stripeWebhookHandler(req, res) {
 }
 
 // POST /api/billing/checkout {plan} — 登录用户创建订阅结算会话，返回 Stripe 托管支付页 URL
-router.post('/checkout', requireAuth, asyncRoute(async (req, res) => {
+router.post('/checkout', requireAuth, ipRateLimit({ max: 10, keyFn: req => `u:${req.user.id}` }), asyncRoute(async (req, res) => {
   const planKey = req.body?.plan;
   const plan = BILLING_PLANS[planKey];
   if (!plan) return res.status(400).json({ error: 'unknown_plan', plans: Object.keys(BILLING_PLANS) });
@@ -320,7 +331,7 @@ router.post('/checkout', requireAuth, asyncRoute(async (req, res) => {
 }));
 
 // POST /api/billing/portal — 客户自助门户（取消订阅、看发票、改付款方式），返回 Stripe 托管页 URL
-router.post('/portal', ipRateLimit({ max: 10 }), requireAuth, asyncRoute(async (req, res) => {
+router.post('/portal', requireAuth, ipRateLimit({ max: 10, keyFn: req => `u:${req.user.id}` }), asyncRoute(async (req, res) => {
   if (!process.env.STRIPE_SECRET_KEY) return res.status(503).json({ error: 'billing_not_configured' });
   const user = await getUserById(req.user.id);
   if (!isSubscriptionActive(user) || !TIER_RANK[user.subscription_tier]) return res.status(403).json({ error: 'no_active_subscription' });
@@ -336,29 +347,78 @@ router.post('/portal', ipRateLimit({ max: 10 }), requireAuth, asyncRoute(async (
   }
 }));
 
-// GET /api/billing/key — 我的 API key：平时只给前缀；刚签发 30 分钟内附完整 key（付款成功页用）
+// 名下的 Stripe key / Free key（Free 为定价页 Free 档 250 次/日，登记用户可自助领取一把）
+const isStripeNamed = k => String(k.name || '').startsWith('Stripe ');
+const isFreeNamed = k => k.name === 'Free' && k.tier === 'free';
+
+// GET /api/billing/key — 我的 API key：平时只给前缀；刚签发 30 分钟内附完整 key（付款成功页 / 领取后）
 router.get('/key', requireAuth, asyncRoute(async (req, res) => {
-  const own = (await listApiKeys()).find(k => isStripeKey(k, req.user.id)); // 按 id 倒序，取最新
+  const keys = await listApiKeys(); // 按 id 倒序
+  const own = keys.find(k => isStripeKey(k, req.user.id)) || keys.find(k => k.user_id === req.user.id && !k.disabled && isFreeNamed(k));
   const fresh = freshKeys.get(req.user.id);
   const key = own && fresh && Date.now() - fresh.at < FRESH_KEY_MS ? fresh.key : null;
   res.set('Cache-Control', 'no-store');
   res.json({ prefix: own?.key || null, tier: own?.tier || null, key });
 }));
 
-// POST /api/billing/key/reset — 作废旧 key，换一把新的（仅有效订阅；只动 Stripe 签发的 key）
-router.post('/key/reset', ipRateLimit({ max: 5 }), requireAuth, asyncRoute(async (req, res) => {
+// POST /api/billing/free-key — Free 档 API key 自助领取（一人一把；已有则原样返回前缀）
+router.post('/free-key', requireAuth, ipRateLimit({ max: 5, keyFn: req => `u:${req.user.id}` }), asyncRoute(async (req, res) => {
   const user = await getUserById(req.user.id);
-  if (!isSubscriptionActive(user) || !TIER_RANK[user.subscription_tier]) return res.status(403).json({ error: 'no_active_subscription' });
-  // 132号：先作废旧 Stripe key 再签发新 key。原顺序是「先建新 key 再按旧列表逐个禁用」，
-  // 两个并发重置各自只看到同一份旧列表，各自的新 key 都不在对方列表里 → 两把同时有效
-  const old = (await listApiKeys()).filter(k => isStripeKey(k, user.id));
-  for (const k of old) await setApiKeyDisabled(k.id, true);
+  if (!user) return res.status(404).json({ error: 'user not found' });
+  if (isSubscriptionActive(user) && TIER_RANK[user.subscription_tier]) {
+    return res.status(409).json({ error: 'already_subscribed', tier: user.subscription_tier });
+  }
+  const keys = await listApiKeys();
+  const existing = keys.find(k => k.user_id === user.id && isFreeNamed(k));
+  if (existing && !existing.disabled) {
+    const fresh = freshKeys.get(user.id);
+    res.set('Cache-Control', 'no-store');
+    return res.json({ prefix: existing.key, tier: 'free', key: fresh && Date.now() - fresh.at < FRESH_KEY_MS ? fresh.key : null });
+  }
+  // 管理员禁用过的 Free key 不自动补发
+  if (existing?.disabled) return res.status(403).json({ error: 'key_disabled' });
   const key = 'sk_ss_' + crypto.randomBytes(24).toString('hex');
-  await createApiKey(key, `Stripe ${user.subscription_tier}`, user.subscription_tier, user.id);
+  await createApiKey(key, 'Free', 'free', user.id);
   invalidateKeyCache();
   rememberKey(user.id, key);
   res.set('Cache-Control', 'no-store');
-  res.json({ prefix: `${key.slice(0, 12)}…`, tier: user.subscription_tier, key });
+  res.json({ prefix: `${key.slice(0, 12)}…`, tier: 'free', key });
+}));
+
+// 同一用户的 key 重置串行化（132号注释声称已修并发，实际先读列表再禁用仍会留下两把有效新 key）
+const resetQueues = new Map();
+function withUserLock(userId, fn) {
+  const prev = resetQueues.get(userId) || Promise.resolve();
+  const run = prev.then(fn, fn);
+  const tail = run.catch(() => {});
+  resetQueues.set(userId, tail);
+  tail.then(() => { if (resetQueues.get(userId) === tail) resetQueues.delete(userId); });
+  return run;
+}
+
+// POST /api/billing/key/reset — 作废旧 key，换一把新的（付费订阅或已领 Free key 可用）
+router.post('/key/reset', requireAuth, ipRateLimit({ max: 5, keyFn: req => `u:${req.user.id}` }), asyncRoute(async (req, res) => {
+  const result = await withUserLock(req.user.id, async () => {
+    const user = await getUserById(req.user.id);
+    const paid = isSubscriptionActive(user) && TIER_RANK[user.subscription_tier];
+    const keys = await listApiKeys();
+    const match = paid ? (k => k.user_id === user.id && isStripeNamed(k)) : (k => k.user_id === user.id && isFreeNamed(k));
+    const all = keys.filter(match);
+    const old = all.filter(k => !k.disabled);
+    if (!paid && !all.length) return { status: 403, body: { error: 'no_active_subscription' } };
+    if (!old.length && all.length) return { status: 403, body: { error: 'key_disabled', message: 'API key was disabled by an administrator' } };
+    for (const k of old) await setApiKeyDisabled(k.id, true);
+    const tier = paid ? user.subscription_tier : 'free';
+    const name = paid ? `Stripe ${tier}` : 'Free';
+    const key = 'sk_ss_' + crypto.randomBytes(24).toString('hex');
+    await createApiKey(key, name, tier, user.id);
+    invalidateKeyCache();
+    rememberKey(user.id, key);
+    return { status: 200, key, tier };
+  });
+  if (result.status !== 200) return res.status(result.status).json(result.body);
+  res.set('Cache-Control', 'no-store');
+  res.json({ prefix: `${result.key.slice(0, 12)}…`, tier: result.tier, key: result.key });
 }));
 
 export default router;

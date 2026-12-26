@@ -49,7 +49,7 @@
 
 | 通道 | 位置 | 说明 |
 |---|---|---|
-| **开放 REST API** | `/v1/*`（[OpenAPI 规范](backend/openapi.yaml)，线上自发现 `GET /v1/openapi.yaml`） | `X-API-Key` 鉴权（RapidAPI 渠道走网关代理密钥）；免key试用 25次/日/IP，free 250/日，Pro 10,000/日，Builder 50,000/日，Enterprise 100,000/日，RapidAPI 20,000/日（付费档与订阅有效期挂钩，到期自动按 free 计）；free/keyless 只能取最近 30 天历史，付费档 365 天；`/pricing` 支持 Stripe 订阅（付款后 webhook 自动开通并发 key），也可由管理后台手工签发 |
+| **开放 REST API** | `/v1/*`（[OpenAPI 规范](backend/openapi.yaml)，线上自发现 `GET /v1/openapi.yaml`） | `X-API-Key` 鉴权（RapidAPI 渠道由网关识别订阅套餐：BASIC 25 次/日、PRO 20,000 次/日）；免key试用 25次/日/IP，free 250/日，Pro 10,000/日，Builder 50,000/日，Enterprise 100,000/日，RapidAPI 20,000/日（付费档与订阅有效期挂钩，到期自动按 free 计）；free/keyless 只能取最近 30 天历史，付费档 365 天；`/pricing` 支持 Stripe 订阅（付款后 webhook 自动开通并发 key），也可由管理后台手工签发 |
 | **MCP Server** | [`mcp/`](mcp/) | Claude Desktop/Cursor 等一行配置接入，8个工具（当前信号/历史/产业链/个股/回测/日报/研究笔记/ask_company） |
 | **Claude Skill** | [`skills/stock-sentinel/`](skills/stock-sentinel/SKILL.md) | 教 AI 正确理解四维框架与解读规范 |
 | **AI 日报** | `/v1/daily-report` | 每日 cron 后 LLM 自动生成中英双语信号解读（OpenRouter 或本机 Claude 网关，可配 `AI_REPORT_MODEL`） |
@@ -67,7 +67,7 @@
 
 | 档位 | 价格 | 每日 API 配额 | 历史 | 研究问答/日 | 其他 |
 |---|---|---|---|---|---|
-| Free（无 key / free key） | $0 | 25（无 key）/ 250 | 30 天 | 5（需 free key） | 1 个自选股 |
+| Free（无 key / free key） | $0 | 25（无 key）/ 250 | 30 天 | 5（需 free key） | 1 个自选股；free key 在定价页注册后自助领取 |
 | Pro | $9/月 或 $79/年 | 10,000 | 365 天 | 50 | 无限自选股 |
 | Builder | $29/月 | 50,000 | 365 天 | 200 | Webhook（规划中） |
 | Enterprise | $999/年 | 100,000 | 365 天 | 500 | 数据再分发许可（另议）、SLA |
@@ -93,7 +93,7 @@ curl -H "X-API-Key: sk_ss_..." "https://api.stocksentinel.org/v1/signal/history?
 每条陈述都附 SEC 原文链接、字符区间和逐字引文，生成后由程序逐条核对；核对不通过的陈述标记为"待人工核对"，不会被悄悄保留。研究笔记**不参与**进攻/防守信号判定。
 
 - **网站**：[`/research`](https://stocksentinel.org/research)，公开只读，点数字可跳到原文出处
-- **开放 API**：`GET /v1/research/notes/{ticker}/{quarter}`、`POST /v1/research/ask`（问答需要 API key；每日额度 free 5 次、Pro 50、RapidAPI 50、Builder 200、Enterprise 500）
+- **开放 API**：`GET /v1/research/notes/{ticker}/{quarter}`、`POST /v1/research/ask`（问答需要 API key；每日额度 free 5 次、Pro 50、RapidAPI PRO 50（BASIC 免费档不含问答）、Builder 200、Enterprise 500）
 - **MCP**：`get_research_note`、`ask_company`
 - **评估**：`npm run eval:research`。160 个 XBRL 金标事实上，Claude 与 Grok 数值准确率 100%；AI 盲评有用性分别为 4.59 / 4.06（5 分制）
 - **文档**：架构、评估方法、已知局限与成本见 [docs/research-agent.md](docs/research-agent.md)；演示脚本见 [docs/research-agent-demo-script.md](docs/research-agent-demo-script.md)

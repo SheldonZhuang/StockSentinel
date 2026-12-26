@@ -5,7 +5,7 @@
 
 ---
 
-## 第一步：发布 MCP 包到 npm ✅ 已完成（v1.0.3）
+## 第一步：发布 MCP 包到 npm ✅ 已完成（npm 当前最新 v1.1.2；仓库已升 v1.1.3，待发布）
 
 包名 `stock-sentinel-mcp` 已确认未被占用。
 
@@ -45,7 +45,7 @@
 
 ### 3a. 官方 MCP Registry ✅ 已完成（2026-07-15）
 
-已发布：`io.github.SheldonZhuang/stock-sentinel` v1.0.3，registry.modelcontextprotocol.io 可搜索。
+已发布：`io.github.SheldonZhuang/stock-sentinel`，registry.modelcontextprotocol.io 可搜索（截至 v1.1.1；v1.1.2 发到 npm 后尚未重新发布到 Registry，需要时 `mcp-publisher publish`）。
 （原"官方社区列表 README PR"模式已被官方废弃，Registry 是其正式替代。）
 以后更新版本：改代码 → package.json 与 server.json 版本号同步+1 → npm publish →
 `mcp-publisher login github && mcp-publisher publish`
@@ -53,7 +53,7 @@
 ### 3a-2. Smithery（第三方MCP目录，可选加分项）✅ 已收录且描述已自新（2026-08-16）
 
 时间线：08-16 上午实测 /servers/stock-sentinel-mcp 404 判"未自动聚合"；同日下午复查已收录于
-/servers/sdzhuang/stock-sentinel-mcp（82/100，6工具），且 Overview 已自动聚合 npm 最新描述
+/servers/sdzhuang/stock-sentinel-mcp（82/100；收录时 6 工具，现 MCP 已是 8 工具，描述替换见 listing-materials.md ①），且 Overview 已自动聚合 npm 最新描述
 （无 SMH-SPY 旧文案）——聚合有延迟但会到，无需手动提交
 
 ### 3b. RapidAPI（API 市场，自带计费系统！）✅ 已上架公开（2026-08-16）
@@ -127,7 +127,7 @@
 4. ⏸ **GPT Store**（3c，暂缓——需 ChatGPT Plus 账号，用户拍板等有 Plus 再做）：
    全字段粘贴材料见 [listing-materials.md](listing-materials.md) ③；
    公开发布必填的隐私政策页已上线：`https://stocksentinel.org/privacy.html`（另有 `/terms.html` 服务条款）
-5. ✅ **Smithery 已收录且描述已自新**：https://smithery.ai/servers/sdzhuang/stock-sentinel-mcp（82/100，6工具齐全）；
+5. ✅ **Smithery 已收录且描述已自新**：https://smithery.ai/servers/sdzhuang/stock-sentinel-mcp（82/100；收录时 6 工具，现为 8 工具，目录描述待更新为 listing-materials.md ①）；
    2026-08-16 实测 Overview 已自动聚合为新框架文案，全页无 SMH-SPY 旧字样——无需手动替换
 
 ---

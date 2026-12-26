@@ -134,3 +134,46 @@ describe('客户自助门户与结账复用客户（2026-12-26）', () => {
     expect(calls[0].body.customer_email).toBeUndefined();
   });
 });
+
+describe('Free key 自助领取、并发重置与管理员禁用（134号）', () => {
+  it('登录用户可自助领取一把 Free key（250/日），重复领取返回同一把；付费用户 409', async () => {
+    const u = await makeUser();
+    const r1 = await request(app).post('/api/billing/free-key').set('Authorization', u.auth);
+    expect(r1.status).toBe(200);
+    expect(r1.body.tier).toBe('free');
+    expect(r1.body.key).toMatch(/^sk_ss_/);
+    expect(await limitOf({ 'X-API-Key': r1.body.key })).toBe('250');
+    const r2 = await request(app).post('/api/billing/free-key').set('Authorization', u.auth);
+    expect(r2.body.prefix).toBe(r1.body.prefix);
+    expect(r2.body.key).toBe(r1.body.key);
+    const got = await request(app).get('/api/billing/key').set('Authorization', u.auth);
+    expect([got.body.tier, got.body.prefix]).toEqual(['free', r1.body.prefix]);
+    // 已领 Free key 的用户可以重置
+    const rs = await request(app).post('/api/billing/key/reset').set('Authorization', u.auth);
+    expect(rs.status).toBe(200);
+    expect(rs.body.key).not.toBe(r1.body.key);
+    expect((await request(app).get('/v1/x').set('X-API-Key', r1.body.key)).status).toBe(401);
+    const paid = await makeUser('pro');
+    expect((await request(app).post('/api/billing/free-key').set('Authorization', paid.auth)).status).toBe(409);
+  });
+  it('并发重置同一用户只留下一把有效 Stripe key', async () => {
+    const u = await makeUser('pro');
+    const rs = await Promise.all([1, 2, 3].map(() => request(app).post('/api/billing/key/reset').set('Authorization', u.auth)));
+    const keys = rs.map(r => r.body.key);
+    expect(new Set(keys).size).toBe(3);
+    const valid = [];
+    for (const k of keys) if ((await limitOf({ 'X-API-Key': k })) === '10000') valid.push(k);
+    expect(valid).toHaveLength(1);
+  });
+  it('管理员禁用的 key 不会被重置绕过', async () => {
+    const u = await makeUser('pro');
+    const k = (await request(app).post('/api/billing/key/reset').set('Authorization', u.auth)).body.key;
+    const mine = (await storage.listApiKeys()).filter(x => x.user_id === u.id);
+    await storage.setApiKeyDisabled(mine[0].id, true);
+    const pub = await import('../api/public.js');
+    pub.invalidateKeyCache();
+    expect((await request(app).get('/v1/x').set('X-API-Key', k)).status).toBe(401);
+    const r = await request(app).post('/api/billing/key/reset').set('Authorization', u.auth);
+    expect([r.status, r.body.error]).toEqual([403, 'key_disabled']);
+  });
+});

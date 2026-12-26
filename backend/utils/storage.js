@@ -696,7 +696,7 @@ export async function listUsersWithStats({ search = '', limit = 50, offset = 0 }
   const totalRow = get(`SELECT COUNT(*) AS n FROM users u ${where}`, params);
   const users = all(`
     SELECT u.id, u.email, u.created_at, u.is_subscribed, u.subscription_expires_at,
-           u.disabled, u.email_alerts,
+           u.subscription_tier, u.disabled, u.email_alerts,
            (SELECT COUNT(*) FROM api_keys k WHERE k.user_id = u.id) AS key_count
     FROM users u ${where}
     ORDER BY u.id DESC LIMIT ? OFFSET ?

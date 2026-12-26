@@ -188,3 +188,23 @@ describe('升级后旧订阅不再续费（客户门户 2026-12-26）', () => {
     expect(stripe).not.toHaveBeenCalledWith('POST', expect.anything(), expect.anything());
   });
 });
+
+describe('134号：改价后老订阅识别与管理员禁用保护', () => {
+  it('价格 ID 不认识但 metadata.plan 是本项目方案 → 仍识别档位', async () => {
+    const sub = subOf('other', 'active', now() + 30 * DAY, { metadata: { user_id: '7', plan: 'pro_yearly' } });
+    const deps = makeDeps(sub);
+    expect(await handleStripeEvent(invoiceEvt, deps)).toMatchObject({ handled: true, tier: 'pro' });
+  });
+  it('只有被管理员禁用的 Stripe key → 不自动补发新 key', async () => {
+    const disabledKey = { id: 1, name: 'Stripe pro', user_id: 7, tier: 'pro', disabled: 1 };
+    const deps = makeDeps(subOf('pro_monthly', 'active', now() + 30 * DAY), { listApiKeys: vi.fn(async () => [disabledKey]) });
+    expect(await handleStripeEvent(invoiceEvt, deps)).toMatchObject({ keyIssued: false });
+    expect(deps.createApiKey).not.toHaveBeenCalled();
+  });
+  it('已有同档手工 key 的付费用户仍会签发 Stripe key（付款成功页与邮件需要）', async () => {
+    const manual = { id: 1, name: 'manual', user_id: 7, tier: 'pro', disabled: 0 };
+    const deps = makeDeps(subOf('pro_monthly', 'active', now() + 30 * DAY), { listApiKeys: vi.fn(async () => [manual]) });
+    expect(await handleStripeEvent(invoiceEvt, deps)).toMatchObject({ keyIssued: true });
+    expect(deps.createApiKey).toHaveBeenCalledTimes(1);
+  });
+});

@@ -176,6 +176,7 @@ async function loadWatchlist() {
 function describeError(e) {
   if (e?.status === 401) return i18n.global.t('error.sessionExpired');
   if (e?.status === 429) return i18n.global.t('error.tooMany');
+  if (e?.code === 'watchlist_limit') return i18n.global.t('error.watchlistLimit', { n: e.limit ?? 1 });
   return e?.message || String(e);
 }
 

@@ -62,9 +62,9 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAuth && !auth.user.value) return '/login';
   if (to.meta.requiresAdmin && !auth.isAdmin.value) return '/';
   if (to.path === '/login' && auth.user.value) {
-    // 已登录访问 /login?redirect=... 时回到原目标（仅站内路径），而不是一律回首页
+    // 已登录访问 /login?redirect=... 时回到原目标（仅站内路径，且不能再指回 /login 自身，否则循环重定向）
     const r = to.query.redirect;
-    return typeof r === 'string' && /^\/(?![/\\])/.test(r) ? r : '/';
+    return typeof r === 'string' && /^\/(?![/\\])/.test(r) && !/^\/login(?:[/?#]|$)/.test(r) ? r : '/';
   }
 });
 

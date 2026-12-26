@@ -268,6 +268,7 @@ app.get('/api/user/me', requireAuth, asyncRoute(async (req, res) => {
     email: req.user.email,
     isAdmin,
     emailAlerts: !!user?.email_alerts,
+    hasStripeCustomer: !!user?.stripe_customer_id,
     subscription: {
       active: isSubscriptionActive(user),
       subscribed: !!user?.is_subscribed,
@@ -708,7 +709,7 @@ async function runDailyUpdateInner() {
     const subscribers = await getAlertSubscribers();
     if (subscribers.length > 0) {
       console.log(`[cron] ${changes.length} alert-worthy change(s), alerting ${subscribers.length} users`);
-      await sendSignalAlert(subscribers, {
+      const alertRes = await sendSignalAlert(subscribers, {
         finalSignal,
         changes,
         details: {
@@ -725,6 +726,14 @@ async function runDailyUpdateInner() {
           sahmValue: macroData.sahmValue,
         },
       });
+      // 示警邮件失败不能只留在日志里（审查 134 号）：Resend 故障时全体订阅者收不到转防守提醒
+      if (alertRes?.failed > 0) {
+        await sendOpsAlert(process.env.ADMIN_EMAIL, {
+          stage: '信号示警邮件发送失败',
+          error: `${alertRes.failed}/${subscribers.length} 封未发出（已重试 3 次）；档位变化：${changes.map(c => c.kind || c.type || '').join(', ')}`,
+          ...(await snapshotStatus()),
+        }).catch(() => {});
+      }
     }
   }
 
@@ -872,7 +881,14 @@ if (FED_REFRESH_ENABLED) {
       .then(r => {
         if (r?.updated) console.log(`[event-refresh:${tag}] snapshot updated:`, JSON.stringify(r));
       })
-      .catch(err => console.warn(`[event-refresh:${tag}] failed (non-fatal, 21:00 cron will cover):`, err.message));
+      .catch(err => {
+        console.warn(`[event-refresh:${tag}] failed (non-fatal, 21:00 cron will cover):`, err.message);
+        // 决议日/发布日即时刷新静默失效时通知管理员（非致命，21:00 会兜底）
+        sendOpsAlert(process.env.ADMIN_EMAIL, {
+          stage: `事件刷新失败（${tag}）`,
+          error: err?.message || String(err),
+        }).catch(() => {});
+      });
   };
   for (const [minute, hour, tag] of [[35, 8, 'morning'], [5, 10, 'late-morning']]) {
     cron.schedule(`${minute} ${hour} * * *`, () => eventSweep(tag), { timezone: 'America/New_York' });

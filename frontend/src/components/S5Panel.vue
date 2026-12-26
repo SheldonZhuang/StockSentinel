@@ -32,7 +32,7 @@
         <span v-else-if="data.capeLayer.active" class="cape-active">{{ $t('s5.capeActive', { cape: capeFmt, pct: capePctFmt }) }}</span>
         <span v-else class="cape-inactive">{{ $t('s5.capeInactive', { pct: capePctFmt }) }}</span>
       </div>
-      <div v-if="data.spxAboveSma10 !== null" class="status-row">
+      <div v-if="data.spxAboveSma10 != null" class="status-row">
         <span :class="data.spxAboveSma10 ? 'trend-up' : 'trend-down'">
           {{ data.spxAboveSma10 ? $t('s5.trendAbove') : $t('s5.trendBelow') }}
         </span>
@@ -58,13 +58,13 @@
     <!-- 回测速览 -->
     <div class="s5-block">
       <h4>{{ $t('s5.playbookTitle') }}</h4>
-      <div class="pb-grid">
+      <div v-if="data.playbook" class="pb-grid">
         <div class="pb-cell">
-          <div class="pb-num">{{ data.playbook.xirrPct.toFixed(1) }}%</div>
+          <div class="pb-num">{{ Number(data.playbook.xirrPct ?? 0).toFixed(1) }}%</div>
           <div class="pb-label">{{ $t('s5.xirr') }}</div>
         </div>
         <div class="pb-cell">
-          <div class="pb-num">{{ data.playbook.maxUnderwaterPct.toFixed(1) }}%</div>
+          <div class="pb-num">{{ Number(data.playbook.maxUnderwaterPct ?? 0).toFixed(1) }}%</div>
           <div class="pb-label">{{ $t('s5.maxUnderwater') }}</div>
         </div>
         <div class="pb-cell">

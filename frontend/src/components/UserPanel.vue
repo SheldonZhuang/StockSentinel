@@ -67,6 +67,14 @@
                 <div class="edit-form">
                   <label>{{ $t('admin.users.subscriptionExpires') }}</label>
                   <input type="datetime-local" v-model="editExpiresAt" class="input" />
+                  <label>{{ $t('admin.users.tierPlan') }}</label>
+                  <select v-model="editTier" class="input">
+                    <option value="">{{ $t('admin.users.tierAuto') }}</option>
+                    <option value="free">free</option>
+                    <option value="pro">pro</option>
+                    <option value="builder">builder</option>
+                    <option value="enterprise">enterprise</option>
+                  </select>
                   <label class="checkbox-label">
                     <input type="checkbox" v-model="editSubscribed" /> {{ $t('admin.users.isSubscribed') }}
                   </label>
@@ -268,12 +276,15 @@ async function toggleDisabled(u) {
 const editId = ref(null);
 const editExpiresAt = ref('');
 const editSubscribed = ref(false);
+const editTier = ref('');
 const editMsg = ref('');
 
 function openEdit(u) {
   editId.value = editId.value === u.id ? null : u.id;
   editMsg.value = '';
   editSubscribed.value = !!u.is_subscribed;
+  // 档位为空 = 不改库值（NULL 的历史订阅用户按 pro 兜底）；选 free 可显式降为免费档
+  editTier.value = u.subscription_tier || '';
   // 时区往返闭合（125号审查#3）：库值是 UTC 墙钟，datetime-local 显示/回收的是本地墙钟。
   // 旧写法 toISOString().slice(0,16) 填入的是 UTC 墙钟 → 保存时被 toUtcIso 再按本地转 UTC，
   // 每次保存漂移一个时区偏移（UTC+8 实测 -8h）。先减 getTimezoneOffset 得本地墙钟再截串
@@ -297,6 +308,7 @@ async function saveEdit(u) {
     await api.adminUpdateUser(u.id, {
       subscribed: editSubscribed.value,
       subscriptionExpiresAt: toUtcIso(editExpiresAt.value),
+      ...(editTier.value ? { subscriptionTier: editTier.value } : {}),
     });
     editMsg.value = t('admin.savedMsg');
     editId.value = null;

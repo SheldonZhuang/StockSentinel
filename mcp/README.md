@@ -9,7 +9,7 @@
 | 工具 | 说明 |
 |---|---|
 | `get_current_signal` | 当前四档信号（进攻/观望/减仓观望/全面防守）+ 四维状态 + 全部参考指标 |
-| `get_signal_history` | 信号历史存档（公开 track record，最多365天） |
+| `get_signal_history` | 信号历史存档（公开 track record，最多365天；无 key 与 free key 限最近30天） |
 | `get_ai_chain` | AI产业链七环节资金流向排名 + 卡点 + 泡沫监测 |
 | `get_stock_percentile` | 个股/ETF 价格百分位 + 真实 P/E、P/S（SEC EDGAR 口径） |
 | `get_backtest_summary` | 26年回测结论（6场危机捕获 + 8段牛市捕获率 + 策略vs买入持有） |
@@ -41,7 +41,7 @@
 ## 额度
 
 - 无 key：每日 25 次/IP（试用）
-- free key：每日 250 次
+- free key：每日 250 次（注册用户可在定价页自助领取）
 - Pro 10,000 次/日（$9/月 或 $79/年）；Builder 50,000 次/日（$29/月）；Enterprise 100,000 次/日（$999/年）；RapidAPI 20,000 次/日（$19.99/月）
 - `get_signal_history`：无 key 与 free key 最多返回最近 30 天；Pro 及以上最多 365 天
 - 订阅与 key 自助获取：https://stocksentinel.org/pricing

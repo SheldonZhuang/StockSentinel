@@ -16,8 +16,11 @@ async function request(path, options = {}) {
   // 网关 502/504 等场景返回 HTML，res.json() 会抛难懂的 SyntaxError，先兜住
   const data = await res.json().catch(() => PARSE_FAIL);
   if (!res.ok) {
-    const err = new Error((data !== PARSE_FAIL && data?.error) || `HTTP ${res.status}`);
+    // 保留后端错误码（data.error）供界面映射本地化文案；message 优先用后端可读说明
+    const err = new Error((data !== PARSE_FAIL && (data?.message || data?.error)) || `HTTP ${res.status}`);
     err.status = res.status; // 让调用方能区分 401（token失效）与网络/服务端故障
+    err.code = data !== PARSE_FAIL ? data?.error : undefined;
+    err.limit = data !== PARSE_FAIL ? data?.limit : undefined;
     if (res.status === 401 && token) {
       // 登录态在使用中过期：通知 auth store 清 token（避免界面仍显示已登录、操作静默失败）
       window.dispatchEvent(new CustomEvent('auth-expired'));
@@ -93,6 +96,7 @@ export const api = {
   // Billing（2026-12-25 Stripe 订阅）
   billingCheckout: (plan) => request('/billing/checkout', { method: 'POST', body: JSON.stringify({ plan }) }),
   getMyApiKey: () => request('/billing/key'),
+  claimFreeKey: () => request('/billing/free-key', { method: 'POST' }),
   resetMyApiKey: () => request('/billing/key/reset', { method: 'POST' }),
   billingPortal: () => request('/billing/portal', { method: 'POST' }),
   // Track Record 更正留痕

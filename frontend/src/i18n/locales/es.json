@@ -277,7 +277,9 @@
       "lastNDays": "Últimos {n} d",
       "allChannels": "Todos los canales",
       "endpointStats": "Popularidad de funciones (global)",
-      "endpointStatsHint": "Llamadas y usuarios únicos por endpoint (incluye tráfico anónimo y por clave API) — dónde más le necesitan los usuarios"
+      "endpointStatsHint": "Llamadas y usuarios únicos por endpoint (incluye tráfico anónimo y por clave API) — dónde más le necesitan los usuarios",
+      "tierPlan": "Nivel de suscripción",
+      "tierAuto": "(sin definir — valor por defecto)"
     },
     "research": {
       "title": "Captura de documentos de investigación",
@@ -336,7 +338,8 @@
     "accountDisabled": "Esta cuenta está desactivada.",
     "emailTaken": "Este correo ya está registrado. Inicia sesión.",
     "emailReserved": "Este correo no se puede registrar.",
-    "passwordShort": "La contraseña debe tener al menos 8 caracteres."
+    "passwordShort": "La contraseña debe tener al menos 8 caracteres.",
+    "watchlistLimit": "El plan Free permite {n} valor en la lista de seguimiento; pasa a Pro para tenerlos ilimitados"
   },
   "aiChain": {
     "title": "Flujo de Capital de la Cadena IA",
@@ -371,7 +374,8 @@
     "guidanceFy": "Guía anual:",
     "guidanceFwd": "Más allá:",
     "watchCapex": "Vigilancia: {name} CapEx {qtr} trimestre ${bn} mil M$ (interanual {yoy}), en el año ${ytdBn} mil M$ ({ytdYoy})",
-    "watchCapexHint": "Lista de vigilancia: solo informativo; no se suma al total de los cuatro hyperscalers ni interviene en el juicio (añadido 2026-10-30). Fuente: SEC EDGAR 10-Q, estado de flujos (compras de PP&E). Cotiza desde hace menos de dos años, aún sin variación TTM. Se reevaluará su inclusión cuando su escala se acerque a la de alguno de los cuatro."
+    "watchCapexHint": "Lista de vigilancia: solo informativo; no se suma al total de los cuatro hyperscalers ni interviene en el juicio (añadido 2026-10-30). Fuente: SEC EDGAR 10-Q, estado de flujos (compras de PP&E). Cotiza desde hace menos de dos años, aún sin variación TTM. Se reevaluará su inclusión cuando su escala se acerque a la de alguno de los cuatro.",
+    "modelUsageSource": "Fuente: OpenRouter (openrouter.ai/rankings), a fecha de {date}"
   },
   "recessionLock": {
     "banner": "Bloqueo de Defensa Activo",
@@ -567,6 +571,7 @@
     "error": "No se pudo crear la sesión de pago. Inténtalo más tarde.",
     "note": "Al vencer, la cuota pasa automáticamente a Free; renovar la restaura. La clave nunca se desactiva.",
     "pageTitle": "Precios — Stock Sentinel",
-    "keySlow": "Pago recibido, pero la activación aún se está procesando. Recarga esta página en unos instantes; si el nuevo plan o la clave siguen sin aparecer tras unos minutos, escribe a hello@sheldontek.com."
+    "keySlow": "Pago recibido, pero la activación aún se está procesando. Recarga esta página en unos instantes; si el nuevo plan o la clave siguen sin aparecer tras unos minutos, escribe a hello@sheldontek.com.",
+    "getFreeKey": "Obtener clave free (250/día)"
   }
 }

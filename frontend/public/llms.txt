@@ -34,6 +34,7 @@ confirmation window; upgrades to defense are immediate.
 - /backtest/summary — 26-year backtest headline numbers
 - /daily-report — LLM-generated bilingual (zh/en) daily interpretation
 - /research/notes — companies and fiscal quarters that have a research note (AI supply chain: MSFT GOOGL AMZN META NVDA AMD AVGO TSM)
+- /research/notes/{ticker} — latest-quarter research note for a company
 - /research/notes/{ticker}/{quarter} — structured quarterly research note from SEC filings; every claim cites its source (XBRL field, or SEC URL + char range + verbatim quote); guidance verdicts are computed, not generated
 - POST /research/ask {ticker, question} — company Q&A answered only from that company's filings, every sentence cited; unverifiable sentences are dropped (API key required; free 5/day)
 - MCP tools for the same: get_research_note, ask_company
@@ -41,9 +42,9 @@ confirmation window; upgrades to defense are immediate.
 Rate limits (requests/day): keyless 25/IP; free key 250; Pro 10,000 ($9/mo or $79/yr); Builder 50,000 ($29/mo);
 Enterprise 100,000 ($999/yr); RapidAPI 20,000 ($19.99/mo, billed through RapidAPI). Subscribe and get a key
 self-serve at https://stocksentinel.org/pricing (Stripe; paid quotas are tied to subscription validity).
-Research Q&A (POST /research/ask) daily limits: free key 5; Pro 50; RapidAPI 50; Builder 200; Enterprise 500.
+Research Q&A (POST /research/ask) daily limits: free key 5; Pro 50; RapidAPI PRO 50 (RapidAPI BASIC free plan: not included); Builder 200; Enterprise 500.
 Signal history depth: keyless and free keys get the most recent 30 days; paid plans (Pro and above) get 365 days.
-The full public archive on the website (/track-record) is not limited.
+The public archive on the website (/track-record) and the history endpoint both cover at most the latest 365 days.
 
 ## Humans
 
