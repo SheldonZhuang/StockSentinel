@@ -10,7 +10,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 
-const API_URL = (process.env.STOCKSENTINEL_API_URL || 'https://api.stocksentinel.sheldontek.com').replace(/\/$/, '');
+const API_URL = (process.env.STOCKSENTINEL_API_URL || 'https://api.stocksentinel.org').replace(/\/$/, '');
 const API_KEY = process.env.STOCKSENTINEL_API_KEY || '';
 
 async function callApi(path) {
@@ -28,7 +28,7 @@ const asText = body => ({ content: [{ type: 'text', text: body }] });
 
 const server = new McpServer({
   name: 'stock-sentinel',
-  version: '1.1.1', // 与 backend/api/mcp.js 保持同版（1.1.0：新增研究笔记 / ask_company；1.1.1：get_signal_history 说明免费档 30 天上限）
+  version: '1.1.2', // 与 backend/api/mcp.js 保持同版（1.1.0：新增研究笔记 / ask_company；1.1.1：get_signal_history 说明免费档 30 天上限；1.1.2：默认 API 地址改为 api.stocksentinel.org）
 });
 
 server.tool(

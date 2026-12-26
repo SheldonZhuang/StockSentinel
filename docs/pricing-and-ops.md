@@ -71,15 +71,18 @@
    按订阅者分别计数。未配置时所有 RapidAPI 请求仍按 IP 走 25 次/日。
    2026-12-26 后台已改价：PRO $19.99/月 20,000 次/日，ULTRA 已隐藏。
 
-## 域名（2026-12-26 起）
+## 域名（2026-12-26 晚起主域名：stocksentinel.org）
 
-- 网站：`https://stocksentinel.sheldontek.com`（Vercel 项目 `stock-sentinel`；Cloudflare DNS：CNAME `stocksentinel` → `cname.vercel-dns.com`，DNS only；另有 TXT `_vercel.sheldontek.com` 验证记录）
-- API：`https://api.stocksentinel.sheldontek.com`（Railway 服务 StockSentinel；Cloudflare DNS：CNAME `api.stocksentinel` → `stocksentinel-production-55ed.up.railway.app`，DNS only；TXT `_railway-verify.api.stocksentinel` 验证记录）
-- 旧地址 `stock-sentinel-eight.vercel.app` 与 `stocksentinel-production-55ed.up.railway.app` 仍可用（CORS 白名单保留旧站域名）。
-- 收发邮件不变：发信 `Stock Sentinel <noreply@sheldontek.com>`（Resend 验证的 `sheldontek.com`），收信/回复 `hello@sheldontek.com`（Google MX）。新子域不需要额外验证；若将来用独立域名发信，需在 Resend 重新验证该域。
-- Railway 变量：`FRONTEND_URL=https://stocksentinel.sheldontek.com`、`BACKEND_PUBLIC_URL=https://api.stocksentinel.sheldontek.com`。
-- Stripe：门户配置 `default_return_url` 与 webhook 地址已切到新域名（`we_1UqgeILa19afLT3b19FKYzFN`）。
-- 注意：`frontend/vercel.json` 的 `/api/*` 重写仍指向 Railway 原域名（内部转发，浏览器不可见）。
+- 域名：`stocksentinel.org` 在 Cloudflare Registrar 注册（2026-12-26，首年 $8.50，续费 $11.20/年，自动续费开启，WHOIS 隐私免费）。
+  Cloudflare 账户 zone `stocksentinel.org`（免费版，DNS only 记录）。
+- 网站：`https://stocksentinel.org`（Vercel 项目 `stock-sentinel`；Cloudflare DNS：A `@` → `76.76.21.21`、CNAME `www` → `cname.vercel-dns.com`，均 DNS only；`www` 301 到裸域，旧子域 `stocksentinel.sheldontek.com` 301 到 `stocksentinel.org`）
+- API：`https://api.stocksentinel.org`（Railway 服务 StockSentinel，自定义域名 id `4ab6fb71-3410-4107-b6e0-ba19d1df9919`；Cloudflare DNS：CNAME `api` → `pk30pjfa.up.railway.app`，DNS only；TXT `_railway-verify.api` 验证记录）
+- 旧地址 `stocksentinel.sheldontek.com`（Vercel 301 到新域）、`api.stocksentinel.sheldontek.com`（Railway 仍服务，旧客户端不断）、`stock-sentinel-eight.vercel.app` 与 `stocksentinel-production-55ed.up.railway.app` 仍可用（CORS 白名单保留旧站域名）。
+- 收发邮件不变：发信 `Stock Sentinel <noreply@sheldontek.com>`（Resend 验证的 `sheldontek.com`），收信/回复 `hello@sheldontek.com`（Google MX）。若将来用 stocksentinel.org 发信，需在 Resend 重新验证该域（DKIM/SPF/DMARC 加在 Cloudflare zone）。
+- Railway 变量：`FRONTEND_URL=https://stocksentinel.org`、`BACKEND_PUBLIC_URL=https://api.stocksentinel.org`。
+- Stripe：门户配置 `default_return_url` = `https://stocksentinel.org/pricing`、webhook 地址 = `https://api.stocksentinel.org/api/stripe/webhook`（`we_1UqgeILa19afLT3b19FKYzFN`）。
+- `frontend/vercel.json` 的 `/api/*` 重写指向 `https://api.stocksentinel.org/api/$1`。
+- MCP stdio 包默认 API 地址改为 `https://api.stocksentinel.org`（v1.1.2，待 npm 登录后发布；1.1.1 仍指旧域且旧域可用）。
 
 ## 基础设施对照表（收费前置条件）
 

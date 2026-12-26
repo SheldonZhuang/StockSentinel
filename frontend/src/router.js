@@ -3,7 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from './stores/auth.js';
 import { i18n } from './i18n/index.js';
 
-const SITE_ORIGIN = 'https://stocksentinel.sheldontek.com';
+const SITE_ORIGIN = 'https://stocksentinel.org';
 
 const routes = [
   {

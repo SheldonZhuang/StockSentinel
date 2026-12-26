@@ -61,7 +61,7 @@
 1. 打开 https://rapidapi.com → Sign Up（GitHub 登录最快）
 2. 右上角头像 → **My APIs** → **Add New API**
 3. 填：API Name `Stock Sentinel — US Stock Attack/Defense Signals`；Category `Finance`；
-   选择 **"Use OpenAPI file"** → 上传 `backend/openapi.yaml`，或直接填 URL `https://api.stocksentinel.sheldontek.com/v1/openapi.yaml`
+   选择 **"Use OpenAPI file"** → 上传 `backend/openapi.yaml`，或直接填 URL `https://api.stocksentinel.org/v1/openapi.yaml`
 4. 在 **Plans & Pricing** 页配置套餐（RapidAPI 代收钱，你只需绑收款账户）：
    - BASIC 免费：25 请求/日（引流）
    - PRO：$19.99/月，20,000 请求/日（2026-12-26 已改价生效，Recommended）
@@ -78,7 +78,7 @@
    - Description: `US stock attack/defense macro signal system. 美股进攻/防守四维信号。For research only.`
    - Instructions: 把仓库里 `skills/stock-sentinel/SKILL.md` 的全文粘贴进去（就是为此准备的）
 3. 底部 **Actions** → **Create new action** → **Import from URL** 填：
-   `https://api.stocksentinel.sheldontek.com/v1/openapi.yaml`
+   `https://api.stocksentinel.org/v1/openapi.yaml`
    （或直接把 yaml 内容粘贴进 Schema 框）
 4. Authentication 选 **API Key** → Auth Type: Custom → Header name: `X-API-Key` →
    填一个你在管理后台签发的 free key
@@ -103,11 +103,11 @@
 
 | 产物 | 位置 | 作用 |
 |---|---|---|
-| robots.txt | `https://stocksentinel.sheldontek.com/robots.txt` | 允许全部抓取（/admin 除外），指向 sitemap |
-| sitemap.xml | `https://stocksentinel.sheldontek.com/sitemap.xml` | /、/track-record、/pricing、/research 四个公开页 |
-| llms.txt | `https://stocksentinel.sheldontek.com/llms.txt` | **GEO 核心**：AI 爬虫/Agent 一页读懂全部调用通道（API/MCP/Skill/npm 包坐标+配额+免责声明） |
+| robots.txt | `https://stocksentinel.org/robots.txt` | 允许全部抓取（/admin 除外），指向 sitemap |
+| sitemap.xml | `https://stocksentinel.org/sitemap.xml` | /、/track-record、/pricing、/research 四个公开页 |
+| llms.txt | `https://stocksentinel.org/llms.txt` | **GEO 核心**：AI 爬虫/Agent 一页读懂全部调用通道（API/MCP/Skill/npm 包坐标+配额+免责声明） |
 | meta/OG/JSON-LD | 首页 `index.html` | 搜索引擎产品卡（WebSite+SoftwareApplication 结构化数据 + 各档 Offer），lang=zh-CN |
-| API 自发现 | `https://api.stocksentinel.sheldontek.com/v1/openapi.yaml` | GPT Actions/AI Agent 从 API 宿主直接拿规范；info 内互链网站与 llms.txt |
+| API 自发现 | `https://api.stocksentinel.org/v1/openapi.yaml` | GPT Actions/AI Agent 从 API 宿主直接拿规范；info 内互链网站与 llms.txt |
 | 首页公开只读 | `/` 不再要求登录 | 爬虫可见真实内容（原先只能看到登录页）——收录的前提 |
 
 **提交清单（2026-08-16 状态核查）**：
@@ -121,12 +121,12 @@
 
 3. ✅ **RapidAPI 已上架公开**（2026-08-16）：https://rapidapi.com/SheldonZhuang/api/stock-sentinel
    Finance 分类 / 上架时 6 端点（OpenAPI 导入；现规范已含研究笔记与问答等端点，可在后台重新导入）/ Base URL 指向
-   `https://api.stocksentinel.sheldontek.com/v1` / 两档定价：BASIC $0（25/日）· PRO $19.99/月（20,000/日，2026-12-26 生效）；ULTRA 已隐藏。
+   `https://api.stocksentinel.org/v1` / 两档定价：BASIC $0（25/日）· PRO $19.99/月（20,000/日，2026-12-26 生效）；ULTRA 已隐藏。
    端到端已验证：网关匿名转发按 IP 走后端免费配额；按 RapidAPI 订阅者区分计数（后端 `RAPIDAPI_PROXY_SECRET`，
    付费 20,000 次/日、BASIC 25 次/日）已上线（2026-12-26）
 4. ⏸ **GPT Store**（3c，暂缓——需 ChatGPT Plus 账号，用户拍板等有 Plus 再做）：
    全字段粘贴材料见 [listing-materials.md](listing-materials.md) ③；
-   公开发布必填的隐私政策页已上线：`https://stocksentinel.sheldontek.com/privacy.html`（另有 `/terms.html` 服务条款）
+   公开发布必填的隐私政策页已上线：`https://stocksentinel.org/privacy.html`（另有 `/terms.html` 服务条款）
 5. ✅ **Smithery 已收录且描述已自新**：https://smithery.ai/servers/sdzhuang/stock-sentinel-mcp（82/100，6工具齐全）；
    2026-08-16 实测 Overview 已自动聚合为新框架文案，全页无 SMH-SPY 旧字样——无需手动替换
 

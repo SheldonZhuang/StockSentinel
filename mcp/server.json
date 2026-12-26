@@ -6,12 +6,12 @@
     "url": "https://github.com/SheldonZhuang/StockSentinel",
     "source": "github"
   },
-  "version": "1.1.1",
+  "version": "1.1.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "stock-sentinel-mcp",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "transport": {
         "type": "stdio"
       },
@@ -25,7 +25,7 @@
         },
         {
           "name": "STOCKSENTINEL_API_URL",
-          "description": "Optional API base URL (default https://api.stocksentinel.sheldontek.com; set http://localhost:3001 for local development)",
+          "description": "Optional API base URL (default https://api.stocksentinel.org; set http://localhost:3001 for local development)",
           "isRequired": false,
           "format": "string",
           "isSecret": false

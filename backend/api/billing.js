@@ -25,7 +25,7 @@ import { sendApiKeyEmail, sendAdminNotice } from '../utils/mailer.js';
 
 const router = express.Router();
 const STRIPE_API = 'https://api.stripe.com/v1';
-const FRONTEND_URL = () => (process.env.FRONTEND_URL || 'https://stocksentinel.sheldontek.com');
+const FRONTEND_URL = () => (process.env.FRONTEND_URL || 'https://stocksentinel.org');
 
 // 方案 → Stripe Price。价格 ID 由 scripts/stripe-setup.mjs 写入 config/stripe.config.json
 const stripeCfg = JSON.parse(fs.readFileSync(new URL('../config/stripe.config.json', import.meta.url), 'utf8'));

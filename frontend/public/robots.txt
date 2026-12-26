@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin
 
-Sitemap: https://stocksentinel.sheldontek.com/sitemap.xml
+Sitemap: https://stocksentinel.org/sitemap.xml

@@ -24,7 +24,7 @@ info:
 
     **鉴权**：请求头 `X-API-Key`（无效/已重置的 key 返回 401 `invalid_api_key`）。无 key 可试用（每日25次/IP）。
     档位（次/日）：free 250，Pro 10,000，Builder 50,000，Enterprise 100,000；经 RapidAPI 网关调用时按订阅者计 20,000 次/日（RapidAPI BASIC 25 次/日）。
-    付费档订阅到期自动降为 free 配额（key 不失效，续费即恢复）。获取 key：网站 https://stocksentinel.sheldontek.com/pricing 自助订阅（Stripe），或经 RapidAPI 订阅。
+    付费档订阅到期自动降为 free 配额（key 不失效，续费即恢复）。获取 key：网站 https://stocksentinel.org/pricing 自助订阅（Stripe），或经 RapidAPI 订阅。
     **历史深度**：无 key 与 free key 的 /signal/history 只返回最近 30 天；Pro 及以上返回最多 365 天。
     **研究问答额度**（POST /research/ask，次/日）：free 5，Pro 50，RapidAPI 50，Builder 200，Enterprise 500。
 
@@ -32,15 +32,15 @@ info:
     For research reference only. Not investment advice.
 
     **发现与生态（GEO）**：本规范自托管于 `GET /v1/openapi.yaml`；
-    产品网站 https://stocksentinel.sheldontek.com/ ；
-    AI 接入总览 https://stocksentinel.sheldontek.com/llms.txt ；
+    产品网站 https://stocksentinel.org/ ；
+    AI 接入总览 https://stocksentinel.org/llms.txt ；
     远程 MCP（Streamable HTTP）`POST /mcp`（同一宿主）；
     stdio MCP 包 `npx -y stock-sentinel-mcp`（npm）。
   contact:
     name: Stock Sentinel
-    url: https://stocksentinel.sheldontek.com/
+    url: https://stocksentinel.org/
 servers:
-  - url: https://api.stocksentinel.sheldontek.com/v1
+  - url: https://api.stocksentinel.org/v1
 security:
   - ApiKeyHeader: []
   - {}

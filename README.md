@@ -2,7 +2,7 @@
 
 美股投资进攻/防守信号判断与示警工具：四维数据驱动信号 + 公开 Track Record + 开放 API/MCP。
 
-**线上地址**：[网站](https://stocksentinel.sheldontek.com) · [开放 API](https://api.stocksentinel.sheldontek.com/v1/signal) · [远程 MCP](https://api.stocksentinel.sheldontek.com/mcp) · [定价](https://stocksentinel.sheldontek.com/pricing) · [Track Record](https://stocksentinel.sheldontek.com/track-record) · [研究笔记](https://stocksentinel.sheldontek.com/research) · [隐私政策](https://stocksentinel.sheldontek.com/privacy.html) · [服务条款](https://stocksentinel.sheldontek.com/terms.html)
+**线上地址**：[网站](https://stocksentinel.org) · [开放 API](https://api.stocksentinel.org/v1/signal) · [远程 MCP](https://api.stocksentinel.org/mcp) · [定价](https://stocksentinel.org/pricing) · [Track Record](https://stocksentinel.org/track-record) · [研究笔记](https://stocksentinel.org/research) · [隐私政策](https://stocksentinel.org/privacy.html) · [服务条款](https://stocksentinel.org/terms.html)
 
 ## 产品定位
 
@@ -77,10 +77,10 @@
 
 ```bash
 # 免 key 试用当前信号
-curl https://api.stocksentinel.sheldontek.com/v1/signal
+curl https://api.stocksentinel.org/v1/signal
 
 # 带 key 调用（付费档可取 365 天历史）
-curl -H "X-API-Key: sk_ss_..." "https://api.stocksentinel.sheldontek.com/v1/signal/history?limit=365"
+curl -H "X-API-Key: sk_ss_..." "https://api.stocksentinel.org/v1/signal/history?limit=365"
 ```
 
 ## 公司研究 Agent
@@ -92,7 +92,7 @@ curl -H "X-API-Key: sk_ss_..." "https://api.stocksentinel.sheldontek.com/v1/sign
 
 每条陈述都附 SEC 原文链接、字符区间和逐字引文，生成后由程序逐条核对；核对不通过的陈述标记为"待人工核对"，不会被悄悄保留。研究笔记**不参与**进攻/防守信号判定。
 
-- **网站**：[`/research`](https://stocksentinel.sheldontek.com/research)，公开只读，点数字可跳到原文出处
+- **网站**：[`/research`](https://stocksentinel.org/research)，公开只读，点数字可跳到原文出处
 - **开放 API**：`GET /v1/research/notes/{ticker}/{quarter}`、`POST /v1/research/ask`（问答需要 API key；每日额度 free 5 次、Pro 50、RapidAPI 50、Builder 200、Enterprise 500）
 - **MCP**：`get_research_note`、`ask_company`
 - **评估**：`npm run eval:research`。160 个 XBRL 金标事实上，Claude 与 Grok 数值准确率 100%；AI 盲评有用性分别为 4.59 / 4.06（5 分制）
@@ -156,8 +156,8 @@ GITHUB_BACKUP_TOKEN=fine_grained_pat   # 仅需该仓库 Contents 读写（可�
 ADMIN_PASSWORD=strong_password         # 强烈建议：启动种子管理员账户并封锁 ADMIN_EMAIL 抢注（116号）
 INSTANCE_ROLE=primary                  # primary(默认,云端)|replica(本机第二实例：不群发订阅邮件、不上传备份)
 BACKUP_ENCRYPTION_KEY=64_hex_chars     # 备份 AES-256-GCM 加密（可选；两实例须同钥并在密码管理器留底）
-BACKEND_PUBLIC_URL=https://api.stocksentinel.sheldontek.com  # 邮件一键退订链接的基址（可选，默认 Railway 域名）
-FRONTEND_URL=https://stocksentinel.sheldontek.com            # 邮件/Stripe 回跳的站点地址（CORS 白名单同源）
+BACKEND_PUBLIC_URL=https://api.stocksentinel.org  # 邮件一键退订链接的基址（可选，默认 Railway 域名）
+FRONTEND_URL=https://stocksentinel.org            # 邮件/Stripe 回跳的站点地址（CORS 白名单同源）
 RESEND_FROM=Stock Sentinel <noreply@sheldontek.com>          # 发件人（域名需在 Resend 验证；默认 onboarding@resend.dev 仅测试用）
 RESEND_REPLY_TO=hello@sheldontek.com                         # 回复地址（公司邮箱）
 STRIPE_SECRET_KEY=sk_live_or_test                            # Stripe 订阅收款（可选，不配则 /pricing 无法结账）

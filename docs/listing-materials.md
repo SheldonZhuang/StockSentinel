@@ -32,8 +32,8 @@ attack-admission vetoes (yield curve, credit spread, real rates) and a public 26
 | API Name | `Stock Sentinel — US Stock Attack/Defense Signals` |
 | Short Description | `Daily US market attack/defense signal (4 tiers) from a 4-dimension macro framework, with 26-year backtest and public track record. Research only.` |
 | Category | `Finance` |
-| Specs 导入 | **Use OpenAPI URL**：`https://api.stocksentinel.sheldontek.com/v1/openapi.yaml`（或上传仓库 `backend/openapi.yaml`） |
-| Base URL | `https://api.stocksentinel.sheldontek.com/v1` |
+| Specs 导入 | **Use OpenAPI URL**：`https://api.stocksentinel.org/v1/openapi.yaml`（或上传仓库 `backend/openapi.yaml`） |
+| Base URL | `https://api.stocksentinel.org/v1` |
 | Tags | `stocks, macro, market-timing, signals, ai, investing-research` |
 
 Long Description（About 页）：
@@ -54,11 +54,11 @@ for US equities?
   releases (unemployment, Sahm, PCE, federal outlays, semiconductor output) are picked up
   by intraday sweeps at 08:35 / 10:05 / 14:05 ET.
 • Verifiable: 26-year monthly backtest covering 6 crises, plus a public daily-archived
-  daily track record at https://stocksentinel.sheldontek.com/track-record
+  daily track record at https://stocksentinel.org/track-record
 • Endpoints: current signal, signal history (30 days free / 365 days paid), AI-chain bottleneck
   ranking, stock price percentile (+real P/E & P/S from SEC EDGAR), backtest summary, bilingual
   AI daily report, quarterly company research notes from SEC filings (cited), and cited company
-  Q&A (/research/ask). OpenAPI spec: https://api.stocksentinel.sheldontek.com/v1/openapi.yaml
+  Q&A (/research/ask). OpenAPI spec: https://api.stocksentinel.org/v1/openapi.yaml
 
 All output is for research reference only — not investment advice.
 ```
@@ -90,9 +90,9 @@ Plans & Pricing（2026-12-26 起生效：BASIC 免费 + PRO；ULTRA 已隐藏，
 | Description | `US stock attack/defense macro signal system — 4-dimension data-driven framework with 26-year backtest and public track record. 美股进攻/防守四维信号。For research only, not investment advice.` |
 | Instructions | 粘贴仓库 `skills/stock-sentinel/SKILL.md` **全文**（就是为此准备的） |
 | Conversation starters | `现在是进攻还是防守时机？` / `What's today's US market signal?` / `AI产业链现在卡点在哪个环节？` / `Show the track record for the past 90 days` |
-| Actions → Import from URL | `https://api.stocksentinel.sheldontek.com/v1/openapi.yaml` |
+| Actions → Import from URL | `https://api.stocksentinel.org/v1/openapi.yaml` |
 | Authentication | API Key → Custom → Header name `X-API-Key` → 填管理后台签发的一个 free key |
-| **Privacy policy**（发布到 Everyone 必填） | `https://stocksentinel.sheldontek.com/privacy.html` ✅ 已上线（服务条款：`/terms.html`） |
+| **Privacy policy**（发布到 Everyone 必填） | `https://stocksentinel.org/privacy.html` ✅ 已上线（服务条款：`/terms.html`） |
 
 右上 Create → 可见范围 **Everyone**。
 
