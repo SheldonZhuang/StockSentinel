@@ -10,7 +10,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 
-const API_URL = (process.env.STOCKSENTINEL_API_URL || 'https://stocksentinel-production-55ed.up.railway.app').replace(/\/$/, '');
+const API_URL = (process.env.STOCKSENTINEL_API_URL || 'https://api.stocksentinel.sheldontek.com').replace(/\/$/, '');
 const API_KEY = process.env.STOCKSENTINEL_API_KEY || '';
 
 async function callApi(path) {

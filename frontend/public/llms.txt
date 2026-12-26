@@ -16,10 +16,10 @@ confirmation window; upgrades to defense are immediate.
 
 ## For AI agents — how to call us
 
-- Open REST API (no key needed to try, 25 req/day/IP): https://stocksentinel-production-55ed.up.railway.app/v1/signal
-- OpenAPI 3 spec (self-hosted): https://stocksentinel-production-55ed.up.railway.app/v1/openapi.yaml
+- Open REST API (no key needed to try, 25 req/day/IP): https://api.stocksentinel.sheldontek.com/v1/signal
+- OpenAPI 3 spec (self-hosted): https://api.stocksentinel.sheldontek.com/v1/openapi.yaml
 - Remote MCP server (Streamable HTTP, works with claude.ai and any MCP client):
-  https://stocksentinel-production-55ed.up.railway.app/mcp
+  https://api.stocksentinel.sheldontek.com/mcp
 - MCP stdio package (npm): `npx -y stock-sentinel-mcp` — https://www.npmjs.com/package/stock-sentinel-mcp
 - Claude Skill (teaches the 4-dimension framework and interpretation rules):
   https://raw.githubusercontent.com/SheldonZhuang/StockSentinel/main/skills/stock-sentinel/SKILL.md
@@ -38,14 +38,14 @@ confirmation window; upgrades to defense are immediate.
 - POST /research/ask {ticker, question} — company Q&A answered only from that company's filings, every sentence cited; unverifiable sentences are dropped (API key required; free 5/day)
 - MCP tools for the same: get_research_note, ask_company
 
-Rate limits: keyless 25/day/IP; free key 250/day; Pro 10,000/day ($9/mo or $79/yr); Builder 50,000/day ($29/mo); Enterprise 100,000/day ($999+/yr). Subscribe at https://stock-sentinel-eight.vercel.app/pricing.
+Rate limits: keyless 25/day/IP; free key 250/day; Pro 10,000/day ($9/mo or $79/yr); Builder 50,000/day ($29/mo); Enterprise 100,000/day ($999+/yr). Subscribe at https://stocksentinel.sheldontek.com/pricing.
 Keys are issued by the admin (contact via GitHub). Pro quota is tied to subscription validity.
 
 ## Humans
 
-- Website (7 languages: zh en fr de es ja ko): https://stock-sentinel-eight.vercel.app/
-- Public track record: https://stock-sentinel-eight.vercel.app/track-record
-- Company research notes (read-only, click any number to open the SEC source): https://stock-sentinel-eight.vercel.app/research
+- Website (7 languages: zh en fr de es ja ko): https://stocksentinel.sheldontek.com/
+- Public track record: https://stocksentinel.sheldontek.com/track-record
+- Company research notes (read-only, click any number to open the SEC source): https://stocksentinel.sheldontek.com/research
 - Source & docs: https://github.com/SheldonZhuang/StockSentinel
 
 ## Disclaimer

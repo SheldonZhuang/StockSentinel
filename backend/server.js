@@ -93,6 +93,8 @@ app.set('trust proxy', (process.env.INSTANCE_ROLE || 'primary') === 'replica' ? 
 
 const allowedOrigins = [
   'http://localhost:5173',
+  // 2026-12-26 起主域名为 stocksentinel.sheldontek.com；旧 Vercel 域名保留，避免旧标签页/缓存页面 401
+  'https://stocksentinel.sheldontek.com',
   'https://stock-sentinel-eight.vercel.app',
 ];
 

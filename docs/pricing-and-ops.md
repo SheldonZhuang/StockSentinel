@@ -13,8 +13,9 @@
 | Enterprise | **$999/年起** | 100,000 次/日、数据再分发许可（另议）、SLA、优先支持、白标/团队席位、研究问答 500 次/日 |
 | RapidAPI | **$19.99/月** | 20,000 次/日，经 RapidAPI 平台结算（平台抽成≈20%） |
 
-> ULTRA（$49.99/月 30 万次/月）已下架：与 Pro 额度重复。RapidAPI 后台无改价 API，需在网页后台把 PRO 改为
-> $19.99/月 20,000 次/日并下架 ULTRA（见 `publishing-guide.md` 3b）。
+> ULTRA（$49.99/月 30 万次/月）已下架：与 Pro 额度重复。2026-12-26 已在 RapidAPI 网页后台完成：
+> PRO 改为 $19.99/月、20,000 次/日（Recommended），ULTRA 设为隐藏（已有订阅者保留到期，新用户不可订阅）。
+> RapidAPI 后台无改价 API，需要在 Studio → Monetize → Public Plans 页面操作。
 
 ## Stripe（独立账户，2026-12-26 启用）
 
@@ -62,9 +63,20 @@
      （回复转到公司邮箱；不改 Google MX）。
 2. **管理后台手动兜底**：用户管理里设到期时间 + 签发/绑定 key；或把 `subscription_tier` 设为对应档位。
 3. **企业合同**：线下签，人工开 key。
-4. **RapidAPI 内置计费**：平台代收，网页后台改价/下架 ULTRA。后端按网关密钥识别订阅者（2026-12-26）：
+4. **RapidAPI 内置计费**：平台代收。后端按网关密钥识别订阅者（2026-12-26）：
    Railway 变量 `RAPIDAPI_PROXY_SECRET` = RapidAPI 后台该 API 的 Proxy Secret；付费套餐 20,000 次/日，BASIC 25 次/日，
-   按订阅者分别计数。未配置时所有 RapidAPI 请求仍按 IP 走 25 次/日，**配好前不要改价**。
+   按订阅者分别计数。未配置时所有 RapidAPI 请求仍按 IP 走 25 次/日。
+   2026-12-26 后台已改价：PRO $19.99/月 20,000 次/日，ULTRA 已隐藏。
+
+## 域名（2026-12-26 起）
+
+- 网站：`https://stocksentinel.sheldontek.com`（Vercel 项目 `stock-sentinel`；Cloudflare DNS：CNAME `stocksentinel` → `cname.vercel-dns.com`，DNS only；另有 TXT `_vercel.sheldontek.com` 验证记录）
+- API：`https://api.stocksentinel.sheldontek.com`（Railway 服务 StockSentinel；Cloudflare DNS：CNAME `api.stocksentinel` → `stocksentinel-production-55ed.up.railway.app`，DNS only；TXT `_railway-verify.api.stocksentinel` 验证记录）
+- 旧地址 `stock-sentinel-eight.vercel.app` 与 `stocksentinel-production-55ed.up.railway.app` 仍可用（CORS 白名单保留旧站域名）。
+- 收发邮件不变：发信 `Stock Sentinel <noreply@sheldontek.com>`（Resend 验证的 `sheldontek.com`），收信/回复 `hello@sheldontek.com`（Google MX）。新子域不需要额外验证；若将来用独立域名发信，需在 Resend 重新验证该域。
+- Railway 变量：`FRONTEND_URL=https://stocksentinel.sheldontek.com`、`BACKEND_PUBLIC_URL=https://api.stocksentinel.sheldontek.com`。
+- Stripe：门户配置 `default_return_url` 与 webhook 地址已切到新域名（`we_1UqgeILa19afLT3b19FKYzFN`）。
+- 注意：`frontend/vercel.json` 的 `/api/*` 重写仍指向 Railway 原域名（内部转发，浏览器不可见）。
 
 ## 基础设施对照表（收费前置条件）
 

@@ -826,9 +826,18 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] 2026-12-26 真实 $9 付款测试：webhook 开通 pro、网站显示 key（10,000/日）、邮件发件人已换；门户真实页可用（取消按钮受 hCaptcha 保护，自动化过不了）；订阅已用 API 设期末取消；沙盒升级路径 E2E PASS（scripts/stripe-e2e-upgrade.mjs）
 - [x] Resend 发件域名：2026-12-26 已由用户添加并验证 `sheldontek.com`（自动配置 Cloudflare）；Railway 写 `RESEND_FROM` / `RESEND_REPLY_TO` 并实测（管理员 Gmail 收信）
 - [x] RapidAPI 识别已生效并线上实测（PRO 20,000 / BASIC 25 / 伪造 25）；待用户网页后台改价下架 ULTRA
-- [ ] 待用户：Stripe 后台给这笔 $9 退款（受限密钥无 Refunds 权限，403）；测试账号可考虑在管理后台禁用
+- [x] 2026-12-26 $9 退款已完成（受限密钥加 Charges/Refunds 写权限后 API 退款 re_3Uqmt0La19afLT3b2aBSxhfE，全额 $9）；测试账号可考虑在管理后台禁用
 - [x] 客户门户配置 `bpc_1UqmTtLa19afLT3bSGktIrsF` 已建并写入 config；受限密钥已加 customer_portal_write、subscription_write 权限并实测
 - [x] 后端识别 RapidAPI 订阅者（RAPIDAPI_PROXY_SECRET），付费套餐 20,000 次/日
 - [x] 盘中风险雷达已实现，默认关闭（RISK_RADAR_ENABLED / RISK_RADAR_ALERT）
-- [ ] 待用户：RapidAPI Proxy Secret 在 Studio → My APIs → Stock Sentinel → Hub Listing → Definitions → Security 标签（不是 Console → Security，也不是 Application Key）；放进 `_shared/.env` 的 `RAPIDAPI_PROXY_SECRET` 后写 Railway
-- [ ] 待用户：RapidAPI 网页后台把 PRO 改为 $19.99/20,000 并下架 ULTRA
+- [x] 待用户：RapidAPI Proxy Secret 在 Studio → My APIs → Stock Sentinel → Hub Listing → Definitions → Security 标签（不是 Console → Security，也不是 Application Key）；放进 `_shared/.env` 的 `RAPIDAPI_PROXY_SECRET` 后写 Railway
+- [x] 2026-12-26 RapidAPI 后台改价：PRO $19.99/月、20,000 次/日（Recommended）；ULTRA 已隐藏（隐藏而非删除，老订阅者保留到期）；Hub 定价页已核对
+- [x] 2026-12-26 新域名：`stocksentinel.sheldontek.com`（Vercel，CNAME + TXT 验证）与 `api.stocksentinel.sheldontek.com`（Railway，CNAME + TXT 验证）已上线，HTTPS 200
+- [x] 2026-12-26 代码/文档替换新域名（index.html canonical/OG、robots、sitemap、llms.txt、privacy、router.js、openapi.yaml、mailer、mcp、README、billing、stripe-setup）；server.js CORS 白名单加新站并保留旧站
+- [x] 2026-12-26 Railway 变量 `FRONTEND_URL` / `BACKEND_PUBLIC_URL`；Stripe 门户 default_return_url 与 webhook URL 已切新域名
+- [ ] 可选：独立域名 stocksentinel.io / .org / .co 等可注册（Cloudflare：.org 首年 $8.50 续费 $11.20/年；.io 首年 $32 续费 $50/年；.co $30/年；.com/.ai/.net/.dev 已被占），需用户拍板并付款
+
+## 2026-12-26 复核
+
+- 后端 948 项通过、前端 49 项通过；新域名 HTTPS 证书有效；经新站 `/api/signal` 200；新 API 子域 webhook 无签名返回 400（路由可达，验签生效）
+- 邮件继续用 `noreply@sheldontek.com` 发、`hello@sheldontek.com` 收（Google MX 不变）；若将来改用独立域名发信，需在 Resend 另行验证

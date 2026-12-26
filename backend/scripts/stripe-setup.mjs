@@ -11,7 +11,7 @@ import { fileURLToPath } from 'url';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const ENV_PATH = path.join(dir, '../../../_shared/.env');
 const CFG_PATH = path.join(dir, '../config/stripe.config.json');
-const HOOK_URL = 'https://stocksentinel-production-55ed.up.railway.app/api/stripe/webhook';
+const HOOK_URL = 'https://api.stocksentinel.sheldontek.com/api/stripe/webhook';
 const EVENTS = ['checkout.session.completed', 'customer.subscription.created',
   'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.paid'];
 const PRICES = {
@@ -77,7 +77,7 @@ if (process.argv.includes('--portal')) {
   const found = cfgs.find(c => c.active && c.metadata?.app === 'stock-sentinel');
   const params = new URLSearchParams({
     'business_profile[headline]': 'Stock Sentinel',
-    default_return_url: 'https://stock-sentinel-eight.vercel.app/pricing',
+    default_return_url: 'https://stocksentinel.sheldontek.com/pricing',
     'features[invoice_history][enabled]': 'true',
     'features[payment_method_update][enabled]': 'true',
     'features[subscription_cancel][enabled]': 'true',

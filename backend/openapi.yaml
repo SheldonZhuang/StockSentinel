@@ -29,15 +29,15 @@ info:
     For research reference only. Not investment advice.
 
     **发现与生态（GEO）**：本规范自托管于 `GET /v1/openapi.yaml`；
-    产品网站 https://stock-sentinel-eight.vercel.app/ ；
-    AI 接入总览 https://stock-sentinel-eight.vercel.app/llms.txt ；
+    产品网站 https://stocksentinel.sheldontek.com/ ；
+    AI 接入总览 https://stocksentinel.sheldontek.com/llms.txt ；
     远程 MCP（Streamable HTTP）`POST /mcp`（同一宿主）；
     stdio MCP 包 `npx -y stock-sentinel-mcp`（npm）。
   contact:
     name: Stock Sentinel
-    url: https://stock-sentinel-eight.vercel.app/
+    url: https://stocksentinel.sheldontek.com/
 servers:
-  - url: https://stocksentinel-production-55ed.up.railway.app/v1
+  - url: https://api.stocksentinel.sheldontek.com/v1
 security:
   - ApiKeyHeader: []
   - {}

@@ -20,7 +20,7 @@ try {
 
 const BASE = process.argv.includes('--base')
   ? process.argv[process.argv.indexOf('--base') + 1]
-  : 'https://stocksentinel-production-55ed.up.railway.app';
+  : 'https://api.stocksentinel.sheldontek.com';
 
 const TIER_ORDER = { attack: 0, neutral: 1, reduce: 2, defense: 3 };
 

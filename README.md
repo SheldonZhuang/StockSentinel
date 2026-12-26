@@ -69,7 +69,7 @@
 
 每条陈述都附 SEC 原文链接、字符区间和逐字引文，生成后由程序逐条核对；核对不通过的陈述标记为"待人工核对"，不会被悄悄保留。研究笔记**不参与**进攻/防守信号判定。
 
-- **网站**：[`/research`](https://stock-sentinel-eight.vercel.app/research)，公开只读，点数字可跳到原文出处
+- **网站**：[`/research`](https://stocksentinel.sheldontek.com/research)，公开只读，点数字可跳到原文出处
 - **开放 API**：`GET /v1/research/notes/{ticker}/{quarter}`、`POST /v1/research/ask`（问答需要 API key，free 档每日 5 次）
 - **MCP**：`get_research_note`、`ask_company`
 - **评估**：`npm run eval:research`。160 个 XBRL 金标事实上，Claude 与 Grok 数值准确率 100%；AI 盲评有用性分别为 4.59 / 4.06（5 分制）

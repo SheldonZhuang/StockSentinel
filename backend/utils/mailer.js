@@ -8,7 +8,7 @@ export function unsubscribeToken(email) {
     .update(email.trim().toLowerCase()).digest('hex').slice(0, 32);
 }
 function unsubscribeUrl(email) {
-  const base = process.env.BACKEND_PUBLIC_URL || 'https://stocksentinel-production-55ed.up.railway.app';
+  const base = process.env.BACKEND_PUBLIC_URL || 'https://api.stocksentinel.sheldontek.com';
   return `${base}/api/unsubscribe?e=${encodeURIComponent(email)}&t=${unsubscribeToken(email)}`;
 }
 
@@ -365,7 +365,7 @@ export async function sendApiKeyEmail(to, { key, tier }) {
   }
   const resend = new Resend(apiKey);
   const from = process.env.RESEND_FROM || 'Stock Sentinel <onboarding@resend.dev>';
-  const base = process.env.BACKEND_PUBLIC_URL || 'https://stocksentinel-production-55ed.up.railway.app';
+  const base = process.env.BACKEND_PUBLIC_URL || 'https://api.stocksentinel.sheldontek.com';
   const html = `
     <div style="font-family: -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px;">
       <h2 style="color: #1e9e6a;">股哨兵订阅已开通 · Subscription activated</h2>
