@@ -77,7 +77,7 @@
   Cloudflare 账户 zone `stocksentinel.org`（免费版，DNS only 记录）。
 - 网站：`https://stocksentinel.org`（Vercel 项目 `stock-sentinel`；Cloudflare DNS：A `@` → `76.76.21.21`、CNAME `www` → `cname.vercel-dns.com`，均 DNS only；`www` 301 到裸域，旧子域 `stocksentinel.sheldontek.com` 301 到 `stocksentinel.org`）
 - API：`https://api.stocksentinel.org`（Railway 服务 StockSentinel，自定义域名 id `4ab6fb71-3410-4107-b6e0-ba19d1df9919`；Cloudflare DNS：CNAME `api` → `pk30pjfa.up.railway.app`，DNS only；TXT `_railway-verify.api` 验证记录）
-- 旧地址 `stocksentinel.sheldontek.com`（Vercel 301 到新域）、`api.stocksentinel.sheldontek.com`（Railway 仍服务，旧客户端不断）、`stock-sentinel-eight.vercel.app` 与 `stocksentinel-production-55ed.up.railway.app` 仍可用（CORS 白名单保留旧站域名）。
+- 旧地址 `stocksentinel.sheldontek.com`（Vercel 301 到新域）、`api.stocksentinel.sheldontek.com`（Railway 仍服务，旧客户端不断）、`stock-sentinel-eight.vercel.app`（Vercel 301 到新域）、`stocksentinel-production-55ed.up.railway.app`（仍可用）（CORS 白名单保留旧站域名）。
 - 收发邮件（2026-12-26 起发信也改用 hello@）：发信 `Stock Sentinel <hello@sheldontek.com>`（Resend 验证的 `sheldontek.com`），收信/回复 `hello@sheldontek.com`（Google MX）。若将来用 stocksentinel.org 发信，需在 Resend 重新验证该域（DKIM/SPF/DMARC 加在 Cloudflare zone）。
 - Railway 变量：`FRONTEND_URL=https://stocksentinel.org`、`BACKEND_PUBLIC_URL=https://api.stocksentinel.org`。
 - Stripe：门户配置 `default_return_url` = `https://stocksentinel.org/pricing`、webhook 地址 = `https://api.stocksentinel.org/api/stripe/webhook`（`we_1UqgeILa19afLT3b19FKYzFN`）。

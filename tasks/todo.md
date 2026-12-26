@@ -918,7 +918,7 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - Railway：服务 StockSentinel 自定义域名 `api.stocksentinel.org`（certs 已自动签发）；环境变量 `FRONTEND_URL=https://stocksentinel.org`、`BACKEND_PUBLIC_URL=https://api.stocksentinel.org`。
 - Stripe：webhook endpoint 改为 `https://api.stocksentinel.org/api/stripe/webhook`；客户门户 default_return_url 改为 `https://stocksentinel.org/pricing`。
 - 代码/文档 20+ 文件域名替换（canonical/OG/JSON-LD/llms.txt/sitemap/robots/OpenAPI/README/MCP 默认地址/邮件默认 BACKEND_PUBLIC_URL/billing 默认 FRONTEND_URL/vercel.json 重写目标）；`server.js` CORS 白名单加新域（apex+www），旧子域与旧 Vercel 域名保留；`frontend/index.html` 加新域 GSC 验证 meta。
-- `mcp/package.json`、`server.json`、`index.js` 升 1.1.2（默认 API 地址改为 api.stocksentinel.org）。**1.1.2 尚未发布**：npm 官方源已登录（此前的 ENEEDAUTH 来自默认的 npmmirror 镜像，属误判），`npm publish` 需用户在浏览器完成一次性验证（EOTP）；npm 上 1.1.1 仍指旧域且旧域可用。
+- `mcp/package.json`、`server.json`、`index.js` 升 1.1.2（默认 API 地址改为 api.stocksentinel.org）。1.1.2 已由用户发布到 npm 官方源（此前的 ENEEDAUTH 来自默认的 npmmirror 镜像，属误判）。旧 `stock-sentinel-eight.vercel.app` 也已设 301 到 `stocksentinel.org`。
 - GitHub homepage 改为 `https://stocksentinel.org`。
 - IndexNow：POST `api.indexnow.org/indexnow` 推送 host `stocksentinel.org` 的 4 个 URL，返回 202。
 - GSC：新建网址前缀资源 `https://stocksentinel.org/`（HTML 标记验证，已自动验证成功），已提交 `/sitemap.xml`（成功，4 页）。另建了网域资源 `stocksentinel.org` ，后用 DNS TXT 验证成功并提交 sitemap（成功，4 页）。
@@ -933,8 +933,9 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - 提交：`b698672`（域名迁移）、`f1208fa`（GSC 验证 meta），已推送 main。
 
 ### 未做 / 待用户
-- npm 发布 MCP 1.1.2：需用户运行 `npm publish` 并完成一次性验证。
-- 轮换 RapidAPI 网关注入的 Pro key（`sk_ss_ab70bc…`，曾打印进会话记录）：需登录站点管理后台签发新 key → 换到 RapidAPI Gateway → 测通后禁用旧 key。
-- 轮换 RapidAPI Proxy Secret（同上原因）：Studio Gateway 页没有重置按钮，需联系 RapidAPI 支持；换后同步 Railway `RAPIDAPI_PROXY_SECRET`。
+- npm 发布 MCP 1.1.2（已完成）：官方源 latest = 1.1.2，shasum 与本地包一致。
+- 轮换 RapidAPI 网关注入的 Pro key（已完成）：新 key id 5（`sk_ss_2f0bfb…`）已写入 Gateway，旧 key id 3 已禁用，禁用后经网关实测 200。
+- **待决定：RapidAPI 订阅者识别实际未生效**。网关给每个请求注入 X-API-Key，`resolveTier` 有 key 就不看 RapidAPI 身份，实测 BASIC 订阅返回 limit=10000（应为 25）；所有订阅者共用同一个 Pro key 的 10,000 次/日。修法：`backend/api/public.js` 先识别 RapidAPI 再看 key，并补“同时带两者”的测试。
+- RapidAPI Proxy Secret：用户 2026-12-26 决定暂不轮换。
 - RapidAPI（已完成）：重新导入 OpenAPI 后端点列表已出现 `research` 组；Website、Base URL、长描述均为新域，公开页已核对。
 - 发信已由用户在 Railway 改为 `Stock Sentinel <hello@sheldontek.com>`（变量已核对，未发测试邮件）。
