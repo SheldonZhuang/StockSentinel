@@ -918,11 +918,11 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - Railway：服务 StockSentinel 自定义域名 `api.stocksentinel.org`（certs 已自动签发）；环境变量 `FRONTEND_URL=https://stocksentinel.org`、`BACKEND_PUBLIC_URL=https://api.stocksentinel.org`。
 - Stripe：webhook endpoint 改为 `https://api.stocksentinel.org/api/stripe/webhook`；客户门户 default_return_url 改为 `https://stocksentinel.org/pricing`。
 - 代码/文档 20+ 文件域名替换（canonical/OG/JSON-LD/llms.txt/sitemap/robots/OpenAPI/README/MCP 默认地址/邮件默认 BACKEND_PUBLIC_URL/billing 默认 FRONTEND_URL/vercel.json 重写目标）；`server.js` CORS 白名单加新域（apex+www），旧子域与旧 Vercel 域名保留；`frontend/index.html` 加新域 GSC 验证 meta。
-- `mcp/package.json`、`server.json`、`index.js` 升 1.1.2（默认 API 地址改为 api.stocksentinel.org）。**npm 未登录（ENEEDAUTH），1.1.2 尚未发布**；npm 上 1.1.1 仍指旧域且旧域可用。需要发时先 `! npm login` 再 `cd mcp && npm publish`。
+- `mcp/package.json`、`server.json`、`index.js` 升 1.1.2（默认 API 地址改为 api.stocksentinel.org）。**1.1.2 尚未发布**：npm 官方源已登录（此前的 ENEEDAUTH 来自默认的 npmmirror 镜像，属误判），`npm publish` 需用户在浏览器完成一次性验证（EOTP）；npm 上 1.1.1 仍指旧域且旧域可用。
 - GitHub homepage 改为 `https://stocksentinel.org`。
 - IndexNow：POST `api.indexnow.org/indexnow` 推送 host `stocksentinel.org` 的 4 个 URL，返回 202。
-- GSC：新建网址前缀资源 `https://stocksentinel.org/`（HTML 标记验证，已自动验证成功），已提交 `/sitemap.xml`（成功，4 页）。另建了网域资源 `stocksentinel.org` 但未验证（需 Cloudflare OAuth 授权 Google；未做）。
-- Bing：浏览器无 Microsoft 登录态，未登录 Bing Webmaster Tools；IndexNow 已覆盖 Bing 推送。
+- GSC：新建网址前缀资源 `https://stocksentinel.org/`（HTML 标记验证，已自动验证成功），已提交 `/sitemap.xml`（成功，4 页）。另建了网域资源 `stocksentinel.org` ，后用 DNS TXT 验证成功并提交 sitemap（成功，4 页）。
+- Bing：用 Google 账号登录 Bing Webmaster Tools，已加站 `https://stocksentinel.org/` 并提交 sitemap（状态 Processing）；IndexNow 也已推送。
 
 ### 验证（2026-12-26 晚）
 - 后端 63 文件 / 957 测试通过；前端 7 文件 / 52 测试通过；`npm run build` 成功。
@@ -933,8 +933,8 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - 提交：`b698672`（域名迁移）、`f1208fa`（GSC 验证 meta），已推送 main。
 
 ### 未做 / 待用户
-- npm 发布 MCP 1.1.2：需用户 `! npm login`。
-- Bing Webmaster Tools 加站：需 Microsoft 账号登录（IndexNow 已推）。
-- GSC 网域资源验证（可选）：需授权 Google 访问 Cloudflare，或改用 TXT 记录（未取到 TXT 值）。
-- RapidAPI：Studio → Definitions → Import OpenAPI 上传了新 `backend/openapi.yaml` 并点 Save，但公开页无域名可核验，未能独立确认保存结果；需在 Studio 打开 Definitions 确认 endpoint 描述已更新。
-- 发信仍 `noreply@sheldontek.com`（按用户决定）；以后要独立发信再在 Resend 验证新域。
+- npm 发布 MCP 1.1.2：需用户运行 `npm publish` 并完成一次性验证。
+- 轮换 RapidAPI 网关注入的 Pro key（`sk_ss_ab70bc…`，曾打印进会话记录）：需登录站点管理后台签发新 key → 换到 RapidAPI Gateway → 测通后禁用旧 key。
+- 轮换 RapidAPI Proxy Secret（同上原因）：Studio Gateway 页没有重置按钮，需联系 RapidAPI 支持；换后同步 Railway `RAPIDAPI_PROXY_SECRET`。
+- RapidAPI（已完成）：重新导入 OpenAPI 后端点列表已出现 `research` 组；Website、Base URL、长描述均为新域，公开页已核对。
+- 发信已由用户在 Railway 改为 `Stock Sentinel <hello@sheldontek.com>`（变量已核对，未发测试邮件）。
