@@ -823,7 +823,11 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] 网站直接显示/重置 API key（邮件并行）；防重复订阅；换购沿用同一把 key 并同步档位；登录后回到定价页
 - [x] 定价页修复（2026-12-26）：Pro 月付/年付按钮未登录时显示成两个一样的按钮 → 每个按钮写明方案与价格；RapidAPI 卡片加商品页链接并注明价格以商品页为准
 - [x] 客户自助门户（2026-12-26）：`POST /api/billing/portal` + 定价页「管理订阅 / 取消订阅」按钮；升级后旧订阅自动设「期末取消」；记录 `stripe_customer_id` / `stripe_subscription_id`
-- [ ] 待用户：Stripe 受限密钥加 `customer_portal_write`、`subscription_write` 权限，然后跑 `stripe-setup.mjs --apply --portal`
+- [x] 2026-12-26 真实 $9 付款测试：webhook 开通 pro、网站显示 key（10,000/日）、邮件发件人已换；门户真实页可用（取消按钮受 hCaptcha 保护，自动化过不了）；订阅已用 API 设期末取消；沙盒升级路径 E2E PASS（scripts/stripe-e2e-upgrade.mjs）
+- [x] Resend 发件域名：2026-12-26 已由用户添加并验证 `sheldontek.com`（自动配置 Cloudflare）；Railway 写 `RESEND_FROM` / `RESEND_REPLY_TO` 并实测（管理员 Gmail 收信）
+- [x] RapidAPI 识别已生效并线上实测（PRO 20,000 / BASIC 25 / 伪造 25）；待用户网页后台改价下架 ULTRA
+- [ ] 待用户：Stripe 后台给这笔 $9 退款（受限密钥无 Refunds 权限，403）；测试账号可考虑在管理后台禁用
+- [x] 客户门户配置 `bpc_1UqmTtLa19afLT3bSGktIrsF` 已建并写入 config；受限密钥已加 customer_portal_write、subscription_write 权限并实测
 - [x] 后端识别 RapidAPI 订阅者（RAPIDAPI_PROXY_SECRET），付费套餐 20,000 次/日
 - [x] 盘中风险雷达已实现，默认关闭（RISK_RADAR_ENABLED / RISK_RADAR_ALERT）
 - [ ] 待用户：RapidAPI Proxy Secret 在 Studio → My APIs → Stock Sentinel → Hub Listing → Definitions → Security 标签（不是 Console → Security，也不是 Application Key）；放进 `_shared/.env` 的 `RAPIDAPI_PROXY_SECRET` 后写 Railway

@@ -26,6 +26,9 @@
   Webhook Endpoints 写；Subscriptions 读。
 - 改收费代码后跑沙盒端到端测试：`node scripts/stripe-e2e.mjs [方案]`，打开打印的链接用测试卡付款；
   依次验证开通、只发一个 key、取消后仍可用到期末、到期降 free。
+  升级路径另跑 `node scripts/stripe-e2e-upgrade.mjs`（Pro → Builder 两笔测试卡付款，验证旧订阅自动期末取消）。
+- 2026-12-26 真实 $9 测试通过：Stripe 线上付款成功 → webhook 开通 pro → 网站显示完整 key（限额 10,000）→
+  门户页显示方案/发票/取消按钮；测试账号为 `…+ss-billing-test@gmail.com`，订阅已设期末取消（2027-01-26）。
 - 2026-12-25 曾误建到 HousingSentinel 账户，当天已停用（无订阅）。
 
 | 方案 key | 金额 |
