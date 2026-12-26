@@ -988,11 +988,12 @@ export async function insertSnapshotForDate(prevId, date, patch = {}) {
 export async function getSnapshotHistory(limit = 90) {
   await getDb();
   // 每天只取最新一条（服务重启会当天多次快照，时间轴按日展示即可）
-  return all(`
+  // limit == null：返回全部（网站 Track Record 公开存档不设限，用户 2026-12-26 拍板）
+  const base = `
     SELECT * FROM signal_snapshots
     WHERE id IN (SELECT MAX(id) FROM signal_snapshots GROUP BY date)
-    ORDER BY date DESC LIMIT ?
-  `, [limit]);
+    ORDER BY date DESC`;
+  return limit == null ? all(base) : all(`${base} LIMIT ?`, [limit]);
 }
 
 // --- Admin Signal Overrides ---

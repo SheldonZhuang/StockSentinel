@@ -572,6 +572,8 @@
     "note": "When the subscription expires the quota drops to Free automatically; renewing restores it. The key is never disabled.",
     "pageTitle": "Pricing — Stock Sentinel",
     "keySlow": "Payment received, but activation is still processing. Refresh this page shortly; if the new plan or key still does not appear after a few minutes, email hello@sheldontek.com.",
-    "getFreeKey": "Get free key (250/day)"
+    "getFreeKey": "Get free key (250/day)",
+    "switchPlan": "Switch to {plan}",
+    "switchHint": "Change plan anytime in the Stripe portal — upgrade, downgrade, or switch monthly/yearly; charges are prorated."
   }
 }

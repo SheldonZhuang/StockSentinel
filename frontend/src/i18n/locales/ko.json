@@ -572,6 +572,8 @@
     "note": "구독이 만료되면 자동으로 Free 한도로 내려가며, 갱신하면 복구됩니다. 키는 비활성화되지 않습니다.",
     "pageTitle": "요금 — Stock Sentinel",
     "keySlow": "결제는 완료되었지만 활성화를 처리 중입니다. 잠시 후 이 페이지를 새로고침하세요. 몇 분이 지나도 새 요금제나 키가 표시되지 않으면 hello@sheldontek.com 으로 연락해 주세요.",
-    "getFreeKey": "free 키 받기 (일 250회)"
+    "getFreeKey": "free 키 받기 (일 250회)",
+    "switchPlan": "{plan}(으)로 전환",
+    "switchHint": "Stripe 포털에서 언제든 업그레이드·다운그레이드·월간/연간 전환이 가능합니다(일할 정산)."
   }
 }

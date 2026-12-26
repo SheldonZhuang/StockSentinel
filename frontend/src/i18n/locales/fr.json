@@ -572,6 +572,8 @@
     "note": "À l'expiration, le quota repasse automatiquement à Free ; le renouvellement le rétablit. La clé n'est jamais désactivée.",
     "pageTitle": "Tarifs — Stock Sentinel",
     "keySlow": "Paiement reçu, mais l'activation est encore en cours. Actualisez cette page dans un instant ; si la nouvelle formule ou la clé n'apparaît toujours pas après quelques minutes, écrivez à hello@sheldontek.com.",
-    "getFreeKey": "Obtenir une clé free (250/j)"
+    "getFreeKey": "Obtenir une clé free (250/j)",
+    "switchPlan": "Passer à {plan}",
+    "switchHint": "Changez de formule à tout moment dans le portail Stripe — montée, descente ou passage mensuel/annuel, avec prorata."
   }
 }

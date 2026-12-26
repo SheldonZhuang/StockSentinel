@@ -114,6 +114,14 @@ app.use(express.json({ limit: '256kb' })); // 限制请求体，防超大 JSON �
 // Express 5 无请求体时 req.body 是 undefined，路由里解构会抛 TypeError 变成 500；补成空对象走正常的 400 校验
 app.use('/api', (req, res, next) => { req.body ??= {}; next(); });
 
+// TEMP-IPDEBUG (134号：排查 Railway/Vercel 代理链的 X-Forwarded-For，实测后立即删除)
+app.get('/api/__ipdebug', (req, res) => {
+  const pick = p => Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith(p)));
+  res.json({ xff: req.headers['x-forwarded-for'] || null, xri: req.headers['x-real-ip'] || null,
+    forwarded: req.headers.forwarded || null, vercel: pick('x-vercel'), railway: pick('x-railway'),
+    ip: req.ip, ips: req.ips, remote: req.socket.remoteAddress, host: req.headers.host, proto: req.protocol });
+});
+
 // 内部 /api 保底限流（120号）：CORS 白名单只约束浏览器，脚本/AI 客户端可直打 /api/signal
 // 等只读路由绕开 /v1 的 keyless 25/日与付费 key 体系（与"/mcp batch 绕过限流"同构，这次
 // 绕的是整个 /api 前缀）。120/min 与 /v1 分钟闸持平：正常前端一次加载十余请求远够用，
@@ -189,9 +197,11 @@ app.get('/api/signal', asyncRoute(async (req, res) => {
   res.json(payload);
 }));
 
-// GET /api/signal/history
+// GET /api/signal/history — 网站 Track Record 公开存档（不设 365 天上限；用户 2026-12-26 拍板：
+// 用户需要完整历史作参考）。不传 limit 返回全部；/v1/signal/history 的 30/365 天分级只针对开放 API
 app.get('/api/signal/history', asyncRoute(async (req, res) => {
-  const limit = Math.max(1, Math.min(parseInt(req.query.limit) || 90, 365));
+  const raw = parseInt(req.query.limit);
+  const limit = Number.isFinite(raw) && raw > 0 ? Math.min(raw, 50000) : null;
   const history = await getSnapshotHistory(limit);
   res.json(history);
 }));

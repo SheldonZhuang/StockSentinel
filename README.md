@@ -196,6 +196,6 @@ npm run build
 ## 联系与许可
 
 - 联系 / 支持：hello@sheldontek.com（GitHub Issue 亦可）
-- 许可：本仓库未声明开源许可证，默认保留所有权利；商业使用、数据再分发请先联系。
+- 许可：保留所有权利（`mcp/package.json` 的 `license` 为 `UNLICENSED`，不是开源许可证）；未经书面许可不得复制、再分发或商用。
 - 隐私政策：[frontend/public/privacy.html](frontend/public/privacy.html) · 服务条款：[frontend/public/terms.html](frontend/public/terms.html)
 - 所有信号与数据仅供研究参考，不构成投资建议。

@@ -44,7 +44,7 @@ Enterprise 100,000 ($999/yr); RapidAPI 20,000 ($19.99/mo, billed through RapidAP
 self-serve at https://stocksentinel.org/pricing (Stripe; paid quotas are tied to subscription validity).
 Research Q&A (POST /research/ask) daily limits: free key 5; Pro 50; RapidAPI PRO 50 (RapidAPI BASIC free plan: not included); Builder 200; Enterprise 500.
 Signal history depth: keyless and free keys get the most recent 30 days; paid plans (Pro and above) get 365 days.
-The public archive on the website (/track-record) and the history endpoint both cover at most the latest 365 days.
+The full public archive on the website (/track-record) is not limited (all daily snapshots since day one). The /v1/signal/history API endpoint still returns at most 365 days (30 days for free keys).
 
 ## Humans
 

@@ -22,6 +22,7 @@
           <button v-if="canManage" class="key-btn" :disabled="openingPortal" @click="openPortal">{{ $t('pricing.manageSub') }}</button>
         </div>
         <p class="key-hint">{{ $t(keyError ? 'pricing.keyError' : apiKey?.key ? 'pricing.keySave' : 'pricing.keyHidden') }}</p>
+        <p v-if="canManage" class="key-hint">{{ $t('pricing.switchHint') }}</p>
       </div>
 
       <div class="plan-grid">
@@ -35,7 +36,7 @@
             <button
               v-for="a in p.actions" :key="a.plan" class="plan-btn"
               :disabled="busy === a.plan"
-              @click="checkout(a.plan)"
+              @click="canManage ? openPortal() : checkout(a.plan)"
             >
               {{ chooseLabel(a) }}
             </button>
@@ -216,9 +217,11 @@ const plans = [
   },
 ];
 
-// 每个按钮都写明买的是哪一档、什么周期（Pro 有月付/年付两个按钮，未登录时不能显示成两个一样的按钮）
+// 每个按钮都写明买的是哪一档、什么周期（Pro 有月付/年付两个按钮，未登录时不能显示成两个一样的按钮）。
+// 已有 Stripe 订阅的用户：点任何方案都用门户自助切换（升级/降级/换周期，按比例结算）
 function chooseLabel(a) {
-  return t('pricing.choose', { plan: `${t(a.nameKey)} ${t(a.priceKey)}` });
+  const plan = `${t(a.nameKey)} ${t(a.priceKey)}`;
+  return t(canManage.value ? 'pricing.switchPlan' : 'pricing.choose', { plan });
 }
 
 // 文案用换行分隔：vue-i18n 会把 | 当成单复数分隔符，只返回其中一段

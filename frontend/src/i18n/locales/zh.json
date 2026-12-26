@@ -572,6 +572,8 @@
     "note": "订阅到期后自动降为 Free 配额，续费即恢复；key 不会被禁用。",
     "pageTitle": "定价 — 股哨兵",
     "keySlow": "付款已收到，但开通还在处理中。请稍后刷新本页；如几分钟后仍未显示新档位或 key，请发邮件到 hello@sheldontek.com。",
-    "getFreeKey": "领取 free key（250 次/日）"
+    "getFreeKey": "领取 free key（250 次/日）",
+    "switchPlan": "切换为 {plan}",
+    "switchHint": "可在 Stripe 门户中随时升级、降级或切换月付/年付，费用按比例结算。"
   }
 }

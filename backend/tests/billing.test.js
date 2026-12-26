@@ -208,3 +208,22 @@ describe('134号：改价后老订阅识别与管理员禁用保护', () => {
     expect(deps.createApiKey).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('134号：门户自助换方案（同一订阅改价）', () => {
+  it('当前订阅自身从 Builder 降为 Pro（门户换方案）→ 生效并把 key 档位降为 pro', async () => {
+    const deps = makeDeps(subOf('pro_monthly', 'active', now() + 30 * DAY, { id: 'sub_cur', customer: 'cus_1' }),
+      { getUserById: vi.fn().mockResolvedValue({ id: 7, is_subscribed: 1, subscription_tier: 'builder', subscription_expires_at: '2099-01-01 00:00:00', stripe_subscription_id: 'sub_cur' }) });
+    deps.stripe.mockImplementation(async (method, p) => {
+      if (method === 'GET' && p === '/subscriptions/sub_cur') return subOf('pro_monthly', 'active', now() + 30 * DAY, { id: 'sub_cur', customer: 'cus_1' });
+      if (method === 'GET' && p.startsWith('/subscriptions?')) return { data: [] };
+      return {};
+    });
+    expect(await handleStripeEvent(subEvt('updated', { id: 'sub_cur' }), deps)).toMatchObject({ handled: true, tier: 'pro' });
+    expect(deps.updateUserAdmin).toHaveBeenCalledWith(7, expect.objectContaining({ subscriptionTier: 'pro' }));
+  });
+  it('旧订阅（id 与当前记录不同）的低档续费仍被忽略', async () => {
+    const deps = makeDeps(subOf('pro_monthly', 'active', now() + 30 * DAY, { id: 'sub_old', customer: 'cus_1' }),
+      { getUserById: vi.fn().mockResolvedValue({ id: 7, is_subscribed: 1, subscription_tier: 'builder', subscription_expires_at: '2099-01-01 00:00:00', stripe_subscription_id: 'sub_new' }) });
+    expect(await handleStripeEvent(subEvt('updated', { id: 'sub_old' }), deps)).toMatchObject({ handled: false, reason: 'superseded' });
+  });
+});

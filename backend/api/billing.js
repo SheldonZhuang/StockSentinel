@@ -249,8 +249,11 @@ async function processStripeEvent(event, deps) {
     || (status === 'canceled' && Number(periodEnd) * 1000 > Date.now());
 
   const u = await getUser(userId);
-  // 升级后旧的低档订阅仍可能续费：不能把用户降回低档
-  if (active && rankOf(u) > TIER_RANK[tier]) return { handled: false, reason: 'superseded' };
+  // 升级后旧的低档订阅仍可能续费：不能把用户降回低档。
+  // 例外：事件来自用户当前记录的订阅本身（门户自助降档/换方案，同一订阅改价）→ 必须生效。
+  // 旧订阅（id 不同）的续费/结束事件仍按 superseded 忽略
+  const sameSub = u?.stripe_subscription_id && u.stripe_subscription_id === subId;
+  if (active && rankOf(u) > TIER_RANK[tier] && !sameSub) return { handled: false, reason: 'superseded' };
   // 132号：手动永久授权（expires NULL）不能被另一笔旧订阅的结束事件清掉
   if (!active) {
     // 用户可能已换购另一档：旧订阅结束不能关掉新订阅

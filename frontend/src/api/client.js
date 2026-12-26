@@ -41,7 +41,7 @@ export const api = {
   // Signal
   getSignal: () => request('/signal'),
   getDailyReport: () => request('/daily-report'),
-  getSignalHistory: (limit = 90) => request(`/signal/history?limit=${limit}`),
+  getSignalHistory: (limit) => request('/signal/history' + (limit ? `?limit=${limit}` : '')), // 不传 = 全部历史
 
   // Auth
   register: (email, password) => request('/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),

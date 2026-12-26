@@ -117,7 +117,7 @@ async function load() {
   loading.value = true;
   error.value = false;
   try {
-    history.value = await api.getSignalHistory(365);
+    history.value = await api.getSignalHistory(); // 公开存档不设 365 天上限（用户 2026-12-26）
   } catch (e) {
     console.error(e);
     error.value = true;

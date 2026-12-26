@@ -572,6 +572,8 @@
     "note": "Al vencer, la cuota pasa automáticamente a Free; renovar la restaura. La clave nunca se desactiva.",
     "pageTitle": "Precios — Stock Sentinel",
     "keySlow": "Pago recibido, pero la activación aún se está procesando. Recarga esta página en unos instantes; si el nuevo plan o la clave siguen sin aparecer tras unos minutos, escribe a hello@sheldontek.com.",
-    "getFreeKey": "Obtener clave free (250/día)"
+    "getFreeKey": "Obtener clave free (250/día)",
+    "switchPlan": "Cambiar a {plan}",
+    "switchHint": "Cambia de plan en cualquier momento en el portal de Stripe: sube, baja o cambia entre mensual y anual, con prorrateo."
   }
 }
