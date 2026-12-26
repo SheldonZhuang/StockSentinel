@@ -134,9 +134,11 @@ export function invalidateKeyCache() {
 async function resolveTier(req) {
   // 只认 X-API-Key 请求头：查询参数 ?api_key= 会泄漏到代理/平台日志、浏览器历史、Referer，
   // 等于把长期有效的付费密钥写进多处明文日志，已移除该支持
-  const key = req.get('X-API-Key');
-  const rapid = key ? null : rapidApiCaller(req);
+  // RapidAPI 身份优先于 key：网关会给每个请求注入我们自己的 X-API-Key，先看 key 会把
+  // BASIC 订阅者当成 Pro，且所有订阅者共用一个 key 的额度（2026-12-26 经网关实测）
+  const rapid = rapidApiCaller(req);
   if (rapid) return rapid;
+  const key = req.get('X-API-Key');
   if (!key) return { id: `ip:${normalizeIpForQuota(req.ip)}`, tier: 'keyless' };
 
   const cached = keyCache.get(key);

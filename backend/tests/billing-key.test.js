@@ -68,6 +68,16 @@ describe('RapidAPI 网关识别', () => {
     expect(again.headers['x-ratelimit-remaining']).toBe('19998');
     expect((await request(app).get('/v1/x').set(h('s3cret', 'PRO', 'carol'))).headers['x-ratelimit-remaining']).toBe('19999');
   });
+  it('网关同时注入 X-API-Key：仍按订阅套餐计，不按 key 档位', async () => {
+    process.env.RAPIDAPI_PROXY_SECRET = 's3cret';
+    const key = 'sk_ss_' + 'a1'.repeat(24);
+    await storage.createApiKey(key, 'rapidapi', 'pro');
+    const withKey = (...a) => ({ ...h(...a), 'X-API-Key': key });
+    expect(await limitOf({ 'X-API-Key': key })).toBe('10000');
+    expect(await limitOf(withKey('s3cret', 'BASIC', 'dave'))).toBe('25');
+    expect(await limitOf(withKey('s3cret', 'PRO', 'erin'))).toBe('20000');
+    expect(await limitOf(withKey('guess', 'PRO', 'frank'))).toBe('10000'); // 代理密钥不对：只认 key 本身
+  });
   it('密钥错误或未配置：伪造的付费头无效', async () => {
     expect(await limitOf(h('guess', 'PRO'))).toBe('25');
     process.env.RAPIDAPI_PROXY_SECRET = 's3cret';
