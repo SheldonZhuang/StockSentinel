@@ -982,3 +982,13 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - `PricingView` 订阅 active 但 tier 为 NULL 时显示 Pro 与后端 effectiveTierFor 兜底 pro 一致，未改。
 ### 验证
 - 后端 `npx vitest run`：63 文件 / 964 通过（新增 6 个用例）；前端 `npm test`：7 文件 / 54 通过；`npm run build` 成功。
+
+## 134 号追加（用户反馈后，2026-12-26）
+- [x] Track Record 网站存档真的不限 365 天：`/api/signal/history` 不传 limit 返回全部、limit 上限放大到 50000；`getSnapshotHistory(null)` 取全部；TrackRecordView 不传 limit；llms.txt 改回 not limited（注明 /v1 仍 365 天 / free key 30 天）。
+- [x] 许可证：`mcp/package.json` 改 UNLICENSED，README 对齐「保留所有权利」；MCP 升 1.1.4（package/lock/server.json/index.js/backend/api/mcp.js），待用户 npm publish（--registry=https://registry.npmjs.org/，需 OTP）；npm 1.1.3 元数据仍为 MIT。
+- [x] 方案自由切换（代码侧）：billing 门户开放 subscription_update（4 个站内价格、create_prorations）；`processStripeEvent` 同订阅降档不再判 superseded；定价页有 Stripe 客户时方案按钮改走门户并提示可在门户内切换（7 语言 switchPlan/switchHint）。
+- [ ] Stripe 门户配置实际更新：`node scripts/stripe-setup.mjs --apply --portal` 被 auto mode 分类器拦截，需用户批准/自行运行；首次运行曾返回 400，已让脚本打印 Stripe 错误详情。
+- [x] trust proxy：实测直连 Railway 两跳（客户端, 边缘节点），Vercel 重写会塌缩为 Vercel IP；改 `trust proxy 2` + 前端生产直连 https://api.stocksentinel.org/api；已删临时诊断端点并修复误留的 `});`（6af3ed4 部署 SUCCESS）。
+- [x] openapi.yaml 保留 3.0.3（RapidAPI/GPT Actions 导入器兼容；3.1 需把 4 处 nullable 改类型数组，收益低风险高）。
+### 追加验证
+- 后端 63 文件 / 966 通过；线上：/api/__ipdebug 404、/api/signal 200、/api/signal/history 全量 172 条、CORS 预检 204 + ACAO、stocksentinel.org/llms.txt 为 not limited、线上 bundle 含 api.stocksentinel.org 与 switchPlan/switchHint/claimFreeKey。

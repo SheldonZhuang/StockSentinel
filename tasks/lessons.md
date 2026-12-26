@@ -219,3 +219,8 @@ grep 该函数全部调用点（api/ backtest/ tests/ 三处），状态机字�
 - 在第三方平台建资源前，先核对密钥属于哪个账户（看已有产品和 webhook），密钥能用不等于账户对。
 - 共用账户的 webhook 会收到其他项目的事件：不认识的价格必须忽略，不能给默认档位。
 - 列环境变量只输出变量名（`--json` 后取 keys），不要靠 sed 给表格输出脱敏。
+
+## 2026-12-26 代理链与删除脚本
+- **删代码块用括号配对，不要 `index("});\n")`**：匹配到 `res.json({...});` 里的 `});` 留下语法错误并推上生产；删后必须 `node --check` + 跑测试再提交。
+- **Railway 直连两跳**：XFF = 真实客户端 IP + 每次变化的边缘节点 IP，`x-real-ip` 为客户端，客户端伪造的 XFF 被整体丢弃；`trust proxy 1` 取到边缘节点 → 不同 IP 桶导致限流计数振荡。Vercel 重写会把 XFF 换成 Vercel 出口 IP，真实 IP 只在 x-vercel-forwarded-for，故前端生产改直连 api 子域。
+- Stripe 脚本 POST 返回 400 要打印响应体 `data.error.message`，否则无从排查。
