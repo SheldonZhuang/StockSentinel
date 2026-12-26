@@ -223,6 +223,19 @@ describe('runIngest', () => {
     expect(st.coverage.length).toBe(2);
   });
 
+  it('failed 达到 3 次后进入 7 天冷却；冷却到期自动再试，--retry-failed 立即重试（132号）', async () => {
+    // 接上一个用例：accession 已 failed ×3 且 fetched_at=刚才
+    mockEdgar({ failDoc: true });
+    let s = await runIngest({ tickers: ['TESTCO'], asOf: '2026-10-21', log: () => {} });
+    expect(s.failed).toBe(0); // 冷却中跳过
+    db.run("UPDATE filings SET fetched_at = '2020-01-01 00:00:00' WHERE accession = '0000000001-26-000002'");
+    s = await runIngest({ tickers: ['TESTCO'], asOf: '2026-10-21', log: () => {} });
+    expect(s.failed).toBe(1); // 冷却到期 → 再试一次
+    expect(db.get("SELECT attempts FROM filings WHERE accession = '0000000001-26-000002'").attempts).toBe(4);
+    s = await runIngest({ tickers: ['TESTCO'], asOf: '2026-10-21', log: () => {}, retryFailed: true });
+    expect(s.failed).toBe(1); // 显式 --retry-failed 忽略冷却
+  });
+
   it('同进程内互斥', async () => {
     let release;
     edgarGet.mockImplementation(url => (url.includes('/companyfacts/')

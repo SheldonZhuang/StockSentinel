@@ -382,7 +382,9 @@
   },
   "footer": {
     "sources": "数据源：FRED · SEC EDGAR · OpenRouter · 市场行情",
-    "disclaimer": "本工具仅供研究参考，不构成投资建议"
+    "disclaimer": "本工具仅供研究参考，不构成投资建议",
+    "privacy": "隐私政策",
+    "terms": "服务条款"
   },
   "track": {
     "navLink": "信号存档",
@@ -401,7 +403,14 @@
     "correctionOn": "更正日期",
     "correctionBefore": "更正前",
     "correctionAfter": "更正后",
-    "correctionReason": "原因"
+    "correctionReason": "原因",
+    "corrFinal": "最终信号",
+    "corrMonetary": "货币维",
+    "corrRate": "利率",
+    "corrDecision": "决议日",
+    "corrSource": "来源",
+    "corrSourceFed": "Fed 官方声明",
+    "corrSourceFred": "FRED 序列"
   },
   "dailyReport": {
     "title": "AI 每日解读"
@@ -530,7 +539,7 @@
     "proFeatures": "无限自选股\n完整 365 天 API 历史\n10,000 次/日\n公司研究问答 50 次/日",
     "builderName": "Builder",
     "builderPrice": "$29/月",
-    "builderFeatures": "50,000 次/日\n远程 MCP\n盘中风险雷达（上线后）\nWebhook（规划中）\n研究问答 200 次/日",
+    "builderFeatures": "完整 365 天 API 历史\n50,000 次/日\n盘中风险雷达（影子运行）\nWebhook（规划中）\n研究问答 200 次/日",
     "entName": "Enterprise",
     "entPrice": "$999/年",
     "entFeatures": "100,000 次/日\n数据再分发许可（另议）\nSLA 与优先支持\n研究问答 500 次/日",
@@ -557,6 +566,7 @@
     "cancel": "已取消付款。",
     "error": "无法创建结算会话，请稍后再试。",
     "note": "订阅到期后自动降为 Free 配额，续费即恢复；key 不会被禁用。",
-    "pageTitle": "定价 — 股哨兵"
+    "pageTitle": "定价 — 股哨兵",
+    "keySlow": "付款已收到，但开通还在处理中。请稍后刷新本页；如几分钟后仍未显示新档位或 key，请发邮件到 hello@sheldontek.com。"
   }
 }

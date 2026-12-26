@@ -94,6 +94,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
 import { api } from '../api/client.js';
+import { i18n } from '../i18n/index.js';
 
 const MAG7 = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA'];
 const ETFS = ['QQQ', 'SPY'];

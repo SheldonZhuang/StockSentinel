@@ -92,10 +92,14 @@ let cache = null;
 export async function resolveModel({ force = false, prefer = 'claude' } = {}) {
   const key = `${prefer}`;
   if (!force && cache?.[key] && Date.now() - cache[key].at < CACHE_MS) return cache[key].value;
-  if (!process.env.OPENROUTER_API_KEY) throw new Error('OPENROUTER_API_KEY not set');
-  const orModels = (await axios.get(`${OR_BASE}/models`, { timeout: 30000 })).data?.data || [];
+  // 132号：没有 OpenRouter key 时不再直接抛错——只要配了本机 Claude 网关，网关候选照样可用
+  // （此前 OPENROUTER_API_KEY 缺失让"本机 Claude 网关"兜底永远不可达）
+  const hasOR = !!process.env.OPENROUTER_API_KEY;
+  const hasGW = !!(process.env.CLAUDE_GATEWAY_URL && process.env.CLAUDE_GATEWAY_KEY);
+  if (!hasOR && !hasGW) throw new Error('OPENROUTER_API_KEY not set (and no Claude gateway configured)');
+  const orModels = hasOR ? ((await axios.get(`${OR_BASE}/models`, { timeout: 30000 })).data?.data || []) : [];
   let gwIds = null;
-  if (process.env.CLAUDE_GATEWAY_URL && process.env.CLAUDE_GATEWAY_KEY) {
+  if (hasGW) {
     try {
       const r = await axios.get(`${String(process.env.CLAUDE_GATEWAY_URL).replace(/\/$/, '')}/v1/models`,
         { headers: { Authorization: `Bearer ${process.env.CLAUDE_GATEWAY_KEY}` }, timeout: 30000 });

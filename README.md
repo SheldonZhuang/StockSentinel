@@ -2,12 +2,14 @@
 
 美股投资进攻/防守信号判断与示警工具：四维数据驱动信号 + 公开 Track Record + 开放 API/MCP。
 
+**线上地址**：[网站](https://stocksentinel.sheldontek.com) · [开放 API](https://api.stocksentinel.sheldontek.com/v1/signal) · [远程 MCP](https://api.stocksentinel.sheldontek.com/mcp) · [定价](https://stocksentinel.sheldontek.com/pricing) · [Track Record](https://stocksentinel.sheldontek.com/track-record) · [研究笔记](https://stocksentinel.sheldontek.com/research) · [隐私政策](https://stocksentinel.sheldontek.com/privacy.html) · [服务条款](https://stocksentinel.sheldontek.com/terms.html)
+
 ## 产品定位
 
 股哨兵不做选股建议，只回答"现在是进攻时机还是防守时机"：
 
 - **长线选股**遵循奥地利经济学派（供需决定价格），交由用户自行按"优质国家/龙头产业/龙头企业"原则选定标的。
-- **短线时机**遵循政治经济学（政策扰乱市场价格），把 AI 供需与货币/财政/行政政策松紧转化为四档信号：🟢进攻 Attack / 🟡观望 Watch / 🟠减仓观望 Reduce / 🔴全面防守 Defense。
+- **短线时机**遵循政治经济学（政策扰乱市场价格），把 AI 供需与货币/财政/行政政策松紧转化为四档信号：🟢进攻 Attack / 🟡观望 Neutral / 🟠减仓观望 Reduce / 🔴全面防守 Defense。
 - 进攻 = 买在无人问津处；防守 = 卖在人声鼎沸时。
 - 进攻信号采用非对称 AND 逻辑（详见下文），防守信号采用 OR 逻辑（宁可错杀）。
 
@@ -28,7 +30,7 @@
 
 **全局叠加（防守分级）**：
 
-- **进攻（非对称）** = AI供需宽松（主动引擎发动）+ 货币/财政/行政均不收紧（中性即可，任一收紧即否决）+ 无锁 + 美债收益率曲线（10y−3m）未处倒挂确认期（近63个交易日中倒挂 ≥51 天否决进攻档准入，2026-08-04 窗口口径）+ 信用利差（BAA10Y）90日走阔 <+60bp（2026-07-30 采纳）+ 实际利率（政策利率−12M截尾PCE）<1.5%（2026-08-04 采纳）——三个否决器均只否决进攻、不触发防守，不在信用恐慌/深度限制性利率下开最激进档位。另有趋势地板（2026-08-04）：市场跌破 10 月 SMA 时最终档位至少为减仓观望。
+- **进攻（非对称）** = AI供需宽松（主动引擎发动）+ 货币/财政/行政均不收紧（中性即可，任一收紧即否决）+ 无锁 + 三个进攻否决器（均只否决进攻、不触发防守，不在信用恐慌/深度限制性利率下开最激进档位；2026-07-30 起，2026-08-04 扩充）：① 美债收益率曲线（10y−3m）未处倒挂确认期（近63个交易日中倒挂 ≥51 天否决进攻档准入）② 信用利差（BAA10Y）90日走阔 <+60bp ③ 实际利率（政策利率−12M截尾PCE）<1.5%。另有趋势地板（2026-08-04）：市场跌破 10 月 SMA 时最终档位至少为减仓观望。
 - **仅单维收紧 = 减仓观望**：停止加仓、提高警觉，不必减存量仓位（回测实证：单维收紧月份市场月均收益不低于其他月份）。
 - **双维以上收紧或锁激活 = 全面防守**。例外：纯"货币+财政"双维共振（无行政维、无锁）只到减仓观望。
 - **锁机制**：萨姆锁（`SAHMREALTIME` ≥0.5）与应对式调整锁（利率单次 ≥50bp）强制全面防守；解锁 = 利率降至 ≤0.25%（零利率区间无条件解锁），或锁龄满60天且触发条件已消失时出现 <50bp 小幅调整。
@@ -47,11 +49,12 @@
 
 | 通道 | 位置 | 说明 |
 |---|---|---|
-| **开放 REST API** | `/v1/*`（[OpenAPI 规范](backend/openapi.yaml)） | `X-API-Key` 鉴权；免key试用 25次/日/IP，free 250/日，Pro 10,000/日，Builder 50,000/日，Enterprise 100,000/日（付费档与订阅有效期挂钩，到期自动按 free 计）；`/pricing` 支持 Stripe 订阅（付款后 webhook 自动开通并发 key），也可由管理后台手工签发 |
+| **开放 REST API** | `/v1/*`（[OpenAPI 规范](backend/openapi.yaml)，线上自发现 `GET /v1/openapi.yaml`） | `X-API-Key` 鉴权（RapidAPI 渠道走网关代理密钥）；免key试用 25次/日/IP，free 250/日，Pro 10,000/日，Builder 50,000/日，Enterprise 100,000/日，RapidAPI 20,000/日（付费档与订阅有效期挂钩，到期自动按 free 计）；free/keyless 只能取最近 30 天历史，付费档 365 天；`/pricing` 支持 Stripe 订阅（付款后 webhook 自动开通并发 key），也可由管理后台手工签发 |
 | **MCP Server** | [`mcp/`](mcp/) | Claude Desktop/Cursor 等一行配置接入，8个工具（当前信号/历史/产业链/个股/回测/日报/研究笔记/ask_company） |
 | **Claude Skill** | [`skills/stock-sentinel/`](skills/stock-sentinel/SKILL.md) | 教 AI 正确理解四维框架与解读规范 |
-| **AI 日报** | `/v1/daily-report` | 每日 cron 后 LLM 自动生成中英双语信号解读（经 OpenRouter，可配 `AI_REPORT_MODEL`） |
+| **AI 日报** | `/v1/daily-report` | 每日 cron 后 LLM 自动生成中英双语信号解读（OpenRouter 或本机 Claude 网关，可配 `AI_REPORT_MODEL`） |
 | **公开 Track Record** | 网站 `/track-record` | 每日信号档位归档 + 更正留痕（见 [docs/track-record-corrections.md](docs/track-record-corrections.md)）+ 回测成绩，供任何人验证 |
+| **公司研究笔记** | 网站 `/research`、`/v1/research/notes/*` | AI 产业链 8 家公司的季度结构化研究笔记，每条陈述附 SEC 原文出处 |
 | **发现层（SEO/GEO，125号）** | `llms.txt` / `robots.txt` / `sitemap.xml`（网站根）、`GET /v1/openapi.yaml`（API 自发现）、首页 meta/OG/JSON-LD | 让搜索引擎与 AI Agent 自动发现全部调用通道；首页对未登录访客开放只读（个人化功能仍需登录） |
 
 > 所有输出均附免责声明：仅供研究参考，不构成投资建议。
@@ -59,6 +62,26 @@
 **后台管理**（`/admin`，仅管理员）：信号覆盖 / 锁应急清除 / 密钥签发 / **用户管理与API用量监控**
 （注册与订阅状态、剩余时间与配额、按用户端点统计与30天调用明细、全站功能热度——资源投放依据），
 详见 [docs/admin-guide.md](docs/admin-guide.md)。
+
+## 定价与档位
+
+| 档位 | 价格 | 每日 API 配额 | 历史 | 研究问答/日 | 其他 |
+|---|---|---|---|---|---|
+| Free（无 key / free key） | $0 | 25（无 key）/ 250 | 30 天 | 5（需 free key） | 1 个自选股 |
+| Pro | $9/月 或 $79/年 | 10,000 | 365 天 | 50 | 无限自选股 |
+| Builder | $29/月 | 50,000 | 365 天 | 200 | Webhook（规划中） |
+| Enterprise | $999/年 | 100,000 | 365 天 | 500 | 数据再分发许可（另议）、SLA |
+| RapidAPI | $19.99/月（RapidAPI 结算） | 20,000 | 365 天 | 50 | 经 RapidAPI 平台订阅 |
+
+每日信号与 Track Record 始终公开；付费只解锁更高配额、完整历史与自动化能力。订阅到期自动降为 Free 配额，key 不禁用。详情见 [docs/pricing-and-ops.md](docs/pricing-and-ops.md)。
+
+```bash
+# 免 key 试用当前信号
+curl https://api.stocksentinel.sheldontek.com/v1/signal
+
+# 带 key 调用（付费档可取 365 天历史）
+curl -H "X-API-Key: sk_ss_..." "https://api.stocksentinel.sheldontek.com/v1/signal/history?limit=365"
+```
 
 ## 公司研究 Agent
 
@@ -70,7 +93,7 @@
 每条陈述都附 SEC 原文链接、字符区间和逐字引文，生成后由程序逐条核对；核对不通过的陈述标记为"待人工核对"，不会被悄悄保留。研究笔记**不参与**进攻/防守信号判定。
 
 - **网站**：[`/research`](https://stocksentinel.sheldontek.com/research)，公开只读，点数字可跳到原文出处
-- **开放 API**：`GET /v1/research/notes/{ticker}/{quarter}`、`POST /v1/research/ask`（问答需要 API key，free 档每日 5 次）
+- **开放 API**：`GET /v1/research/notes/{ticker}/{quarter}`、`POST /v1/research/ask`（问答需要 API key；每日额度 free 5 次、Pro 50、RapidAPI 50、Builder 200、Enterprise 500）
 - **MCP**：`get_research_note`、`ask_company`
 - **评估**：`npm run eval:research`。160 个 XBRL 金标事实上，Claude 与 Grok 数值准确率 100%；AI 盲评有用性分别为 4.59 / 4.06（5 分制）
 - **文档**：架构、评估方法、已知局限与成本见 [docs/research-agent.md](docs/research-agent.md)；演示脚本见 [docs/research-agent-demo-script.md](docs/research-agent-demo-script.md)
@@ -133,7 +156,16 @@ GITHUB_BACKUP_TOKEN=fine_grained_pat   # 仅需该仓库 Contents 读写（可�
 ADMIN_PASSWORD=strong_password         # 强烈建议：启动种子管理员账户并封锁 ADMIN_EMAIL 抢注（116号）
 INSTANCE_ROLE=primary                  # primary(默认,云端)|replica(本机第二实例：不群发订阅邮件、不上传备份)
 BACKUP_ENCRYPTION_KEY=64_hex_chars     # 备份 AES-256-GCM 加密（可选；两实例须同钥并在密码管理器留底）
-BACKEND_PUBLIC_URL=https://your-api    # 邮件一键退订链接的基址（可选，默认 Railway 域名）
+BACKEND_PUBLIC_URL=https://api.stocksentinel.sheldontek.com  # 邮件一键退订链接的基址（可选，默认 Railway 域名）
+FRONTEND_URL=https://stocksentinel.sheldontek.com            # 邮件/Stripe 回跳的站点地址（CORS 白名单同源）
+RESEND_FROM=Stock Sentinel <noreply@sheldontek.com>          # 发件人（域名需在 Resend 验证；默认 onboarding@resend.dev 仅测试用）
+RESEND_REPLY_TO=hello@sheldontek.com                         # 回复地址（公司邮箱）
+STRIPE_SECRET_KEY=sk_live_or_test                            # Stripe 订阅收款（可选，不配则 /pricing 无法结账）
+STRIPE_WEBHOOK_SECRET=whsec_...                              # Stripe webhook 签名密钥（与上一行成对）
+RAPIDAPI_PROXY_SECRET=your_rapidapi_proxy_secret             # RapidAPI 网关代理密钥：按订阅者计 20,000 次/日（可选，不配则 RapidAPI 请求按 IP 25 次/日）
+RISK_RADAR_ENABLED=0                                         # 盘中风险雷达：1=只记录事件（影子运行），默认关；仅告警、不改判定
+RISK_RADAR_ALERT=0                                           # 再加 1 才给管理员发邮件（须先开 RISK_RADAR_ENABLED=1）
+FED_REFRESH_ENABLED=1                                        # FOMC/月度发布即时刷新（默认开）；FED_SOURCE_DISABLED=1 可临时关掉 Fed 官网源
 PORT=3001
 ```
 
@@ -159,4 +191,11 @@ npm run build
 
 信号体系已过十轮专家复查与多轮方法论审查（判定逻辑 v2、防守分级、收益率曲线否决、趋势再入场、降档迟滞、capex 单季侦察兵与指引下修事件 N3、信用利差进攻否决均已实证定案），全量测试用例全过，每日云端自动运行并公开存档。capex 指引自动检测为双源（EDGAR 新闻稿 + web 检索电话会/媒体），财报后单公司 capex 快报（单季/TTM 额度同比、本财年/未来指引）自动入档。第七轮系统性审查（116号，2026-07-30）修复了 FOMC 决议日货币维闪变、N3 事件绕过降档迟滞、邮件发送库错误语义（失败被计成功）、双实例重复群发与备份互踩等 30 余处，详见 [docs/systematic-review-2026-07-30.md](docs/systematic-review-2026-07-30.md)。
 
-**后续迭代**：付费订阅墙的实际启用、移动端原生 App/小程序、Google OAuth 登录接入。
+**后续迭代**：移动端原生 App / 小程序、Google OAuth 登录接入、Builder 档 Webhook 与盘中风险雷达转正。
+
+## 联系与许可
+
+- 联系 / 支持：hello@sheldontek.com（GitHub Issue 亦可）
+- 许可：本仓库未声明开源许可证，默认保留所有权利；商业使用、数据再分发请先联系。
+- 隐私政策：[frontend/public/privacy.html](frontend/public/privacy.html) · 服务条款：[frontend/public/terms.html](frontend/public/terms.html)
+- 所有信号与数据仅供研究参考，不构成投资建议。

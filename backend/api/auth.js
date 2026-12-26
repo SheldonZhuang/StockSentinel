@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { createUser, getUserByEmail, getUserById, revokeUserTokens } from '../utils/storage.js';
@@ -19,9 +20,15 @@ const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing-safety', SALT_ROUN
 //  ② IP+邮箱层（20/min，2026-07-30 M2）——暴力尝试单个账号时误伤面收敛到该账号，
 //    不会封掉全站登录
 const authIpLimiter = ipRateLimit({ max: 60 });
+// 邮箱先哈希再进键（132号）：原始邮箱长度可达 256kb（全局 body 上限），匿名每次换一个超长值
+// 即可撑爆限流桶内存；哈希后定长，且不影响同一邮箱的 20/min 计数
 const authLimiter = ipRateLimit({
   max: 20,
-  keyFn: req => `${req.ip}|${typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : ''}`,
+  keyFn: req => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const hashed = email ? crypto.createHash('sha256').update(email).digest('hex').slice(0, 16) : '';
+    return `${req.ip}|${hashed}`;
+  },
 });
 router.use(['/register', '/login'], authIpLimiter, authLimiter);
 

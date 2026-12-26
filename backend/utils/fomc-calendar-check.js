@@ -50,8 +50,16 @@ export async function checkFomcCalendar({ today, alert, fetchHtml, local = DECIS
     : '官网日历页解析不到今年的日程（可能改版），请人工核对 backend/config/fomc-meetings.js';
   console.warn(`[fomc-calendar] ${error}`);
   if (error !== lastAlertKey) {
-    lastAlertKey = error;
-    await alert({ stage: 'FOMC 日历与官网不一致', error });
+    // 132号：发送成功才落去重键；发送失败（抛错或 mailer 返回 {failed:1}）下次看门狗重试
+    let ok = true;
+    try {
+      const r = await alert({ stage: 'FOMC 日历与官网不一致', error });
+      if (r && r.failed) ok = false;
+    } catch (e) {
+      ok = false;
+      console.warn('[fomc-calendar] alert send failed:', e?.message || e);
+    }
+    if (ok) lastAlertKey = error;
   }
   return { ok: false, missing, extra };
 }

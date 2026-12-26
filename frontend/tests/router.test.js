@@ -19,6 +19,7 @@ describe('router auth guard', () => {
     const auth = useAuthStore();
     auth.user.value = null;
     auth.checked.value = false;
+    auth._resetInitState();
     vi.clearAllMocks();
   });
 
@@ -62,6 +63,33 @@ describe('router auth guard', () => {
     router.push('/admin');
     await router.isReady();
     expect(router.currentRoute.value.path).toBe('/admin');
+  });
+
+  it('logged-in user visiting /login?redirect=/pricing is sent to the redirect target (132号)', async () => {
+    localStorage.setItem('token', 'fake-token');
+    api.getMe.mockResolvedValue({ id: 1, email: 'user@example.com', isAdmin: false });
+    const router = await buildRouter();
+    router.push('/login?redirect=/pricing');
+    await router.isReady();
+    expect(router.currentRoute.value.path).toBe('/pricing');
+  });
+
+  it('logged-in user visiting /login?redirect=//evil.example is sent to / (no open redirect)', async () => {
+    localStorage.setItem('token', 'fake-token');
+    api.getMe.mockResolvedValue({ id: 1, email: 'user@example.com', isAdmin: false });
+    const router = await buildRouter();
+    router.push('/login?redirect=//evil.example');
+    await router.isReady();
+    expect(router.currentRoute.value.path).toBe('/');
+  });
+
+  it('auth.init network failure keeps checked=false so a later navigation retries (132号)', async () => {
+    localStorage.setItem('token', 'fake-token');
+    api.getMe.mockRejectedValueOnce(Object.assign(new Error('network'), { status: 0 }));
+    const auth = useAuthStore();
+    await auth.init();
+    expect(auth.checked.value).toBe(false);
+    expect(localStorage.getItem('token')).toBe('fake-token');
   });
 
   it('redirects logged-in user away from /login to /', async () => {

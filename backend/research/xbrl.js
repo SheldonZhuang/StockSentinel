@@ -37,6 +37,12 @@ export function flattenCompanyFacts(json, ticker, since) {
 export async function refreshXbrlFacts(ticker, cik, since) {
   const res = await edgarGet(companyFactsUrl(cik), { timeout: 60000 });
   const rows = flattenCompanyFacts(res.data, ticker, since);
+  // 132号：空结果不删旧事实——companyfacts 偶发返回空 units（见 EDGAR 空对象陷阱）或结构异常时，
+  // 先 DELETE 再插 0 行会把该公司已有的事实全部清空，后续查询全变 null
+  if (!rows.length) {
+    console.warn(`[xbrl] ${ticker}: companyfacts returned no facts (keeping existing rows)`);
+    return 0;
+  }
   tx(() => {
     run('DELETE FROM xbrl_facts WHERE ticker = ?', [ticker]);
     for (const r of rows) {

@@ -8,6 +8,7 @@ import path from 'path';
 import crypto from 'crypto';
 import axios from 'axios';
 import { DB_PATH, getLatestSnapshot } from './storage.js';
+import { todayET } from './datetime.js';
 
 const API = 'https://api.github.com';
 
@@ -180,7 +181,8 @@ export async function backupDatabase() {
     if (!fs.existsSync(DB_PATH)) return { ok: false, error: `db file not found: ${DB_PATH}` };
     const buf = encryptBackup(fs.readFileSync(DB_PATH));
     const b64 = buf.toString('base64');
-    const day = new Date().toISOString().slice(0, 10);
+    // 132号：备份在美东 21:00 跑，UTC 已是次日 → 文件名按美东日期，与快照日期口径一致
+    const day = todayET();
     const dated = `backups/${day.slice(0, 4)}/stock-sentinel-${day}.db`;
     const localSnapDate = (await getLatestSnapshot().catch(() => null))?.date || null;
 

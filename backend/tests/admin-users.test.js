@@ -243,5 +243,8 @@ describe('付费档位 builder / enterprise（2026-12-25 定价体系）', () =>
     expect(storage.effectiveTierFor({ is_subscribed: 1, subscription_expires_at: null, subscription_tier: 'builder' }, ['pro'])).toBe('builder');
     expect(storage.effectiveTierFor({ is_subscribed: 1, subscription_expires_at: null }, ['pro'])).toBe('pro');
     expect(storage.effectiveTierFor({ is_subscribed: 0 }, ['builder'])).toBe('free');
+    // 132号：管理员把订阅档显式设为 free（或到期事件写成 free）时不能兜底成 pro
+    expect(storage.effectiveTierFor({ is_subscribed: 1, subscription_expires_at: null, subscription_tier: 'free' }, ['free'])).toBe('free');
+    expect(storage.effectiveTierFor({ is_subscribed: 1, subscription_expires_at: null, subscription_tier: 'free' }, [])).toBe('free');
   });
 });

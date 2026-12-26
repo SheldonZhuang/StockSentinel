@@ -95,6 +95,23 @@ describe('resolveModel', () => {
     await expect(resolveModel()).rejects.toThrow(/no model available.*claude-opus-5.5.*grok-4.7/);
   });
 
+  it('没有 OPENROUTER_API_KEY 但配了网关 → 只探测网关候选，不请求 OpenRouter（132号）', async () => {
+    delete process.env.OPENROUTER_API_KEY;
+    process.env.CLAUDE_GATEWAY_URL = 'https://gw.example';
+    process.env.CLAUDE_GATEWAY_KEY = 'gk';
+    axios.get.mockImplementation(async url => ({ data: { data: url.includes('openrouter') ? OR : GW.map(id => ({ id })) } }));
+    axios.post.mockResolvedValue({ data: {} });
+    const r = await resolveModel();
+    expect(r.id).toBe('gateway:claude-opus-5-5');
+    expect(axios.get.mock.calls.some(c => String(c[0]).includes('openrouter'))).toBe(false);
+    expect(axios.post.mock.calls.every(c => String(c[0]).includes('gw.example'))).toBe(true);
+  });
+
+  it('既没有 OPENROUTER_API_KEY 也没有网关 → 明确报错', async () => {
+    delete process.env.OPENROUTER_API_KEY;
+    await expect(resolveModel()).rejects.toThrow(/OPENROUTER_API_KEY not set/);
+  });
+
   it('只允许 Claude / Grok：其他厂商不进候选；RESEARCH_MODEL 指定也拒绝', async () => {
     for (const id of ['anthropic/claude-opus-5.5', 'x-ai/grok-4.7', 'gateway:claude-opus-5-5']) expect(isAllowedModel(id)).toBe(true);
     for (const id of ['deepseek/deepseek-v3.2', 'z-ai/glm-5.3-prime', 'minimax/minimax-m2', 'qwen/qwen3-max', 'openrouter/auto', 'gateway:gpt-5', '']) {

@@ -382,7 +382,9 @@
   },
   "footer": {
     "sources": "Data: FRED · SEC EDGAR · OpenRouter · Market feeds",
-    "disclaimer": "For research reference only. Not investment advice."
+    "disclaimer": "For research reference only. Not investment advice.",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service"
   },
   "track": {
     "navLink": "Track Record",
@@ -401,7 +403,14 @@
     "correctionOn": "Corrected on",
     "correctionBefore": "Before",
     "correctionAfter": "After",
-    "correctionReason": "Reason"
+    "correctionReason": "Reason",
+    "corrFinal": "Final signal",
+    "corrMonetary": "Monetary",
+    "corrRate": "Rate",
+    "corrDecision": "Decision date",
+    "corrSource": "Source",
+    "corrSourceFed": "Fed statement",
+    "corrSourceFred": "FRED series"
   },
   "dailyReport": {
     "title": "AI Daily Brief"
@@ -530,7 +539,7 @@
     "proFeatures": "Unlimited watchlist\nFull 365-day API history\n10,000 requests/day\n50 research Q&A/day",
     "builderName": "Builder",
     "builderPrice": "$29/mo",
-    "builderFeatures": "50,000 requests/day\nRemote MCP\nIntraday risk radar (when launched)\nWebhooks (planned)\n200 research Q&A/day",
+    "builderFeatures": "Full 365-day API history\n50,000 requests/day\nIntraday risk radar (shadow mode)\nWebhooks (planned)\n200 research Q&A/day",
     "entName": "Enterprise",
     "entPrice": "$999/yr",
     "entFeatures": "100,000 requests/day\nData redistribution licence (by agreement)\nSLA & priority support\n500 research Q&A/day",
@@ -557,6 +566,7 @@
     "cancel": "Payment cancelled.",
     "error": "Could not create a checkout session. Please try again later.",
     "note": "When the subscription expires the quota drops to Free automatically; renewing restores it. The key is never disabled.",
-    "pageTitle": "Pricing — Stock Sentinel"
+    "pageTitle": "Pricing — Stock Sentinel",
+    "keySlow": "Payment received, but activation is still processing. Refresh this page shortly; if the new plan or key still does not appear after a few minutes, email hello@sheldontek.com."
   }
 }

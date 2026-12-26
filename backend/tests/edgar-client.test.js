@@ -27,7 +27,7 @@ describe('edgarGet', () => {
   it('带 SEC 要求的裸 UA', async () => {
     axios.get.mockResolvedValue({ data: 1 });
     await edgarGet('https://data.sec.gov/x');
-    expect(axios.get.mock.calls[0][1].headers['User-Agent']).toBe('StockSentinel admin@stocksentinel.app');
+    expect(axios.get.mock.calls[0][1].headers['User-Agent']).toBe('StockSentinel hello@sheldontek.com');
     expect(EDGAR_HEADERS['User-Agent']).not.toMatch(/[()/]/);
   });
 

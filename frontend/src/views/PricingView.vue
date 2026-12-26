@@ -7,8 +7,8 @@
       <div v-if="banner" :class="['banner', banner]">{{ $t(`pricing.${banner}`) }}</div>
       <div v-if="auth.user.value?.subscription?.active" class="banner active">
         {{ $t('pricing.current', {
-          tier: auth.user.value.subscription.tier || 'pro',
-          date: auth.user.value.subscription.expiresAt || '—',
+          tier: tierLabel(auth.user.value.subscription.tier || 'pro'),
+          date: fmtDate(auth.user.value.subscription.expiresAt),
         }) }}
       </div>
 
@@ -59,7 +59,7 @@ import { useI18n } from 'vue-i18n';
 import { api } from '../api/client.js';
 import { useAuthStore } from '../stores/auth.js';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
@@ -109,16 +109,42 @@ async function openPortal() {
     openingPortal.value = false;
   }
 }
-// 付款后等 Stripe 通知到达（通常几秒），最多等 40 秒
+// 当前方案显示：tier 代码 → 本地化档位名；ISO 时间 → 本地日期
+function tierLabel(tier) {
+  const map = { free: 'pricing.freeName', pro: 'pricing.proName', builder: 'pricing.builderName', enterprise: 'pricing.entName', rapidapi: 'pricing.rapidName' };
+  return map[tier] ? t(map[tier]) : (tier || '—');
+}
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+  try { return new Intl.DateTimeFormat(locale.value || undefined, { dateStyle: 'medium' }).format(d); } catch { return d.toISOString().slice(0, 10); }
+}
+
+// 付款后等 Stripe 通知到达（通常几秒），最多等 40 秒。
+// 新购：等 API key 出现；升级（已有 key）：等订阅档位变化（132号：此前只看 key 前缀，升级场景会立刻"成功"，
+// 实际档位还没变）。40 秒仍未生效时明确提示稍后刷新，而不是静默停在旧状态
 async function waitForActivation() {
   keyPending.value = true;
+  let startTier = null;
+  try {
+    const me0 = await api.getMe();
+    auth.user.value = me0;
+    startTier = me0?.subscription?.active ? me0.subscription.tier : null;
+  } catch { /* ignore */ }
+  let activated = false;
   for (let i = 0; i < 20 && alive; i++) {
     await loadKey();
-    if (apiKey.value?.prefix) break;
+    let curTier = startTier;
+    if (startTier) {
+      try { auth.user.value = await api.getMe(); curTier = auth.user.value?.subscription?.tier ?? startTier; } catch { /* ignore */ }
+    }
+    if (startTier ? curTier !== startTier : !!apiKey.value?.prefix) { activated = true; break; }
     await new Promise(r => setTimeout(r, 2000));
   }
   keyPending.value = false;
   try { auth.user.value = await api.getMe(); } catch { /* ignore */ }
+  if (!activated && alive) banner.value = 'keySlow';
 }
 onUnmounted(() => { alive = false; });
 

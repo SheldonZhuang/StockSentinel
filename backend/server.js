@@ -289,8 +289,12 @@ const handleUnsubscribe = asyncRoute(async (req, res) => {
   const token = String(req.query.t || '');
   // 常数时间比较（120号）：!== 按字符短路，可被时序侧信道逐位猜 token（退订端点无登录门槛）
   const expected = email ? unsubscribeToken(email) : '';
-  const tokenOk = !!email && !!token && token.length === expected.length
-    && (await import('crypto')).timingSafeEqual(Buffer.from(token), Buffer.from(expected));
+  // 132号：按 Buffer 字节长度比较——token.length 是 UTF-16 码元数，非 ASCII 字符时字节数不同会让
+  // timingSafeEqual 抛 RangeError（500）；直接比字节长度既安全又不会抛
+  const tokenBuf = Buffer.from(token, 'utf8');
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  const tokenOk = !!email && tokenBuf.length > 0 && tokenBuf.length === expectedBuf.length
+    && (await import('crypto')).timingSafeEqual(tokenBuf, expectedBuf);
   if (!tokenOk) {
     return res.status(400).send('Invalid unsubscribe link');
   }

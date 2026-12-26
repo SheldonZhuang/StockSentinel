@@ -666,7 +666,13 @@ const TIER_RANK = ['enterprise', 'builder', 'pro'];
 export function effectiveTierFor(user, keyTiers = []) {
   if (!isSubscriptionActive(user)) return 'free';
   const candidates = [user.subscription_tier, ...keyTiers].filter(Boolean);
-  return TIER_RANK.find(t => candidates.includes(t)) || 'pro';
+  const best = TIER_RANK.find(t => candidates.includes(t));
+  if (best) return best;
+  // 132号：显式 free（管理员降档 / Stripe 到期写成 free）必须就是 free。
+  // 原实现只认 TIER_RANK 三档，找不到就兜底 pro——把显式 free 的订阅用户也算成 Pro（配额/自选股全按 pro）
+  if (user.subscription_tier === 'free') return 'free';
+  // 历史手工订阅用户没有 subscription_tier 列值（NULL），兜底 pro
+  return 'pro';
 }
 
 /** 某用户的生效付费档（自选股上限等非 API 配额场景用） */

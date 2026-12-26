@@ -107,8 +107,10 @@ async function alertBudget(pool, reason) {
  * @throws BudgetExceededError（未发请求）；其他错误在记账后抛出
  */
 export async function chat(o) {
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) throw new Error('OPENROUTER_API_KEY not set');
+  // 132号：只要 OpenRouter key 或本机 Claude 网关任一可用即可（key 由 providerFor 按模型取）
+  if (!process.env.OPENROUTER_API_KEY && !(process.env.CLAUDE_GATEWAY_URL && process.env.CLAUDE_GATEWAY_KEY)) {
+    throw new Error('OPENROUTER_API_KEY not set (and no Claude gateway configured)');
+  }
   let model = o.model;
   if (!model) {
     // 方案 B（用户 2026-10-21）：Claude 优先；本月日常预算用掉 80% 后，剩余调用自动改用 Grok（便宜 3–5 倍），

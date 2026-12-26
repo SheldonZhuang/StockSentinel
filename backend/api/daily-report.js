@@ -42,9 +42,8 @@ function parseJsonLoose(text) {
 let noticedDate = null;
 async function notifyFailure(date, err) {
   if (noticedDate === date) return;
-  noticedDate = date;
   const noCredit = err?.response?.status === 402;
-  await sendAdminNotice(process.env.ADMIN_EMAIL, {
+  const result = await sendAdminNotice(process.env.ADMIN_EMAIL, {
     tag: '股哨兵日报',
     subject: noCredit ? 'AI 日报未生成：OpenRouter 额度用尽' : 'AI 日报未生成',
     lines: [
@@ -52,7 +51,9 @@ async function notifyFailure(date, err) {
       `错误：${String(err?.message || err).slice(0, 300)}`,
       noCredit ? '请到 openrouter.ai/settings/credits 充值；充值后下一次每日任务会自动恢复。' : '下一次每日任务会自动重试。',
     ],
-  }).catch(() => {});
+  }).catch(() => null);
+  // 132号：发送失败（mailer 不抛错，返回 {failed:1}）不落去重标记，下次触发仍会尝试通知
+  if (result && !result.failed) noticedDate = date;
 }
 export function _resetReportNotice() { noticedDate = null; }
 
@@ -61,7 +62,10 @@ export function _resetReportNotice() { noticedDate = null; }
  * LLM 偶发输出非 JSON（实测 2026-07-17/19/20 三次），失败自动重试一次
  */
 export async function generateDailyReport(payload, attempt = 1) {
-  if (!process.env.OPENROUTER_API_KEY || !payload) return null;
+  // 132号：OpenRouter key 或本机 Claude 网关任一配置即可生成（resolveModel 会选可用模型）
+  const llmConfigured = !!process.env.OPENROUTER_API_KEY
+    || !!(process.env.CLAUDE_GATEWAY_URL && process.env.CLAUDE_GATEWAY_KEY);
+  if (!llmConfigured || !payload) return null;
 
   try {
     // 选模型也在 try 内：它会发网络请求，抛出会让 cron 后面的数据库备份跑不到

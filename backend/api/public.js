@@ -62,6 +62,13 @@ const PAID_TIERS = new Set(['pro', 'rapidapi', 'builder', 'enterprise']);
 // free/keyless 开放 API 历史窗口（2026-12-25 付费墙）：Pro 及以上 365 天，免费 30 天
 const FREE_HISTORY_LIMIT = 30;
 
+// 历史窗口规则唯一出处（132号）：/v1/signal/history 与远程 MCP get_signal_history 共用。
+// 远程 MCP 原先自己 getSnapshotHistory(min(limit,365))，免费档可经 /mcp 绕过 30 天窗口
+export function resolveHistoryLimit(requested, tier) {
+  const n = Math.max(1, Math.min(parseInt(requested) || 90, 365));
+  return PAID_TIERS.has(tier) ? n : Math.min(n, FREE_HISTORY_LIMIT);
+}
+
 const usage = new Map(); // identifier → { day, count }
 const USAGE_MAX = 50_000; // 容量上限：keyless 条目是 `ip:x`，轮换 IPv6 可无限造新键，无上限会撑到 OOM
 
@@ -223,9 +230,7 @@ router.get('/signal', asyncRoute(async (req, res) => {
 
 // GET /v1/signal/history?limit=90 — 信号历史（公开 track record）
 router.get('/signal/history', asyncRoute(async (req, res) => {
-  const requested = Math.max(1, Math.min(parseInt(req.query.limit) || 90, 365));
-  const paid = PAID_TIERS.has(req.usageMeta?.tier);
-  const limit = paid ? requested : Math.min(requested, FREE_HISTORY_LIMIT);
+  const limit = resolveHistoryLimit(req.query.limit, req.usageMeta?.tier);
   const rows = await getSnapshotHistory(limit);
   res.json(withDisclaimer({
     history: rows.map(r => ({
@@ -270,12 +275,14 @@ router.get('/backtest/summary', asyncRoute(async (req, res) => {
 
 // ---- 公司研究 Agent（129号阶段5）----
 // ask 的单独额度（用户 2026-10-21 定）：keyless 不开放；free 每日 5 次；pro 每日 50 次。同时受 ask 预算池（每月 $3）约束
-const ASK_DAILY_LIMITS = { keyless: 0, free: 5, pro: 50, builder: 200, enterprise: 500 };
+const ASK_DAILY_LIMITS = { keyless: 0, free: 5, pro: 50, rapidapi: 50, builder: 200, enterprise: 500 };
 const askUsage = new Map(); // identifier → { day, count }（内存计数；进程重启清零可接受：预算池才是硬上限）
 
 /** ask 次数额度（/v1 与 /mcp 共用）：返回 null 表示放行并已计数，否则返回 {status, error, message} */
 export function takeAskQuota(meta = {}) {
-  const tier = meta.keyId == null ? 'keyless' : (meta.tier || 'free');
+  // 132号：按 tier 判档而不是按 keyId——RapidAPI 付费订阅者没有 keyId（由网关密钥识别），
+  // 原逻辑把他们当 keyless 直接 403；RapidAPI 档按 pro 同额 50 次/日
+  const tier = meta.tier && meta.tier !== 'keyless' ? meta.tier : (meta.keyId == null ? 'keyless' : (meta.tier || 'free'));
   const limit = ASK_DAILY_LIMITS[tier] ?? 0;
   if (!limit) return { status: 403, error: 'api_key_required', message: 'ask requires an API key (free tier: 5/day)' };
   const day = new Date().toISOString().slice(0, 10);

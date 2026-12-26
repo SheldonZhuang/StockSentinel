@@ -13,7 +13,7 @@ import { fileURLToPath } from 'url';
 import { buildSignalPayload, buildAiChainPayload } from './payloads.js';
 import { fetchStockData } from './fetch-stocks.js';
 import { getSnapshotHistory, getLatestDailyReport } from '../utils/storage.js';
-import { rateLimit, takeAskQuota, refundAskQuota } from './public.js';
+import { rateLimit, takeAskQuota, refundAskQuota, resolveHistoryLimit } from './public.js';
 import { askCompany, getNote } from '../research/ask.js';
 import { ipRateLimit } from '../utils/ip-rate-limit.js';
 import { recordCall } from '../utils/usage-log.js';
@@ -41,10 +41,11 @@ function buildServer(usageMeta = {}) {
 
   server.tool(
     'get_signal_history',
-    '获取信号历史存档（公开可验证的 track record）：每日的最终档位与四维状态，按日期倒序。可用于回看信号在近期市场事件中的表现。',
-    { limit: z.number().int().min(1).max(365).optional().describe('返回天数，默认90，最大365') },
+    '获取信号历史存档（公开可验证的 track record）：每日的最终档位与四维状态，按日期倒序。可用于回看信号在近期市场事件中的表现。免费档（无 key 或 free key）最多返回最近 30 天；Pro 及以上最多 365 天。',
+    { limit: z.number().int().min(1).max(365).optional().describe('返回天数，默认90，最大365（免费档最多30）') },
     async ({ limit }) => {
-      const rows = await getSnapshotHistory(Math.max(1, Math.min(limit || 90, 365)));
+      // 132号：与 /v1/signal/history 共用同一窗口规则，修掉免费档经远程 MCP 绕过 30 天付费墙
+      const rows = await getSnapshotHistory(resolveHistoryLimit(limit, usageMeta?.tier));
       return asText({
         history: rows.map(r => ({
           date: r.date,

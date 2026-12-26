@@ -841,3 +841,70 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 
 - 后端 948 项通过、前端 49 项通过；新域名 HTTPS 证书有效；经新站 `/api/signal` 200；新 API 子域 webhook 无签名返回 400（路由可达，验签生效）
 - 邮件继续用 `noreply@sheldontek.com` 发、`hello@sheldontek.com` 收（Google MX 不变）；若将来改用独立域名发信，需在 Resend 另行验证
+
+# 132号：全面深度检查（2026-12-26，用户要求）
+
+> 范围：后端全部代码、网站前端、MCP/skills、文档/README/OpenAPI/llms.txt/SEO 文件。StockSentinel 没有小程序端（小程序在 HousingSentinel 项目里）。
+
+- [x] 并行派 4 个子代理审查：① 后端 API/鉴权/计费/限流 ② 后端数据管线/信号/研究/邮件/定时任务 ③ 网站前端（视图/组件/状态/路由/i18n/测试） ④ MCP/skills/OpenAPI/SEO/GEO/文档一致性
+- [x] 人工逐条复核子代理发现的问题（对照 tasks/lessons.md 排除既有设计），确认根因
+- [x] 修复确认的问题（小步提交），每条补测试
+- [x] 跑后端 + 前端全量测试与构建，线上验证（新域名站点/API/webhook）
+- [x] 更新 README、docs、GitHub 项目简介，提交推送并确认部署
+
+## 132号复核（2026-12-26）
+
+### 已修复（代码）
+
+后端：
+- B1 限流桶键无上限 + 过期桶永不回收（OOM 风险）：`utils/ip-rate-limit.js` 键长哈希上限 200、每窗口清扫过期桶；`api/auth.js` 登录限流键改用 email 哈希。
+- B3 `effectiveTierFor` 把显式 free 订阅用户判成 pro：改为按档位排名取最高，显式 free 返回 free；补测试。
+- B4 远程 MCP `get_signal_history` 绕过 30 天免费墙上限：改用 `resolveHistoryLimit`，描述与 `mcp/index.js` 同步。
+- B5 RapidAPI 档 ask 403：`ASK_DAILY_LIMITS` 补 `rapidapi: 50`，`takeAskQuota` 档位归一修正。
+- B7 手动长期订阅被旧订阅删除事件清掉：`billing.js` 识别无到期时间的手动档位。
+- B9 乱序 webhook 事件误取消新订阅：`cancelSupersededSubscriptions` 跳过比保留订阅更新的订阅。
+- B10 并发重置 key 出现双 key：先禁用旧 key 再建新 key。
+- P1 告警"先记去重标记后发送"（发送失败永不重试）：`fed-coverage.js`、`fomc-calendar-check.js`、`daily-report.js` 改为发送成功才落去重标记。
+- P2 非决议日页面访问/看门狗也全量拉 10 条 FRED 序列：`fed-refresh.js` 加轻量短路（日历→Fed RSS/声明探测临时会议→无决议直接返回）；补 4 条测试。
+- P3 研究采集 failed 3 次后永久跳过：改为 7 天冷却自动重试，`scripts/research-ingest.mjs --retry-failed` 立即重试；补测试。
+- P4 退订端点 `timingSafeEqual` 按 UTF-16 长度比较，非 ASCII 会抛 500：改按 Buffer 字节长度。
+- P5 备份 dated 文件名用 UTC 日期（21:00 ET 备份成次日）：改用美东日期 `todayET()`。
+- P6 缺 `OPENROUTER_API_KEY` 时直接 throw，使本机 Claude 网关兜底不可达：`research/models.js`、`research/llm.js`、`api/daily-report.js` 改为 OpenRouter 或网关任一可用即可；补测试。
+- P7 `refreshXbrlFacts` 空结果仍先 DELETE 清空旧事实：空结果保留旧行并告警。
+- P8 邮件退订链接靠 `replace('</div>\n  ')` 注入脆弱：改显式 `<!--UNSUBSCRIBE-->` 占位符。
+- P9 EDGAR User-Agent 旧邮箱 `admin@stocksentinel.app` → `hello@sheldontek.com`（同步测试）。
+
+前端：
+- F1 `WatchlistPanel.vue` 使用 `i18n.global.t` 未导入 i18n（401/429 文案报错）：补 import。
+- F2 `auth.init()` 网络失败也置 `checked=true`（一次抖动整页显示未登录）：网络失败保持未检查，5 秒冷却后下次导航重试；补测试。
+- F3 隐私政策更新（Stripe/Resend/Vercel/处理方/密钥短暂展示/联系邮箱）；新增 `terms.html` 服务条款；全站页脚加 Privacy/Terms/联系链接（7 语言）。
+- F4 `index.html` JSON-LD offers 旧价 $9.99 → 各档 Offer（Pro $9/$79、Builder $29、Enterprise $999、RapidAPI $19.99）。
+- F5 `llms.txt` 删"管理员签发"旧句，补 RapidAPI、各档 ask 额度、30/365 天历史、定价/隐私/条款链接。
+- F6 定价页付款后 40 秒超时无提示、升级场景只看 key 前缀即"成功"：升级按档位变化轮询，超时显示 `keySlow` 提示（7 语言）。
+- F7 管理后台 `TIER_LIMITS` 缺 builder/enterprise/rapidapi 显示 `x/undefined`：补齐。
+- F9 定价页"当前方案"显示原始 tier 代码与 ISO 时间：本地化档位名与日期。
+- F10 TrackRecord 更正字段 `final=reduce` 等内部代码：本地化显示（7 语言新增 track.corr* 键）。
+- F11 已登录访问 `/login?redirect=/pricing` 一律回首页：回站内 redirect（防开放重定向）；补测试。
+- F12 ResearchView 不响应浏览器前进/后退改 `?ticker=&quarter=`：加 watch。
+- F13 路由切换只改 title/description，og:url/og:title 停在首页：同步。
+- F14 删除本地过期 `frontend/dist`（旧域名+旧价，未跟踪构建产物）。
+
+文档：
+- D6 `backend/openapi.yaml`：否决器编号 ①③②→①②③、"两者"→"三个"、日期"2026-07-30 起，2026-08-04 扩充"；补 RapidAPI 鉴权、401 invalid_api_key、30/365 天历史、各档 ask 额度。
+- D8 README：线上地址导航、neutral 档名、档位价格表、curl 示例、环境变量补 STRIPE/RESEND/FRONTEND_URL/RAPIDAPI/RISK_RADAR/FED_*、联系与许可；删"付费订阅墙待启用"。
+- D10 `docs/admin-guide.md` 订阅管理段更新为 Stripe 自助 + 手动兜底 + 升级语义。
+- D11 `docs/pricing-and-ops.md` 档位表去掉 Pro 的"邮件/档位提醒"（所有用户都有）、Builder 文案与定价页一致；7 语言 `builderFeatures` 同步。
+- D5 `docs/listing-materials.md`、`docs/publishing-guide.md`：旧域名→新域名、watch→neutral、ULTRA/改价/RapidAPI 订阅者计数、隐私 URL、sitemap 4 页、Stripe 已上线。
+- D12 `backend/tests/mcp.test.js`：标题 6→8 工具，新增描述一致性 + `resolveHistoryLimit` 测试。
+- D13 `mcp/index.js` 版本注释、`mcp/server.json` 增 `STOCKSENTINEL_API_URL` 可选变量、`mcp/README.md` 额度更新。
+
+### 复核后不改（记录理由）
+- B2 Vercel 重写后 `/api/*` 的 `req.ip` 是否共享桶：不确定、改动风险高，保持现状。
+- B6 `/v1` 分钟闸 120/min 对 Enterprise 偏低：现有设计，未改。
+- B8 已有手工同档 key 时付款页空白：可接受，未改。
+- B11 注册 409 暴露邮箱已注册：常规产品行为，未改。
+- B12 注册默认开启示警邮件：文档口径改为"开启提醒后发送"（隐私政策已写明），未改代码。
+- B13 ask 4kb 请求体限制实际无效：低风险，未改。
+
+### 验证
+- 后端 `npx vitest run`：63 文件 / 957 通过；前端 `npm test`：7 文件 / 52 通过；`npm run build` 成功。

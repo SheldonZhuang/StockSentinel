@@ -124,7 +124,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import { useI18n } from 'vue-i18n';
@@ -211,6 +211,17 @@ async function loadList() {
   }
 }
 onMounted(loadList);
+// 浏览器前进/后退改变 ?ticker=&quarter= 时跟随（132号）：此前只在 onMounted 读一次查询参数
+watch(() => [route.query.ticker, route.query.quarter], () => {
+  if (!companies.value.length) return;
+  const t = companies.value.includes(String(route.query.ticker || '').toUpperCase())
+    ? String(route.query.ticker).toUpperCase() : (companies.value[0] || '');
+  const q = String(route.query.quarter || '');
+  if (t === ticker.value && q === quarter.value) return;
+  ticker.value = t;
+  quarter.value = q;
+  loadNote();
+});
 </script>
 
 <style scoped>

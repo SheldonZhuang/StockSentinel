@@ -175,3 +175,47 @@ describe('runFedDecisionRefresh（决议日即时重算）', () => {
     expect(r2.reason).toBe('cooldown');
   });
 });
+
+describe('runFedDecisionRefresh 轻量短路（132号）', () => {
+  it('非决议日且无临时声明 → 不拉 FRED，直接返回 not_decision_day', async () => {
+    let macroCalls = 0;
+    const { deps, updates } = makeDeps({ snap: snapshot({ date: '2026-09-20' }) });
+    deps.fetchMacro = async () => { macroCalls++; return macro(); };
+    deps.fetchLightDecision = async () => null;
+    const r = await runFedDecisionRefresh({ log: () => {}, today: '2026-09-20', bypassCooldown: true, deps });
+    expect(r.updated).toBe(false);
+    expect(r.reason).toBe('not_decision_day');
+    expect(macroCalls).toBe(0);
+    expect(updates).toHaveLength(0);
+  });
+
+  it('非日历决议日但 Fed 当天发布了临时决议声明 → 继续走完整路径', async () => {
+    let macroCalls = 0;
+    const { deps, updates } = makeDeps({ snap: snapshot({ date: '2026-09-20' }) });
+    deps.fetchMacro = async () => { macroCalls++; return macro({ rateDecisionDate: '2026-09-20' }); };
+    deps.fetchLightDecision = async () => ({ decisionDate: '2026-09-20', action: 'raise' });
+    const r = await runFedDecisionRefresh({ log: () => {}, today: '2026-09-20', bypassCooldown: true, deps });
+    expect(macroCalls).toBe(1);
+    expect(r.updated).toBe(true);
+    expect(updates).toHaveLength(1);
+  });
+
+  it('日历决议日 → 不做轻量探测，直接走完整路径', async () => {
+    let lightCalls = 0;
+    const { deps } = makeDeps();
+    deps.fetchLightDecision = async () => { lightCalls++; return null; };
+    const r = await runFedDecisionRefresh({ log: () => {}, today: TODAY, bypassCooldown: true, deps });
+    expect(lightCalls).toBe(0);
+    expect(r.updated).toBe(true);
+  });
+
+  it('轻量探测抛错 → 保守退出（不碰 FRED），等 21:00 完整管道', async () => {
+    let macroCalls = 0;
+    const { deps } = makeDeps({ snap: snapshot({ date: '2026-09-20' }) });
+    deps.fetchMacro = async () => { macroCalls++; return macro(); };
+    deps.fetchLightDecision = async () => { throw new Error('rss down'); };
+    const r = await runFedDecisionRefresh({ log: () => {}, today: '2026-09-20', bypassCooldown: true, deps });
+    expect(r.reason).toBe('not_decision_day');
+    expect(macroCalls).toBe(0);
+  });
+});

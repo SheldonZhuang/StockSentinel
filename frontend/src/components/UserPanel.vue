@@ -203,7 +203,7 @@ const loading = ref(false);
 const usersError = ref(false);
 
 // 与后端 TIER_DAILY_LIMITS 同值仅作展示（权威值在 public.js，429 响应会给真实上限）
-const TIER_LIMITS = { free: 250, pro: 10000 };
+const TIER_LIMITS = { free: 250, pro: 10000, builder: 50000, enterprise: 100000, rapidapi: 20000 };
 
 async function loadUsers(p = 1) {
   loading.value = true;

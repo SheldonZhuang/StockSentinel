@@ -382,7 +382,9 @@
   },
   "footer": {
     "sources": "Données : FRED · SEC EDGAR · OpenRouter · Flux de marché",
-    "disclaimer": "Outil à but de recherche uniquement. Pas un conseil en investissement."
+    "disclaimer": "Outil à but de recherche uniquement. Pas un conseil en investissement.",
+    "privacy": "Politique de confidentialité",
+    "terms": "Conditions d'utilisation"
   },
   "track": {
     "navLink": "Historique",
@@ -401,7 +403,14 @@
     "correctionOn": "Corrigé le",
     "correctionBefore": "Avant",
     "correctionAfter": "Après",
-    "correctionReason": "Raison"
+    "correctionReason": "Raison",
+    "corrFinal": "Signal final",
+    "corrMonetary": "Politique monétaire",
+    "corrRate": "Taux",
+    "corrDecision": "Date de décision",
+    "corrSource": "Source",
+    "corrSourceFed": "Communiqué de la Fed",
+    "corrSourceFred": "Série FRED"
   },
   "dailyReport": {
     "title": "Brief quotidien IA"
@@ -530,7 +539,7 @@
     "proFeatures": "Liste de suivi illimitée\nHistorique API complet sur 365 jours\n10 000 requêtes/jour\n50 questions recherche/jour",
     "builderName": "Builder",
     "builderPrice": "$29/mois",
-    "builderFeatures": "50 000 requêtes/jour\nMCP distant\nRadar de risque intrajournalier (après lancement)\nWebhooks (prévu)\n200 questions recherche/jour",
+    "builderFeatures": "Historique API complet sur 365 jours\n50 000 requêtes/jour\nRadar de risque intraday (mode ombre)\nWebhooks (prévu)\n200 questions recherche/jour",
     "entName": "Enterprise",
     "entPrice": "$999/an",
     "entFeatures": "100 000 requêtes/jour\nLicence de redistribution des données (sur devis)\nSLA et support prioritaire\n500 questions recherche/jour",
@@ -557,6 +566,7 @@
     "cancel": "Paiement annulé.",
     "error": "Impossible de créer la session de paiement. Réessayez plus tard.",
     "note": "À l'expiration, le quota repasse automatiquement à Free ; le renouvellement le rétablit. La clé n'est jamais désactivée.",
-    "pageTitle": "Tarifs — Stock Sentinel"
+    "pageTitle": "Tarifs — Stock Sentinel",
+    "keySlow": "Paiement reçu, mais l'activation est encore en cours. Actualisez cette page dans un instant ; si la nouvelle formule ou la clé n'apparaît toujours pas après quelques minutes, écrivez à hello@sheldontek.com."
   }
 }

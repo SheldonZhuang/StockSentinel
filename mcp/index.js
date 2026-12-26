@@ -28,7 +28,7 @@ const asText = body => ({ content: [{ type: 'text', text: body }] });
 
 const server = new McpServer({
   name: 'stock-sentinel',
-  version: '1.1.1', // 与 backend/api/mcp.js 保持同版（1.1.0：新增研究笔记 / ask_company）
+  version: '1.1.1', // 与 backend/api/mcp.js 保持同版（1.1.0：新增研究笔记 / ask_company；1.1.1：get_signal_history 说明免费档 30 天上限）
 });
 
 server.tool(
@@ -40,8 +40,8 @@ server.tool(
 
 server.tool(
   'get_signal_history',
-  '获取信号历史存档（公开可验证的 track record）：每日的最终档位与四维状态，按日期倒序。可用于回看信号在近期市场事件中的表现。',
-  { limit: z.number().int().min(1).max(365).optional().describe('返回天数，默认90，最大365') },
+  '获取信号历史存档（公开可验证的 track record）：每日的最终档位与四维状态，按日期倒序。可用于回看信号在近期市场事件中的表现。免费档（无 key 或 free key）最多返回最近 30 天；Pro 及以上最多 365 天。',
+  { limit: z.number().int().min(1).max(365).optional().describe('返回天数，默认90，最大365（免费档最多30）') },
   async ({ limit }) => asText(await callApi(`/signal/history?limit=${limit || 90}`))
 );
 

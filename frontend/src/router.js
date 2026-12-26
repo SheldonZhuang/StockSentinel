@@ -61,7 +61,11 @@ router.beforeEach(async (to) => {
 
   if (to.meta.requiresAuth && !auth.user.value) return '/login';
   if (to.meta.requiresAdmin && !auth.isAdmin.value) return '/';
-  if (to.path === '/login' && auth.user.value) return '/';
+  if (to.path === '/login' && auth.user.value) {
+    // 已登录访问 /login?redirect=... 时回到原目标（仅站内路径），而不是一律回首页
+    const r = to.query.redirect;
+    return typeof r === 'string' && /^\/(?![/\\])/.test(r) ? r : '/';
+  }
 });
 
 const HOME_DESCRIPTION = document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
@@ -75,8 +79,14 @@ function applyRouteMeta(to) {
   // 每路由 canonical 与 description（2026-12-24）：此前所有路径都指向首页 canonical，子页会被当重复页
   const canonical = document.querySelector('link[rel="canonical"]');
   if (canonical) canonical.setAttribute('href', SITE_ORIGIN + (to.path === '/' ? '/' : to.path));
+  const descText = to.path === '/' ? HOME_DESCRIPTION : `${title} · ${t('app.subtitle')} · Stock Sentinel`;
   const desc = document.querySelector('meta[name="description"]');
-  if (desc) desc.setAttribute('content', to.path === '/' ? HOME_DESCRIPTION : `${title} · ${t('app.subtitle')} · Stock Sentinel`);
+  if (desc) desc.setAttribute('content', descText);
+  // og:url / og:title 同步当前路由（132号）：分享子页时不再显示首页标题与首页 URL
+  const ogUrl = document.querySelector('meta[property="og:url"]');
+  if (ogUrl) ogUrl.setAttribute('content', SITE_ORIGIN + (to.path === '/' ? '/' : to.path));
+  const ogTitle = document.querySelector('meta[property="og:title"]');
+  if (ogTitle) ogTitle.setAttribute('content', title);
   let robots = document.querySelector('meta[name="robots"]');
   if (to.meta.noindex && !robots) {
     robots = document.createElement('meta');

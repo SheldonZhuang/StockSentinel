@@ -1,5 +1,6 @@
 // 研究文档采集（129号阶段1）：EDGAR 申报 → 原文缓存 → 纯文本 → 章节 → 块（带出处）→ research.db。
-// 增量：filings 表里已 parsed/skipped 的 accession 不再下载；failed 的最多重试 MAX_ATTEMPTS 次。
+// 增量：filings 表里已 parsed/skipped 的 accession 不再下载；failed 的快速重试 MAX_ATTEMPTS 次后
+// 进入 7 天冷却（132号：此前达到次数即永久跳过——解析器修好后旧失败件也永远不再重试）。
 // 原文缓存：<filingsDir>/<accession>/<document>.gz（HTML 压缩原件，改进解析器时可离线重解析）
 //          <filingsDir>/<accession>/<document>.txt（htmlToText 输出，chunks.char_start/end 的基准）
 import fs from 'fs';
@@ -18,6 +19,8 @@ import { budgetStatus } from './llm.js';
 import { indexAllIxbrl } from './ixbrl.js';
 
 const MAX_ATTEMPTS = 3;
+// 达到 MAX_ATTEMPTS 后的冷却期：到期自动再试一次（解析器/网络改善后可自愈）；--retry-failed 可立即重试
+const FAILED_RETRY_COOLDOWN_MS = 7 * 86400000;
 const nowIso = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 
 let running = false;
@@ -190,9 +193,10 @@ function upsertFiling(f, company, ticker, o) {
  * @param {{tickers?: string[], asOf?: string, trigger?: string, log?: Function}} opts
  * @returns 本次运行摘要
  */
-export async function runIngest({ tickers, asOf, trigger = 'manual', log = console.log } = {}) {
+export async function runIngest({ tickers, asOf, trigger = 'manual', log = console.log, retryFailed = false } = {}) {
   if (running) return { skipped: true, reason: 'already running' };
   running = true;
+  const failedRetryCutoff = new Date(Date.now() - FAILED_RETRY_COOLDOWN_MS).toISOString().replace('T', ' ').slice(0, 19);
   // 2026-12-24：初始化/写运行行失败时也必须复位 running，否则本轮之后永久 skipped
   try { await getResearchDb(); } catch (err) { running = false; throw err; }
   const day = asOf || new Date().toISOString().slice(0, 10);
@@ -217,8 +221,13 @@ export async function runIngest({ tickers, asOf, trigger = 'manual', log = conso
       }
       let newForTicker = 0;
       for (const f of selectFilings(sub, company, day)) {
-        const prev = get('SELECT status, attempts FROM filings WHERE accession = ?', [f.accession]);
-        if (prev && (prev.status !== 'failed' || prev.attempts >= MAX_ATTEMPTS)) { ctx.skippedExisting++; continue; }
+        const prev = get('SELECT status, attempts, fetched_at FROM filings WHERE accession = ?', [f.accession]);
+        if (prev) {
+          const failed = prev.status === 'failed';
+          const cooling = failed && prev.attempts >= MAX_ATTEMPTS && !retryFailed
+            && !!prev.fetched_at && prev.fetched_at > failedRetryCutoff;
+          if (!failed || cooling) { ctx.skippedExisting++; continue; }
+        }
         issues.push(...await processFiling(f, company, ticker, ctx));
         ctx.newFilings++;
         newForTicker++;

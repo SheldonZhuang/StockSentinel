@@ -26,6 +26,7 @@ import {
   getLatestSnapshot, getAllOverrides, updateSnapshotFields,
 } from '../utils/storage.js';
 import { fetchMacroData } from '../api/fetch-macro.js';
+import { fetchLatestFedDecision } from '../api/fetch-fed-rate.js';
 import {
   calcFinalSignal, applyYieldCurveVeto, applyCreditSpreadVeto, applyRealRateVeto,
   applyTrendReentry, applyTrendFloor, applyDowngradeHold,
@@ -122,6 +123,35 @@ export async function runFedDecisionRefresh({
 
   const snapshot = await getLatest();
   if (!snapshot) return { updated: false, reason: 'no_snapshot' };
+
+  // 轻量短路（132号）：fetchMacroData 会拉 10 条 FRED 序列（1-3 秒、消耗 FRED 额度），
+  // 而决议日以外它必然返回 rateSource='fred' → 本模块随即退出。此前每次页面访问/每小时看门狗
+  // 都要白跑一轮 FRED。现在先判断"今天是否可能有决议"：
+  //   ① 日历今天就是决议日（含 getLastFomcDecisionDate 推导）→ 直接走完整路径；
+  //   ② 否则只拉 Fed RSS+声明（1-2 次 HTTP，与 21:00 完整管道同一判定源）探测临时/改期会议；
+  //      声明决议日不是今天 → 直接返回 not_decision_day，不碰 FRED。
+  // 依赖注入的测试若只注入 fetchMacro（不注入 fetchLightDecision），视为调用方已接管抓取，跳过预检；
+  // 生产路径（两者都未注入）与注入了 fetchLightDecision 的测试走预检。
+  const runLightCheck = deps.fetchLightDecision ? true : !deps.fetchMacro;
+  if (runLightCheck) {
+    const calendarSaysDecisionDay = isFomcDecisionDate(today) || getLastFomcDecisionDate(today) === today;
+    const alreadyOverriddenToday = snapshot.rate_source === 'fed_statement'
+      && snapshot.rate_decision_date === today;
+    if (!calendarSaysDecisionDay && !alreadyOverriddenToday) {
+      let light = null;
+      if (process.env.FED_SOURCE_DISABLED !== '1') {
+        const fetchLight = deps.fetchLightDecision || fetchLatestFedDecision;
+        try {
+          light = await fetchLight({ today, windowDays: 10 });
+        } catch (err) {
+          console.warn('[fed-refresh] light decision probe failed (falling back to 21:00 cron):', err.message);
+        }
+      }
+      if (!light || light.decisionDate !== today) {
+        return { updated: false, reason: 'not_decision_day', today };
+      }
+    }
+  }
 
   let macroData;
   try {

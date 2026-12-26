@@ -45,7 +45,13 @@
           "operatingSystem": "Web",
           "url": "https://stocksentinel.sheldontek.com/",
           "installUrl": "https://www.npmjs.com/package/stock-sentinel-mcp",
-          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "description": "Free tier: 25 req/day keyless, 250/day with free key; Pro $9.99/mo 10,000/day" },
+          "offers": [
+            { "@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD", "description": "25 req/day keyless, 250/day with free key; 30-day API history" },
+            { "@type": "Offer", "name": "Pro", "price": "9", "priceCurrency": "USD", "description": "$9/mo or $79/yr: 10,000 req/day, 365-day API history, 50 research Q&A/day" },
+            { "@type": "Offer", "name": "Builder", "price": "29", "priceCurrency": "USD", "description": "$29/mo: 50,000 req/day, 200 research Q&A/day" },
+            { "@type": "Offer", "name": "Enterprise", "price": "999", "priceCurrency": "USD", "description": "$999/yr: 100,000 req/day, 500 research Q&A/day" },
+            { "@type": "Offer", "name": "RapidAPI", "price": "19.99", "priceCurrency": "USD", "description": "Billed via RapidAPI: 20,000 req/day" }
+          ],
           "featureList": "Daily US market attack/defense signal; AI-chain bottleneck ranking; stock price percentile; backtest summary; bilingual AI daily report; MCP server (stdio + Streamable HTTP); OpenAPI 3 spec",
           "softwareHelp": "https://stocksentinel.sheldontek.com/llms.txt"
         }

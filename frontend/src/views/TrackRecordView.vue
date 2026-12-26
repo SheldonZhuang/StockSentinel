@@ -82,21 +82,27 @@ import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api } from '../api/client.js';
 
-const { locale } = useI18n();
+const { locale, t } = useI18n();
 const history = ref([]);
 const corrections = ref([]);
 const loading = ref(true);
 const error = ref(false);
 const bt = ref(null);
 
+// 更正字段按当前语言本地化显示（132号：此前直接显示 final=reduce / source=fed_statement 这类内部代码）
 function fmtCorrection(v) {
   if (!v) return '—';
+  const sig = s => {
+    if (['attack', 'neutral', 'defense', 'reduce'].includes(s)) return t(`signal.${s}`);
+    if (['loose', 'neutral', 'tight'].includes(s)) return t(`signalPos.${s}`);
+    return s;
+  };
   const parts = [];
-  if (v.final) parts.push(`final=${v.final}`);
-  if (v.monetary) parts.push(`monetary=${v.monetary}`);
-  if (v.rate != null) parts.push(`rate=${Number(v.rate).toFixed(2)}%`);
-  if (v.rateDecisionDate) parts.push(`decision=${v.rateDecisionDate}`);
-  if (v.rateSource) parts.push(`source=${v.rateSource}`);
+  if (v.final) parts.push(`${t('track.corrFinal')}: ${sig(v.final)}`);
+  if (v.monetary) parts.push(`${t('track.corrMonetary')}: ${sig(v.monetary)}`);
+  if (v.rate != null) parts.push(`${t('track.corrRate')}: ${Number(v.rate).toFixed(2)}%`);
+  if (v.rateDecisionDate) parts.push(`${t('track.corrDecision')}: ${v.rateDecisionDate}`);
+  if (v.rateSource) parts.push(`${t('track.corrSource')}: ${v.rateSource === 'fed_statement' ? t('track.corrSourceFed') : t('track.corrSourceFred')}`);
   return parts.join(' · ');
 }
 

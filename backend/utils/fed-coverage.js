@@ -66,12 +66,20 @@ export async function sendFedCoverageAlert({ status, today, sendAlert, adminEmai
   if (!status.alert || !adminEmail) return false;
   if (alertedDates.has(today)) return false;
   alertedDates.add(today);
+  let result;
   try {
-    await sendAlert(adminEmail, { stage: status.stage, message: status.message, error: status.message });
+    result = await sendAlert(adminEmail, { stage: status.stage, message: status.message, error: status.message });
   } catch (err) {
     // 告警失败不阻止重试：把去重标记撤回，让下一次看门狗再试
     alertedDates.delete(today);
     console.warn('[fed-coverage] alert send failed:', err.message);
+    return false;
+  }
+  // 132号：sendOpsAlert 发送失败不抛错，而是返回 {sent:0, failed:1}（3 次重试后）。
+  // 原实现只 catch 异常，发送失败时去重标记永不撤回 → 当天永久静默，管理员收不到本次告警
+  if (result && result.failed) {
+    alertedDates.delete(today);
+    console.warn('[fed-coverage] alert send failed (mailer returned failed); will retry next sweep');
     return false;
   }
   return true;

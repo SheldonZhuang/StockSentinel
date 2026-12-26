@@ -46,6 +46,16 @@
     <main class="main-content">
       <router-view />
     </main>
+
+    <footer class="site-footer">
+      <a href="/privacy.html">{{ $t('footer.privacy') }}</a>
+      <span aria-hidden="true">·</span>
+      <a href="/terms.html">{{ $t('footer.terms') }}</a>
+      <span aria-hidden="true">·</span>
+      <a href="mailto:hello@sheldontek.com">hello@sheldontek.com</a>
+      <span aria-hidden="true">·</span>
+      <span>{{ $t('footer.disclaimer') }}</span>
+    </footer>
   </div>
 </template>
 
@@ -190,4 +200,12 @@ onMounted(() => auth.init());
   .main-content { padding: 16px 12px; }
   .nav-right { gap: 8px; }
 }
+
+.site-footer {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  padding: 20px 16px 28px; font-size: var(--fs-xs); color: var(--text-4);
+  border-top: 1px solid var(--border-1); margin-top: 32px;
+}
+.site-footer a { color: var(--text-3); text-decoration: none; }
+.site-footer a:hover { color: var(--text-1); text-decoration: underline; }
 </style>

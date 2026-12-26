@@ -6,7 +6,7 @@
 import axios from 'axios';
 
 export const EDGAR_HEADERS = {
-  'User-Agent': 'StockSentinel admin@stocksentinel.app',
+  'User-Agent': 'StockSentinel hello@sheldontek.com',
   'Accept-Encoding': 'gzip, deflate',
 };
 

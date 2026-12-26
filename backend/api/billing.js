@@ -168,7 +168,10 @@ function subscriptionIdOf(type, obj) {
 // 升级后旧订阅会继续续费扣款：新订阅生效时把同一客户下其他本项目订阅设为「期末取消」。
 // 不立即取消，已付的周期仍然有效；也不碰其他产品/其他项目的订阅（只认本项目价格）。
 // 失败只记日志不回滚：订阅动作需要 subscription_write 权限，缺权限不能拖垮开通 webhook。
-async function cancelSupersededSubscriptions(stripe, customerId, keepSubId) {
+// 升级清理（2026-12-26，132号修事件乱序）：只清理「比当前订阅更早创建」的订阅。
+// 若旧订阅的 invoice.paid 晚于新购订阅到达（Stripe 事件乱序），原实现会把刚买的新订阅
+// 也设成期末取消且之后无人恢复 → 新订阅静默不续费。created 缺失时保持旧行为（测试桩无该字段）。
+async function cancelSupersededSubscriptions(stripe, customerId, keepSubId, keepCreated) {
   let list;
   try {
     list = await stripe('GET', `/subscriptions?customer=${encodeURIComponent(customerId)}&status=all&limit=20`);
@@ -179,6 +182,7 @@ async function cancelSupersededSubscriptions(stripe, customerId, keepSubId) {
   const canceled = [];
   for (const other of Array.isArray(list?.data) ? list.data : []) {
     if (!other?.id || other.id === keepSubId) continue;
+    if (typeof keepCreated === 'number' && typeof other.created === 'number' && other.created > keepCreated) continue;
     if (!['active', 'trialing', 'past_due'].includes(other.status) || other.cancel_at_period_end) continue;
     if (!BILLING_PLANS[planForPrice(other.items?.data?.[0]?.price?.id)]) continue;
     try {
@@ -236,9 +240,11 @@ async function processStripeEvent(event, deps) {
   const u = await getUser(userId);
   // 升级后旧的低档订阅仍可能续费：不能把用户降回低档
   if (active && rankOf(u) > TIER_RANK[tier]) return { handled: false, reason: 'superseded' };
+  // 132号：手动永久授权（expires NULL）不能被另一笔旧订阅的结束事件清掉
   if (!active) {
     // 用户可能已换购另一档：旧订阅结束不能关掉新订阅
-    if (u?.subscription_tier && (u.subscription_tier !== tier || u.subscription_expires_at > expiresAt)) {
+    const manualPermanent = u?.subscription_tier && u.subscription_expires_at == null;
+    if (u?.subscription_tier && (u.subscription_tier !== tier || manualPermanent || u.subscription_expires_at > expiresAt)) {
       return { handled: false, reason: 'superseded' };
     }
   }
@@ -249,7 +255,7 @@ async function processStripeEvent(event, deps) {
     ...(status !== 'canceled' ? { stripeSubscriptionId: subId } : {}),
   });
   const canceledOld = active && status !== 'canceled' && customerId
-    ? await cancelSupersededSubscriptions(stripe, customerId, subId) : [];
+    ? await cancelSupersededSubscriptions(stripe, customerId, subId, sub.created) : [];
   const issued = active && status !== 'canceled' ? await ensureTierKey(userId, tier, deps) : null;
   (deps.invalidateKeyCache || invalidateKeyCache)(); // 付款后立即生效，不等 5 分钟缓存
   if (canceledOld.length) console.log('[stripe] old subscriptions set to cancel at period end:', canceledOld.join(','));
@@ -343,10 +349,12 @@ router.get('/key', requireAuth, asyncRoute(async (req, res) => {
 router.post('/key/reset', ipRateLimit({ max: 5 }), requireAuth, asyncRoute(async (req, res) => {
   const user = await getUserById(req.user.id);
   if (!isSubscriptionActive(user) || !TIER_RANK[user.subscription_tier]) return res.status(403).json({ error: 'no_active_subscription' });
+  // 132号：先作废旧 Stripe key 再签发新 key。原顺序是「先建新 key 再按旧列表逐个禁用」，
+  // 两个并发重置各自只看到同一份旧列表，各自的新 key 都不在对方列表里 → 两把同时有效
   const old = (await listApiKeys()).filter(k => isStripeKey(k, user.id));
+  for (const k of old) await setApiKeyDisabled(k.id, true);
   const key = 'sk_ss_' + crypto.randomBytes(24).toString('hex');
   await createApiKey(key, `Stripe ${user.subscription_tier}`, user.subscription_tier, user.id);
-  for (const k of old) await setApiKeyDisabled(k.id, true);
   invalidateKeyCache();
   rememberKey(user.id, key);
   res.set('Cache-Control', 'no-store');

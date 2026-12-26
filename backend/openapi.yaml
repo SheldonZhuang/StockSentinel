@@ -12,18 +12,21 @@ info:
     快照过点未生成时，/signal 被访问会自动触发后台补跑并在响应中携带 `catchUp` 对象
     （{overdue, triggered|running|cooldown}）——客户端可在 1-3 分钟后重查获取新快照。
 
-    **进攻档准入否决器（2026-07-30 起）**：进攻档除四维条件与无锁外，还须
-    ①美债收益率曲线（10y−3m）未处倒挂确认期（近63个交易日中倒挂 ≥51 天否决，2026-08-04 窗口口径——短暂转正不清零）；③实际利率（政策利率−12M截尾PCE）≥1.5% 否决（2026-08-04 采纳）；
-    ②信用利差（BAA10Y）90日走阔 <+60bp（急剧走阔否决）。两者都只把 attack 降级为
-    neutral，不触发防守。相关字段见 indicators.yieldCurveInvertedDays /
-    indicators.creditSpread90dWidenBp。
+    **进攻档准入否决器（2026-07-30 起，2026-08-04 扩充）**：进攻档除四维条件与无锁外，还须
+    ①美债收益率曲线（10y−3m）未处倒挂确认期（近63个交易日中倒挂 ≥51 天否决，短暂转正不清零）；
+    ②信用利差（BAA10Y）90日走阔 <+60bp（急剧走阔否决）；
+    ③实际利率（政策利率−12M截尾PCE）<1.5%（深度限制性利率否决）。
+    三个否决器都只把 attack 降级为 neutral，不触发防守。相关字段见 indicators.yieldCurveInvertedDays /
+    indicators.creditSpread90dWidenBp；实际利率 = indicators.rate − indicators.trimmedPce12m。
 
     **降档迟滞**：档位升档（更防守方向）即时生效；降档需持续满30天确认期，
     indicators.finalDowngradePendingSince 非空表示正处等待期（期间沿用上一档）。
 
-    **鉴权**：请求头 `X-API-Key`。无 key 可试用（每日25次/IP）。
-    档位：free 250次/日，Pro 10,000次/日，Builder 50,000次/日，Enterprise 100,000次/日（付费档订阅到期自动降为 free）。获取 key：网站 /pricing 订阅或联系管理员。
-    pro 配额与订阅有效期挂钩：订阅到期后自动按 free 配额计（key 不失效，续费即恢复）。
+    **鉴权**：请求头 `X-API-Key`（无效/已重置的 key 返回 401 `invalid_api_key`）。无 key 可试用（每日25次/IP）。
+    档位（次/日）：free 250，Pro 10,000，Builder 50,000，Enterprise 100,000；经 RapidAPI 网关调用时按订阅者计 20,000 次/日（RapidAPI BASIC 25 次/日）。
+    付费档订阅到期自动降为 free 配额（key 不失效，续费即恢复）。获取 key：网站 https://stocksentinel.sheldontek.com/pricing 自助订阅（Stripe），或经 RapidAPI 订阅。
+    **历史深度**：无 key 与 free key 的 /signal/history 只返回最近 30 天；Pro 及以上返回最多 365 天。
+    **研究问答额度**（POST /research/ask，次/日）：free 5，Pro 50，RapidAPI 50，Builder 200，Enterprise 500。
 
     **免责声明**：所有数据仅供研究参考，不构成投资建议。
     For research reference only. Not investment advice.
@@ -94,10 +97,11 @@ paths:
       parameters:
         - name: limit
           in: query
+          description: 返回条数。无 key / free key 最多返回最近 30 天；Pro 及以上最多 365 天
           schema: { type: integer, default: 90, maximum: 365 }
       responses:
         "200":
-          description: 按日期倒序的信号档位历史
+          description: 按日期倒序的信号档位历史（free/keyless 最多 30 天）
           content:
             application/json:
               schema:
@@ -264,7 +268,7 @@ paths:
     post:
       operationId: askCompany
       summary: 就一家公司提问；答案只依据其 SEC 申报与 XBRL 数据，每句附出处，未通过程序核对的句子不返回
-      description: 需要 API key（不带 key 返回 403）；独立于通用额度的每日次数：free 5 次、pro 50 次。不回答买卖建议、目标价、股价预测类问题（返回 400）。月度预算用尽时返回 503。
+      description: 需要 API key（不带 key 返回 403，无效 key 返回 401 invalid_api_key）；独立于通用额度的每日次数：free 5 次、Pro 50 次、RapidAPI 50 次、Builder 200 次、Enterprise 500 次。不回答买卖建议、目标价、股价预测类问题（返回 400）。月度预算用尽时返回 503。
       requestBody:
         required: true
         content:
@@ -295,6 +299,7 @@ paths:
                   unverified: { type: integer, description: 被丢弃的未通过核对的句子数 }
                   disclaimer: { type: string }
         "400": { description: 拒答（买卖建议/目标价/股价预测）或参数不合法 }
+        "401": { description: "invalid_api_key（无效或已重置的 key）" }
         "403": { description: 需要 API key }
         "429": { description: 当日 ask 次数用尽 }
         "503": { description: 本月 ask 预算用尽 }

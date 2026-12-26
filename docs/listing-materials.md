@@ -1,4 +1,4 @@
-# 三平台上架材料包（逐字段复制粘贴，2026-08-16）
+# 三平台上架材料包（逐字段复制粘贴，2026-08-16；2026-12-26 域名与定价更新）
 
 > 配套 publishing-guide.md 第三步/第五步。登录动作只能账号所有者完成；
 > 以下每个字段都可直接粘贴，无需再组织文字。
@@ -7,8 +7,8 @@
 
 ## ① Smithery 描述替换（已收录，需修一处过时文案）
 
-现状：https://smithery.ai/servers/sdzhuang/stock-sentinel-mcp 已收录（82/100，收录时 6 工具），
-但 Overview 描述还是一个月前的旧框架文案（含已移除的 "SMH-SPY relative return"）。
+现状：https://smithery.ai/servers/sdzhuang/stock-sentinel-mcp 已收录（82/100，收录时 6 工具，现为 8 工具），
+Overview 已自动聚合 npm 最新描述。以下为手动替换用文案。
 
 登录 Smithery → 该 server 页 → Edit/Settings → Description 整段替换为：
 
@@ -32,8 +32,8 @@ attack-admission vetoes (yield curve, credit spread, real rates) and a public 26
 | API Name | `Stock Sentinel — US Stock Attack/Defense Signals` |
 | Short Description | `Daily US market attack/defense signal (4 tiers) from a 4-dimension macro framework, with 26-year backtest and public track record. Research only.` |
 | Category | `Finance` |
-| Specs 导入 | **Use OpenAPI URL**：`https://stocksentinel-production-55ed.up.railway.app/v1/openapi.yaml`（或上传仓库 `backend/openapi.yaml`） |
-| Base URL | `https://stocksentinel-production-55ed.up.railway.app/v1` |
+| Specs 导入 | **Use OpenAPI URL**：`https://api.stocksentinel.sheldontek.com/v1/openapi.yaml`（或上传仓库 `backend/openapi.yaml`） |
+| Base URL | `https://api.stocksentinel.sheldontek.com/v1` |
 | Tags | `stocks, macro, market-timing, signals, ai, investing-research` |
 
 Long Description（About 页）：
@@ -45,7 +45,7 @@ for US equities?
 • 4 data-driven dimensions: AI supply-demand (model usage + cloud capex + semiconductor
   output), monetary (FOMC decision direction), fiscal (real federal outlays), administrative
   policy (EPU + oil shock).
-• 4 output tiers: attack / watch / reduce / defense. Attack uses asymmetric AND logic with
+• 4 output tiers: attack / neutral / reduce / defense. Attack uses asymmetric AND logic with
   three veto gates (yield-curve inversion, credit-spread widening, real rates); defense
   fires on OR logic with recession locks (Sahm rule, ±50bp reactive moves).
 • Updated daily at 21:00 US Eastern after earnings and closing prices land. Event-driven
@@ -54,25 +54,27 @@ for US equities?
   releases (unemployment, Sahm, PCE, federal outlays, semiconductor output) are picked up
   by intraday sweeps at 08:35 / 10:05 / 14:05 ET.
 • Verifiable: 26-year monthly backtest covering 6 crises, plus a public daily-archived
-  daily track record at https://stock-sentinel-eight.vercel.app/track-record
-• 10 endpoints: current signal, signal history, AI-chain bottleneck ranking, stock price
-  percentile (+real P/E & P/S from SEC EDGAR), backtest summary, bilingual AI daily report,
-  quarterly company research notes from SEC filings (cited), and cited company Q&A (/research/ask).
+  daily track record at https://stocksentinel.sheldontek.com/track-record
+• Endpoints: current signal, signal history (30 days free / 365 days paid), AI-chain bottleneck
+  ranking, stock price percentile (+real P/E & P/S from SEC EDGAR), backtest summary, bilingual
+  AI daily report, quarterly company research notes from SEC filings (cited), and cited company
+  Q&A (/research/ask). OpenAPI spec: https://api.stocksentinel.sheldontek.com/v1/openapi.yaml
 
 All output is for research reference only — not investment advice.
 ```
 
-Plans & Pricing（2026-12-25 定价体系：BASIC 免费 + PRO；ULTRA 已下架，与官网 /pricing 不冲突）：
+Plans & Pricing（2026-12-26 起生效：BASIC 免费 + PRO；ULTRA 已隐藏，与官网 /pricing 不冲突）：
 
 | Plan | 价格 | 配额 |
 |---|---|---|
 | BASIC | $0 | 25 请求/日（Rate limit 25/day） |
 | PRO | $19.99/月 | 20,000 请求/日 |
 
-> RapidAPI 后台需手动把 PRO 改为 $19.99/月 20,000 次/日，并下架 ULTRA（RapidAPI 无 API 改价，需网页操作）。
+> 2026-12-26 已在 RapidAPI 网页后台完成：PRO 改为 $19.99/月 20,000 次/日（Recommended），ULTRA 设为隐藏
+> （已有订阅者保留到期，新用户不可订阅）。RapidAPI 无改价 API，改价只能在 Studio → Monetize → Public Plans 操作。
 
-注意：RapidAPI 会用自己的网关转发请求。上架后如需按 RapidAPI 订阅者区分配额，
-把 RapidAPI 生成的代理密钥当作一个 pro key 在管理后台签发绑定即可（量小时先不折腾）。
+注意：RapidAPI 会用自己的网关转发请求。后端按 `RAPIDAPI_PROXY_SECRET` 识别 RapidAPI 订阅者并分别计数：
+付费套餐 20,000 次/日，BASIC 25 次/日（未配置该变量时所有 RapidAPI 请求按 IP 走 25 次/日）。
 
 最后点 **Make API Public**。
 
@@ -88,9 +90,9 @@ Plans & Pricing（2026-12-25 定价体系：BASIC 免费 + PRO；ULTRA 已下架
 | Description | `US stock attack/defense macro signal system — 4-dimension data-driven framework with 26-year backtest and public track record. 美股进攻/防守四维信号。For research only, not investment advice.` |
 | Instructions | 粘贴仓库 `skills/stock-sentinel/SKILL.md` **全文**（就是为此准备的） |
 | Conversation starters | `现在是进攻还是防守时机？` / `What's today's US market signal?` / `AI产业链现在卡点在哪个环节？` / `Show the track record for the past 90 days` |
-| Actions → Import from URL | `https://stocksentinel-production-55ed.up.railway.app/v1/openapi.yaml` |
+| Actions → Import from URL | `https://api.stocksentinel.sheldontek.com/v1/openapi.yaml` |
 | Authentication | API Key → Custom → Header name `X-API-Key` → 填管理后台签发的一个 free key |
-| **Privacy policy**（发布到 Everyone 必填） | `https://stock-sentinel-eight.vercel.app/privacy.html` ✅ 已上线（2026-08-16） |
+| **Privacy policy**（发布到 Everyone 必填） | `https://stocksentinel.sheldontek.com/privacy.html` ✅ 已上线（服务条款：`/terms.html`） |
 
 右上 Create → 可见范围 **Everyone**。
 

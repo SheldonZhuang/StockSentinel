@@ -382,7 +382,9 @@
   },
   "footer": {
     "sources": "Daten: FRED · SEC EDGAR · OpenRouter · Marktdaten",
-    "disclaimer": "Nur zu Forschungszwecken. Keine Anlageberatung."
+    "disclaimer": "Nur zu Forschungszwecken. Keine Anlageberatung.",
+    "privacy": "Datenschutzerklärung",
+    "terms": "Nutzungsbedingungen"
   },
   "track": {
     "navLink": "Signalarchiv",
@@ -401,7 +403,14 @@
     "correctionOn": "Korrigiert am",
     "correctionBefore": "Vorher",
     "correctionAfter": "Nachher",
-    "correctionReason": "Grund"
+    "correctionReason": "Grund",
+    "corrFinal": "Endgültiges Signal",
+    "corrMonetary": "Geldpolitik",
+    "corrRate": "Zinssatz",
+    "corrDecision": "Entscheidungstag",
+    "corrSource": "Quelle",
+    "corrSourceFed": "Fed-Erklärung",
+    "corrSourceFred": "FRED-Reihe"
   },
   "dailyReport": {
     "title": "KI-Tagesbriefing"
@@ -530,7 +539,7 @@
     "proFeatures": "Unbegrenzte Watchlist\nVolle 365-Tage-API-Historie\n10.000 Abrufe/Tag\n50 Research-Fragen/Tag",
     "builderName": "Builder",
     "builderPrice": "$29/Monat",
-    "builderFeatures": "50.000 Abrufe/Tag\nRemote-MCP\nIntraday-Risiko-Radar (nach Launch)\nWebhooks (geplant)\n200 Research-Fragen/Tag",
+    "builderFeatures": "Vollständiger 365-Tage-API-Verlauf\n50.000 Anfragen/Tag\nIntraday-Risikoradars (Schattenmodus)\nWebhooks (geplant)\n200 Research-Fragen/Tag",
     "entName": "Enterprise",
     "entPrice": "$999/Jahr",
     "entFeatures": "100.000 Abrufe/Tag\nDaten-Weiterlizenzierung (nach Vereinbarung)\nSLA & Priority-Support\n500 Research-Fragen/Tag",
@@ -557,6 +566,7 @@
     "cancel": "Zahlung abgebrochen.",
     "error": "Checkout-Sitzung konnte nicht erstellt werden. Bitte später erneut versuchen.",
     "note": "Nach Ablauf sinkt das Kontingent automatisch auf Free; eine Verlängerung stellt es wieder her. Der Key wird nie deaktiviert.",
-    "pageTitle": "Preise — Stock Sentinel"
+    "pageTitle": "Preise — Stock Sentinel",
+    "keySlow": "Zahlung erhalten, die Aktivierung wird noch verarbeitet. Bitte laden Sie diese Seite gleich neu; erscheint der neue Tarif oder Schlüssel nach einigen Minuten noch nicht, schreiben Sie an hello@sheldontek.com."
   }
 }

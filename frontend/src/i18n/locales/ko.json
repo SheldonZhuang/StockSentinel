@@ -382,7 +382,9 @@
   },
   "footer": {
     "sources": "데이터: FRED · SEC EDGAR · OpenRouter · 시장 데이터",
-    "disclaimer": "본 도구는 연구 참고용이며 투자 조언이 아닙니다"
+    "disclaimer": "본 도구는 연구 참고용이며 투자 조언이 아닙니다",
+    "privacy": "개인정보 처리방침",
+    "terms": "이용약관"
   },
   "track": {
     "navLink": "시그널 기록",
@@ -401,7 +403,14 @@
     "correctionOn": "정정일",
     "correctionBefore": "정정 전",
     "correctionAfter": "정정 후",
-    "correctionReason": "사유"
+    "correctionReason": "사유",
+    "corrFinal": "최종 신호",
+    "corrMonetary": "통화 정책",
+    "corrRate": "금리",
+    "corrDecision": "결정일",
+    "corrSource": "출처",
+    "corrSourceFed": "Fed 공식 성명",
+    "corrSourceFred": "FRED 시리즈"
   },
   "dailyReport": {
     "title": "AI 데일리 브리프"
@@ -530,7 +539,7 @@
     "proFeatures": "관심종목 무제한\n365일 전체 API 이력\n10,000회/일\n리서치 Q&A 50회/일",
     "builderName": "Builder",
     "builderPrice": "$29/월",
-    "builderFeatures": "50,000회/일\n원격 MCP\n장중 리스크 레이더(출시 후)\nWebhook(예정)\n리서치 Q&A 200회/일",
+    "builderFeatures": "365일 전체 API 히스토리\n일 50,000회\n장중 리스크 레이더(섀도 모드)\n웹훅(예정)\n리서치 Q&A 일 200회",
     "entName": "Enterprise",
     "entPrice": "$999/년",
     "entFeatures": "100,000회/일\n데이터 재배포 라이선스(별도 협의)\nSLA 및 우선 지원\n리서치 Q&A 500회/일",
@@ -557,6 +566,7 @@
     "cancel": "결제가 취소되었습니다.",
     "error": "결제 세션을 생성할 수 없습니다. 잠시 후 다시 시도하세요.",
     "note": "구독이 만료되면 자동으로 Free 한도로 내려가며, 갱신하면 복구됩니다. 키는 비활성화되지 않습니다.",
-    "pageTitle": "요금 — Stock Sentinel"
+    "pageTitle": "요금 — Stock Sentinel",
+    "keySlow": "결제는 완료되었지만 활성화를 처리 중입니다. 잠시 후 이 페이지를 새로고침하세요. 몇 분이 지나도 새 요금제나 키가 표시되지 않으면 hello@sheldontek.com 으로 연락해 주세요."
   }
 }

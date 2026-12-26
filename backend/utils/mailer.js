@@ -127,6 +127,7 @@ export function buildAlertEmail(payload) {
         本邮件由股哨兵自动发送，登录后可在导航栏关闭提醒。<br/>
         Sent automatically by Stock Sentinel. Log in to toggle alerts in the navbar.
       </p>
+      <!--UNSUBSCRIBE-->
     </div>
   `;
   return { subject, html };
@@ -192,7 +193,10 @@ export async function sendSignalAlert(subscribers, payload) {
         const unsub = unsubscribeUrl(sub.email);
         await sendOne(resend, {
           from, to: sub.email, subject,
-          html: html.replace('</div>\n  ', `<p style="font-size: 11px; color: #aaa;"><a href="${unsub}" style="color: #aaa;">退订示警邮件 Unsubscribe</a></p></div>\n  `),
+          // 132号：用显式占位符注入退订链接（旧写法 replace('</div>\n  ') 依赖模板缩进，模板一改就静默失效）
+          html: html.includes('<!--UNSUBSCRIBE-->')
+            ? html.replace('<!--UNSUBSCRIBE-->', `<p style="font-size: 11px; color: #aaa;"><a href="${unsub}" style="color: #aaa;">退订示警邮件 Unsubscribe</a></p>`)
+            : html + `<p style="font-size: 11px; color: #aaa;"><a href="${unsub}" style="color: #aaa;">退订示警邮件 Unsubscribe</a></p>`,
           headers: {
             'List-Unsubscribe': `<${unsub}>`,
             'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
