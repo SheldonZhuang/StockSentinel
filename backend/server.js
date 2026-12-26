@@ -118,7 +118,6 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), strip
 app.use(express.json({ limit: '256kb' })); // 限制请求体，防超大 JSON 打满内存
 // Express 5 无请求体时 req.body 是 undefined，路由里解构会抛 TypeError 变成 500；补成空对象走正常的 400 校验
 app.use('/api', (req, res, next) => { req.body ??= {}; next(); });
-});
 
 // 内部 /api 保底限流（120号）：CORS 白名单只约束浏览器，脚本/AI 客户端可直打 /api/signal
 // 等只读路由绕开 /v1 的 keyless 25/日与付费 key 体系（与"/mcp batch 绕过限流"同构，这次
