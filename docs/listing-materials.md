@@ -5,7 +5,7 @@
 
 ---
 
-## ① Smithery 描述替换（已收录，需修一处过时文案）
+## ① Smithery 描述替换（已失效：2026-12-27 浏览器复核搜索 0 结果、站点公告 MCP Proxy 已于 10-31 关停并入 Arcade，原收录不存在，本节仅留档）
 
 现状：https://smithery.ai/servers/sdzhuang/stock-sentinel-mcp 已收录（82/100，收录时 6 工具，现为 8 工具），
 Overview 已自动聚合 npm 最新描述。以下为手动替换用文案。
