@@ -217,7 +217,10 @@ const semiIpClass = computed(() => {
 
 // 资本开支显示：总额（按语言用 亿/億/억 或 B/Mrd/MM）+ TTM同比% + 最新单季同比（拐点侦察兵，参考）
 const capexDisplay = computed(() => {
-  const { capexTtm, capexYoY, capexQtrYoY } = bubble.value;
+  const { capexYoY, capexQtrYoY, capexTtmTotal, capexYoYExcludes } = bubble.value;
+  // 金额用全名单合计；同比还没包含的公司（历史不足8季）在括号里注明
+  const capexTtm = capexTtmTotal ?? bubble.value.capexTtm;
+  const excl = capexTtmTotal != null ? (capexYoYExcludes || []) : [];
   if (capexTtm == null && capexYoY == null) return t('aiChain.noData');
   const parts = [];
   if (capexTtm != null) {
@@ -226,7 +229,7 @@ const capexDisplay = computed(() => {
       bn: (capexTtm / 1e9).toFixed(0),
     }));
   }
-  if (capexYoY != null) parts.push(`(${formatPct(capexYoY)})`);
+  if (capexYoY != null) parts.push(`(${formatPct(capexYoY)}${excl.length ? t('aiChain.capexYoYExcl', { syms: excl.join('/') }) : ''})`);
   if (capexQtrYoY != null) parts.push(`· ${t('aiChain.capexQtr', { pct: formatPct(capexQtrYoY) })}`);
   return parts.join(' ');
 });

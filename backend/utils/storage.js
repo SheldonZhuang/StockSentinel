@@ -1136,8 +1136,15 @@ export async function saveGuidanceRecord(rec) {
       rec.ttmCapex ?? null, rec.ttmCapexYoY ?? null]);
 }
 
-/** 前端参考展示用：最近的指引记录（默认取含前瞻指引的，兜底取全部最近条） */
-export async function getRecentGuidance(limit = 8) {
+/** 137号：只刷新某条记录的单季/TTM 数字，不动指引方向与引文 */
+export async function updateGuidanceCapex(accession, s) {
+  await getDb();
+  run(`UPDATE capex_guidance_records SET qtr_end = ?, qtr_capex = ?, qtr_capex_yoy = ?, ttm_capex = ?, ttm_capex_yoy = ?
+    WHERE accession = ?`, [s.qtrEnd, s.qtrCapex ?? null, s.qtrCapexYoY ?? null, s.ttmCapex ?? null, s.ttmCapexYoY ?? null, accession]);
+}
+
+/** 前端参考展示用：最近的指引记录。五家公司，取 20 条保证财报季中途未出新财报的公司不被挤掉 */
+export async function getRecentGuidance(limit = 20) {
   await getDb();
   return all(`
     SELECT symbol, filing_date, direction, quote, confidence, auto_event_created,

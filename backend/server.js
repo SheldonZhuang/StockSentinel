@@ -67,7 +67,7 @@ import mcpRouter from './api/mcp.js';
 import paperRouter from './api/paper.js';
 import billingRouter, { stripeWebhookHandler } from './api/billing.js';
 import { generateDailyReport } from './api/daily-report.js';
-import { processCapexGuidance } from './api/fetch-guidance.js';
+import { processCapexGuidance, refreshGuidanceCapex } from './api/fetch-guidance.js';
 import { fetchRadarAiBotTrend } from './api/fetch-radar.js';
 import { backupDatabase, restoreDatabaseIfMissing, scheduleUserDataBackup } from './utils/backup.js';
 import { setUserWriteListener } from './utils/storage.js';
@@ -807,6 +807,11 @@ async function runDailyUpdateInner() {
     }
   } catch (err) {
     console.warn('[cron] capex guidance detection failed:', err.message);
+  }
+  try {
+    await refreshGuidanceCapex();
+  } catch (err) {
+    console.warn('[cron] guidance capex refresh failed:', err.message);
   }
 
   // AI 日报（增值内容，失败静默）：基于刚保存的快照生成中英双语解读

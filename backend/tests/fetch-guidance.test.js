@@ -20,6 +20,8 @@ vi.mock('../utils/storage.js', () => ({
   setAdminSignal: vi.fn().mockResolvedValue(undefined),
   getActiveAdminSignal: vi.fn().mockResolvedValue(null),
   getAlertSubscribers: vi.fn().mockResolvedValue([]),
+  getRecentGuidance: vi.fn(async () => ['MSFT', 'AMZN', 'GOOGL', 'META', 'SPCX'].map(symbol => ({ symbol }))),
+  updateGuidanceCapex: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../utils/mailer.js', () => ({
   sendSignalAlert: vi.fn().mockResolvedValue({ sent: 0, failed: 0 }),
@@ -33,11 +35,15 @@ import {
   latestCompletedQuarterEnd,
   webCutQualified,
   normalizeCutDirection,
+  fetchPressReleaseText,
+  refreshGuidanceCapex,
 } from '../api/fetch-guidance.js';
 import {
   saveGuidanceRecord,
   setAdminSignal,
   getActiveAdminSignal,
+  getRecentGuidance,
+  updateGuidanceCapex,
 } from '../utils/storage.js';
 
 // LLM 回复构造：press=新闻稿分析（无 plugins），web=检索兜底（带 plugins）
@@ -660,5 +666,43 @@ describe('computeCapexStats', () => {
       qtrEnd: null, qtrCapex: null, qtrCapexYoY: null, ttmCapex: null, ttmCapexYoY: null,
     });
     expect(computeCapexStats(null, null).qtrCapex).toBe(null);
+  });
+});
+
+describe('137号：SPCX 补录与快报数字刷新', () => {
+  beforeEach(() => { vi.clearAllMocks(); delete process.env.FMP_API_KEY; });
+  const ago = n => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+
+  it('没有记录的公司回看 120 天只补最近一份并标 backfill，其余公司仍是 10 天窗口', async () => {
+    axios.get.mockResolvedValue({ data: { filings: { recent: {
+      form: ['8-K', '8-K'], items: ['2.02', '2.02'], filingDate: [ago(60), ago(110)], accessionNumber: ['NEW', 'OLD'] } } } });
+    const out = await findNewEarningsFilings(new Set(), new Set(['MSFT', 'AMZN', 'GOOGL', 'META']));
+    expect(out).toEqual([expect.objectContaining({ symbol: 'SPCX', accession: 'NEW', backfill: true })]);
+  });
+
+  it('附件名不含 99 时取非主文档 htm（SpaceX 实际文件名）', async () => {
+    axios.get.mockImplementation(async url => (url.includes('index.json')
+      ? { data: { directory: { item: ['R1.htm', 'spcx-20261020.htm', 'spaceexplorationtechnologi.htm'].map(name => ({ name })) } } }
+      : { data: url }));
+    expect(await fetchPressReleaseText('0001181412', '0001628280-26-066482')).toContain('spaceexplorationtechnologi.htm');
+  });
+
+  it('SPCX 招股书季度与 EDGAR 合并：TTM 金额可算，缺 2024Q4 故 TTM 同比为 null', async () => {
+    getRecentGuidance.mockResolvedValueOnce([{ symbol: 'SPCX', accession: 'A', qtr_end: '2026-06-30' }]);
+    axios.get.mockResolvedValue({ data: { units: { USD: [
+      { start: '2025-01-01', end: '2025-06-30', val: 6965e6, form: '10-Q', filed: '2026-08-04' },
+      { start: '2025-01-01', end: '2025-09-30', val: 13846e6, form: '10-Q', filed: '2026-10-22' },
+      { start: '2026-01-01', end: '2026-06-30', val: 28476e6, form: '10-Q', filed: '2026-08-04' },
+      { start: '2026-01-01', end: '2026-09-30', val: 48069e6, form: '10-Q', filed: '2026-10-22' },
+    ] } } });
+    expect(await refreshGuidanceCapex()).toBe(1);
+    expect(updateGuidanceCapex).toHaveBeenCalledWith('A', expect.objectContaining({
+      qtrEnd: '2026-09-30', qtrCapex: 19593e6, ttmCapex: 54960e6, ttmCapexYoY: null }));
+  });
+
+  it('EDGAR 比档案旧时不覆盖', async () => {
+    getRecentGuidance.mockResolvedValueOnce([{ symbol: 'SPCX', accession: 'A', qtr_end: '2026-12-31' }]);
+    expect(await refreshGuidanceCapex()).toBe(0);
+    expect(updateGuidanceCapex).not.toHaveBeenCalled();
   });
 });

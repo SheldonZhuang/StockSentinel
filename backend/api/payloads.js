@@ -235,6 +235,9 @@ export async function buildAiChainPayload() {
     bubbleReasons = chainSnap?.bubble_reasons ? JSON.parse(chainSnap.bubble_reasons) : [];
   } catch { /* 忽略脏数据 */ }
 
+  const latestGuidance = new Map();
+  for (const g of guidance) if (!latestGuidance.has(g.symbol)) latestGuidance.set(g.symbol, g);
+
   return {
     bottleneck,
     // 135号：瓶颈自动线索（SEC 全文检索命中，仅线索，不改卡点结论）
@@ -249,6 +252,7 @@ export async function buildAiChainPayload() {
       capexQtrYoY: chainSnap?.capex_qtr_yoy ?? null,
       capexQtrSum: chainSnap?.capex_qtr_sum ?? null,
       capexQtrEnd: chainSnap?.capex_qtr_end ?? null,
+      ...capexTotals(latestGuidance),
       semiIpYoy: signalSnap?.semi_ip_yoy ?? null,
       aiFundamentalSignal: signalSnap?.ai_fundamental_signal ?? null,
       warning: !!chainSnap?.bubble_warning,
@@ -278,5 +282,19 @@ export async function buildAiChainPayload() {
       return [...bySymbol.values()];
     })(),
     dataDate: chainSnap?.date ?? null,
+  };
+}
+
+/**
+ * 全名单 TTM 金额合计（137号，仅展示）：capexTtm/capexYoY 是判定口径，只含满8季的公司；
+ * 这里把 SPCX 也加进金额，并列出同比里还没包含的公司。任一家缺数或季度不一致 → null，不拼错季。
+ */
+export function capexTotals(latestBySymbol) {
+  const syms = Object.keys(chainCfg.HYPERSCALER_CIK);
+  const rows = syms.map(s => latestBySymbol.get(s));
+  const ok = rows.every(r => r?.ttm_capex != null && r.qtr_end) && new Set(rows.map(r => r.qtr_end.slice(0, 7))).size === 1;
+  return {
+    capexTtmTotal: ok ? rows.reduce((a, r) => a + r.ttm_capex, 0) : null,
+    capexYoYExcludes: ok ? syms.filter((_, i) => rows[i].ttm_capex_yoy == null) : [],
   };
 }

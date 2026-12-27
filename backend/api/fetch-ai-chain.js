@@ -118,8 +118,8 @@ function isFirst8Consecutive(valid) {
 
 /**
  * 云厂商滚动4季资本开支同比。capex 为现金流出（负值），用绝对值口径比较；
- * 不足8个季度的公司从两期中同时剔除，保证同比口径一致（SPCX 目前只有 2 个季度桶，
- * 先只进单季口径；连续8季齐了自动进入 TTM）
+ * 不足8个季度的公司从两期中同时剔除，保证同比口径一致（SPCX 目前 7 季，缺 2024Q4，
+ * 先只进单季口径；FY2026 10-K 后满8季自动进入 TTM）
  * @param {Object<string, Array<{date, capitalExpenditure}>>} quartersBySymbol - 各公司季度数据（降序）
  * @returns {{capexYoY, capexTtm, capexPrevTtm}}
  */
@@ -171,8 +171,8 @@ export function calcCapexQuarterYoY(quartersBySymbol) {
 
   // 各公司：季度桶 → {date, value}（降序首个为准，重复桶忽略旧值）
   // 单季口径只要求最新季在400天内、且至少有两个季度（能凑出"最新共同季 vs 去年同季"即可），
-  // 不沿用 TTM 的"连续8季"门槛：SpaceX（SPCX）2026-06 上市，EDGAR 目前只有 2026Q3 与 2025Q3
-  // 两个派生季度桶，2026-12-27 用户拍板纳入判定后先在单季侦察兵口径参与；缺去年同季的公司
+  // 不沿用 TTM 的"连续8季"门槛：SpaceX（SPCX）2026-06 上市，历史不足8季，
+  // 2026-12-27 用户拍板纳入判定后先在单季侦察兵口径参与；缺去年同季的公司
   // 仍会在 yoyAtKey 里被两期同剔。TTM（calcCapexYoY）维持连续8季门槛不变，数据齐了自动纳入
   const companies = [];
   for (const quarters of Object.values(quartersBySymbol || {})) {
@@ -386,13 +386,15 @@ export function deriveQuarterlyCapex(facts) {
  * 两源都失败返回 null。
  */
 export async function fetchCapexSeriesForSymbol(sym) {
-  const { cik, concept } = HYPERSCALER_CIK[sym] || {};
+  const { cik, concept, seedFacts = [] } = HYPERSCALER_CIK[sym] || {};
   if (!cik) return null;
   let series = null;
   try {
     const res = await edgarGet(edgarUrl(cik, concept));
     // 119号：companyconcept 可能返回 units:{USD:{}} 空对象（不抛错）——空结果同样走 FMP 备源
-    series = deriveQuarterlyCapex(res.data?.units?.USD);
+    const facts = res.data?.units?.USD;
+    // 补录事实只在 EDGAR 有数据时合并：EDGAR 空/失败时仍走 FMP，不拿补录旧数冒充最新
+    series = deriveQuarterlyCapex(Array.isArray(facts) && facts.length ? [...seedFacts, ...facts] : facts);
     if (!series?.length) console.warn(`[fetch-ai-chain] EDGAR capex(${sym}) returned no usable quarters — trying FMP fallback`);
   } catch (err) {
     console.warn(`[fetch-ai-chain] EDGAR capex(${sym}) failed:`, err.message);

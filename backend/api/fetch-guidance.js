@@ -26,6 +26,8 @@ import {
   getProcessedGuidanceAccessions,
   saveGuidanceRecord,
   getGuidanceRecord,
+  getRecentGuidance,
+  updateGuidanceCapex,
   setAdminSignal,
   getActiveAdminSignal,
   getAlertSubscribers,
@@ -41,15 +43,20 @@ const GUIDANCE_MODEL = async () => {
   return pinned && isAllowedModel(pinned) ? pinned : (await resolveModel()).id;
 };
 const LOOKBACK_DAYS = 10; // 只看最近10天的申报（每日跑，窗口重叠防漏）
+const BACKFILL_DAYS = 120; // 名单里还没有任何记录的公司（新纳入）：回看一个财报季，补最近一份
 
 // web 检索用公司全名（裸 ticker 检索命中率低）
 const COMPANY_NAMES = { MSFT: 'Microsoft', AMZN: 'Amazon', GOOGL: 'Alphabet (Google)', META: 'Meta Platforms', SPCX: 'SpaceX' };
 
 /** 各云厂商最近的业绩 8-K（item 2.02），过滤已处理的 accession */
-export async function findNewEarningsFilings(processedAccessions) {
+export async function findNewEarningsFilings(processedAccessions, knownSymbols = null) {
   const out = [];
-  const since = new Date(Date.now() - LOOKBACK_DAYS * 86400000).toISOString().slice(0, 10);
+  const daysAgo = n => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const recentSince = daysAgo(LOOKBACK_DAYS);
   for (const [symbol, { cik }] of Object.entries(chainCfg.HYPERSCALER_CIK)) {
+    const isNew = !!knownSymbols && !knownSymbols.has(symbol);
+    const since = isNew ? daysAgo(BACKFILL_DAYS) : recentSince;
+    const found = [];
     try {
       const res = await edgarGet(submissionsUrl(cik));
       const r = res.data.filings.recent;
@@ -59,8 +66,13 @@ export async function findNewEarningsFilings(processedAccessions) {
         if (r.filingDate[i] < since) continue;
         if (r.form[i] !== '8-K' || !(r.items[i] || '').includes('2.02')) continue;
         if (processedAccessions.has(r.accessionNumber[i])) continue;
-        out.push({ symbol, cik, accession: r.accessionNumber[i], filingDate: r.filingDate[i] });
+        found.push({ symbol, cik, accession: r.accessionNumber[i], filingDate: r.filingDate[i] });
       }
+      if (isNew && found.length) {
+        const latest = found.sort((a, b) => b.filingDate.localeCompare(a.filingDate))[0];
+        // backfill = 窗口外的历史财报：只补展示，不自动录 N3（旧闻不该触发全员减仓邮件）
+        out.push({ ...latest, backfill: latest.filingDate < recentSince });
+      } else out.push(...found);
     } catch (err) {
       console.warn(`[guidance] submissions(${symbol}) failed:`, err.message);
     }
@@ -74,7 +86,10 @@ export async function fetchPressReleaseText(cik, accession) {
   const idx = await edgarGet(`${base}/index.json`);
   const files = (idx.data.directory?.item || []).map(x => x.name).filter(n => n.endsWith('.htm'));
   // EX-99 命名各家不一（googexhibit991/ex99x1/pressrelease...），匹配常见模式
-  const ex99 = files.find(n => /ex.{0,3}99|exhibit.?99|press/i.test(n));
+  // SpaceX 的附件名不含 99（spaceexplorationtechnologi.htm / earningsreleaseq2….htm）：
+  // 兜底取"非主文档（ticker-日期.htm）、非 XBRL 渲染页（R1.htm）、非索引"的第一个 htm
+  const ex99 = files.find(n => /ex.{0,3}99|exhibit.?99|press|earningsrelease/i.test(n))
+    || files.find(n => !/^[a-z]+-\d{8}\.htm$/i.test(n) && !/^R\d+\.htm$/i.test(n) && !/index/i.test(n));
   if (!ex99) return null;
   const doc = await edgarGet(`${base}/${ex99}`, { timeout: 30000 });
   return String(doc.data)
@@ -340,6 +355,10 @@ export async function buildCapexSnapshot(symbol, filingDate, llmQtrUsdMillions) 
  * origin 写明来源（新闻稿/电话会检索+URL），供横幅与档案核查。
  */
 async function createN3Event(f, quote, origin) {
+  if (f.backfill) {
+    console.warn(`[guidance] ⚠️ BACKFILL CUT: ${f.symbol} ${f.filingDate} 历史财报补录检出下修，不自动录 N3，请人工核实。quote: ${quote}`);
+    return false;
+  }
   const existing = await getActiveAdminSignal('capex_guidance');
   if (existing) return false;
   const expires = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 19).replace('T', ' ');
@@ -368,7 +387,9 @@ async function createN3Event(f, quote, origin) {
  */
 export async function processCapexGuidance() {
   const processed = await getProcessedGuidanceAccessions();
-  const filings = await findNewEarningsFilings(new Set(processed));
+  // 读记录失败时按"都有记录"处理（null），只走常规窗口，不误触发补录
+  const known = await getRecentGuidance(500).then(rs => new Set(rs.map(r => r.symbol))).catch(() => null);
+  const filings = await findNewEarningsFilings(new Set(processed), known);
   if (!filings.length) return { checked: 0 };
 
   let autoEvents = 0;
@@ -486,4 +507,30 @@ export async function processCapexGuidance() {
     console.log(`[guidance] ${f.symbol} ${f.filingDate}: direction=${record.direction}${record.confidence ? '/' + record.confidence : ''}${record.source ? ' src=' + record.source : ''}${record.qtrCapex ? ` qtr=$${(record.qtrCapex / 1e9).toFixed(1)}B` : ''}`);
   }
   return { checked: filings.length, autoEvents };
+}
+
+/**
+ * 每日刷新各公司最近一条记录的单季/TTM 数字（137号）：快报在财报当晚落档，10-Q 往往晚几天才进
+ * EDGAR，落档后不刷新会一直停在上一季（AMZN 2026Q3 实证：卡片停在 Q2 $54.2B，实际 $77.3B）。
+ * 只改数字不动指引；新算出的季度比档案旧时不覆盖。
+ */
+export async function refreshGuidanceCapex() {
+  const latest = new Map();
+  for (const r of await getRecentGuidance(500)) if (!latest.has(r.symbol)) latest.set(r.symbol, r);
+  let updated = 0;
+  for (const [symbol, r] of latest) {
+    if (!chainCfg.HYPERSCALER_CIK[symbol]) continue;
+    try {
+      const s = computeCapexStats(await fetchCapexSeriesForSymbol(symbol), null);
+      if (!s.qtrEnd || (r.qtr_end && s.qtrEnd < r.qtr_end)) continue;
+      if (s.qtrEnd === r.qtr_end && s.qtrCapex === r.qtr_capex && s.qtrCapexYoY === r.qtr_capex_yoy
+        && s.ttmCapex === r.ttm_capex && s.ttmCapexYoY === r.ttm_capex_yoy) continue;
+      await updateGuidanceCapex(r.accession, s);
+      updated++;
+      console.log(`[guidance] ${symbol} capex refreshed: ${r.qtr_end || '-'} → ${s.qtrEnd}, qtr=$${(s.qtrCapex / 1e9).toFixed(1)}B`);
+    } catch (err) {
+      console.warn(`[guidance] capex refresh(${symbol}) failed:`, err.message);
+    }
+  }
+  return updated;
 }

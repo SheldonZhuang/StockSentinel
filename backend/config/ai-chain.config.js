@@ -27,13 +27,20 @@ export default {
   // 云厂商资本开支监测（滚动4季度同比）
   // 数据源 SEC EDGAR 官方 XBRL（无需key）；AMZN 的 capex 科目名与其他三家不同
   // SPCX（SpaceX 含 xAI）：用户 2026-12-27 拍板纳入判定（此前 130号 起只在观察名单展示）。
-  // 单季口径（N1/N2 侦察兵）即时参与；滚动4季 TTM 需连续8季数据，EDGAR 齐了自动纳入
+  // 单季口径（N1/N2 侦察兵）即时参与；TTM 同比需连续8季，FY2026 10-K 出来后（2025Q1–2026Q4 齐）自动纳入。
+  // seedFacts：上市前的季度不在 EDGAR XBRL 接口里，取自招股书 424B4（2026-06-12，0001628280-26-042639）
+  // 现金流量表 purchases of PP&E；EDGAR 之后若有同区间数据，以 EDGAR 为准（filed 更新）
   HYPERSCALER_CIK: {
     MSFT: { cik: '0000789019', concept: 'PaymentsToAcquirePropertyPlantAndEquipment' },
     AMZN: { cik: '0001018724', concept: 'PaymentsToAcquireProductiveAssets' },
     GOOGL: { cik: '0001652044', concept: 'PaymentsToAcquirePropertyPlantAndEquipment' },
     META: { cik: '0001326801', concept: 'PaymentsToAcquirePropertyPlantAndEquipment' },
-    SPCX: { cik: '0001181412', concept: 'PaymentsToAcquirePropertyPlantAndEquipment', name: 'SpaceX (incl. xAI)' },
+    SPCX: { cik: '0001181412', concept: 'PaymentsToAcquirePropertyPlantAndEquipment', name: 'SpaceX (incl. xAI)',
+      seedFacts: [
+        { start: '2025-01-01', end: '2025-03-31', val: 4140000000, filed: '2026-06-12' },
+        { start: '2025-01-01', end: '2025-12-31', val: 20737000000, filed: '2026-06-12' },
+        { start: '2026-01-01', end: '2026-03-31', val: 10107000000, filed: '2026-06-12' },
+      ] },
   },
 
   // OpenRouter 模型调用量（需 OPENROUTER_API_KEY，展示时须注明来源 openrouter.ai/rankings）
