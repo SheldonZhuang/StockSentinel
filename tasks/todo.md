@@ -1,3 +1,15 @@
+# 128b号（2026-12-27）用户拍板：单季侦察兵资格白名单 + 多数已申报共同季
+
+- [x] 单季资格恢复默认 ≥8 季，仅 `SCOUT_PARTIAL_SYMBOLS: ['SPCX']` 放宽到 ≥2 季（config/ai-chain.config.js）
+- [x] 共同季改为严格过半公司已申报的最新季（晚申报方不再拖住其余公司新季）；落后一季者两期同剔
+- [x] 七语言 hints、README、SKILL、docs/capex-signal-rules.md 同步；新增 3 条测试；后端 1005、前端 57、构建通过
+- [x] 线上核对（a55c526/f3010da 部署后）：capexQtrYoY 112.685%、qtrEnd 2026-09-30、TTM 86.608% 与改前一致（当前五家均已报 Q3，多数季=Q3）
+- [x] OpenRouter 已充值：x-ai/grok-4.3 max_tokens=5 探测 200，日报今晚可恢复
+- [ ] MCP Registry：已下载官方 mcp-publisher 1.8.45 到 mcp/.tmp-publisher（已 gitignore），等用户输入设备码授权后 `mcp-publisher publish`
+- [x] Smithery 复核（浏览器）：smithery.ai 搜索 stock-sentinel 0 结果，站点公告"MCP Proxy 已于 10 月 31 日关停、并入 Arcade"，原收录已不存在
+- [x] moomoo OpenD：改 OpenD.xml 开 WS 端口并重启两次（自动登录成功，TCP 11111 正常），但 33333 未监听 → 已还原 OpenD.xml 备份；需在 OpenD 登录窗口设置里开启 WebSocket 端口
+- [x] `[cape]`：multpl.com 本机与 Railway 都连不上（167.99.28.11:443 拒绝），是站点侧不可达，fail-soft 保持
+
 # 128号（2026-12-27）项目全面检查：代码 / 网站前端 / 后端 / 文档 / SEO-GEO / 线上
 
 四路只读审查（后端、前端、文档+MCP+GEO、线上运维）后逐条复核，只改确认的问题，判定口径不动。
