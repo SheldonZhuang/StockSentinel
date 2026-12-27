@@ -1,4 +1,4 @@
-"""把六个模拟策略的状态写一份到 out/paper_status.json（给 Grok Bot 等本地只读查看），
+"""把全部模拟策略的状态写一份到 out/paper_status.json（给 Grok Bot 等本地只读查看），
 并推送到 api.stocksentinel.org 供远程 MCP 读取。只含模拟盘数据，不含账户号。
 本地文件没配令牌也会写；推送没配 PAPER_PUSH_TOKEN 时跳过；失败只记日志，不影响交易。"""
 import json
@@ -66,17 +66,35 @@ def benchmarks(b):
         return None
 
 
+def extra(b):
+    """本机 private/extra_status.py（不进 git）提供的其他策略：(rows, positions, trades)；没有或出错则为空"""
+    f = os.path.join(HERE, 'private', 'extra_status.py')
+    if not os.path.exists(f):
+        return [], {}, []
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('extra_status', f)
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m.rows(b)
+    except Exception as ex:
+        print(f'[paper_publish] extra failed: {ex}')
+        return [], {}, []
+
+
 def build(b, h24, e):
     s = mp.load_state()
     _, rows = mp.summary_lines(b, s)
     eq = e.equity()
     rows = rows + [('假设24 强势股波段', h24['invested'], eq)]
+    x_rows, x_pos, x_trades = extra(b)
+    rows += x_rows
     rows.sort(key=lambda r: r[1] and -(r[2] / r[1]))
     o = lambda x: x and {k: x[k] for k in ('code', 'strike', 'expiry', 'qty')}
     trades = [{'at': r['at'], 'strategy': (r.get('remark') or '')[:40], 'code': r['code'], 'side': r['side'], 'qty': r['filled'], 'price': r['avg']}
               for r in tail('moomoo_paper_orders.jsonl', 60) if r.get('order_id') and r.get('filled')]
     trades += [{'at': r['at'], 'strategy': '假设24', 'code': r['code'], 'side': r['side'], 'qty': r['filled'], 'price': r['avg'],
                 'reason': r['why'].get('reason') or r['why'].get('kind')} for r in tail('h24_orders.jsonl', 60) if r.get('filled')]
+    trades += x_trades
     trades.sort(key=lambda r: datetime.fromisoformat(r['at']).timestamp(), reverse=True)
     return {
         'updated_at': datetime.now(mp.ET).isoformat(timespec='seconds'), 'simulated': True, 'currency': 'USD',
@@ -89,6 +107,7 @@ def build(b, h24, e):
             '假设22': {'TQQQ': s['H22']['shares'], 'target_leverage': s['H22'].get('target'), 'cash': s['H22']['cash']},
             '假设23': {k: s.get('H23', {}).get(k) for k in ('code', 'qty', 'avg', 'target')},
             '假设24': {'cash': round(h24['cash'], 2), 'holdings': [{k: p[k] for k in ('code', 'qty', 'entry', 'stop', 'last', 'date', 'kind')} for p in h24['positions'].values()]},
+            **x_pos,
         },
         'h24': {'environment': e.env, 'halted': bool(h24['halt_today']), 'halt_days_left': h24['halt_days'],
                 'watchlist': [{'code': c, 'name': w['name'], 'added': w['added']} for c, w in h24['watch'].items()],
