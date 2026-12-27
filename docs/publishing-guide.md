@@ -5,7 +5,7 @@
 
 ---
 
-## 第一步：发布 MCP 包到 npm ✅ 已完成（npm 当前最新 v1.1.3，其 license 元数据仍是 MIT；仓库已升 v1.1.4 / UNLICENSED，待发布）
+## 第一步：发布 MCP 包到 npm ✅ 已完成（npm 最新 v1.1.4，license 为 UNLICENSED；1.1.3 的 license 元数据仍是 MIT，建议 deprecate 标注）
 
 包名 `stock-sentinel-mcp` 已确认未被占用。
 

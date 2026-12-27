@@ -998,3 +998,5 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] 新增 `POST /api/billing/switch {plan}`（`switchSubscription`）：直接改当前订阅 item 价格，`proration_behavior=create_prorations`（差额计入下期账单），清 `cancel_at_period_end`，写 `metadata.plan`；只认本项目订阅、单 item；改价后立即走 `handleStripeEvent` 同步档位/key。定价页方案按钮改调该接口（确认弹窗 + switched/already 提示，7 语言 switchHint/switchConfirm/switched）；条款 zh/en 与 docs/pricing-and-ops 同步。
 - [x] 后端 63 文件 / 974 通过（billing 新增 8 个 switch 用例）；前端 7 文件 / 54 通过；build 成功；线上 `/api/billing/switch` 无 token 返回 401（路由已上线）、bundle 含 billing/switch 与 switchConfirm/switchHint、terms 已更新。
 - [ ] npm 1.1.4 发布：npm 在任何非交互输出里把验证 URL 打码成 `***`，EOTP 无法代过；需用户在会话里 `! cd /d ...\mcp && npm publish --registry=https://registry.npmjs.org/` 完成浏览器验证。npm deprecate 1.1.3 同需 OTP。
+
+- [x] npm 1.1.4 已由用户发布：registry latest=1.1.4，license=UNLICENSED（1.1.3 的 MIT 元数据待 `npm deprecate`，需 OTP）。

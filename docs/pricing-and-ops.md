@@ -87,7 +87,7 @@
 - Railway 变量：`FRONTEND_URL=https://stocksentinel.org`、`BACKEND_PUBLIC_URL=https://api.stocksentinel.org`。
 - Stripe：门户配置 `default_return_url` = `https://stocksentinel.org/pricing`、webhook 地址 = `https://api.stocksentinel.org/api/stripe/webhook`（`we_1UqgeILa19afLT3b19FKYzFN`）。
 - `frontend/vercel.json` 的 `/api/*` 重写指向 `https://api.stocksentinel.org/api/$1`。
-- MCP stdio 包默认 API 地址改为 `https://api.stocksentinel.org`（v1.1.4 已提交，license 改 UNLICENSED；待用户在浏览器完成一次性验证后 `npm publish --registry=https://registry.npmjs.org/`；npm 上现为 v1.1.3）。
+- MCP stdio 包默认 API 地址改为 `https://api.stocksentinel.org`（v1.1.4 已发布，license 为 UNLICENSED；npm 上 1.1.3 的 license 元数据仍为 MIT，需 `npm deprecate` 标注）。
 
 ## 基础设施对照表（收费前置条件）
 
