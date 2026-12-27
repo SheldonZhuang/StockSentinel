@@ -576,6 +576,7 @@
     "switchPlan": "Switch to {plan}",
     "switchHint": "Subscribed? Click a plan button to switch (upgrade, downgrade, or monthly/yearly) — effective immediately, with the difference prorated on your next invoice.",
     "switchConfirm": "Switch to {plan}? It takes effect immediately; the difference is prorated on your next invoice.",
-    "switched": "Plan switched and active now. The prorated difference will appear on your next invoice."
+    "switched": "Plan switched and active now. The prorated difference will appear on your next invoice.",
+    "switchError": "Could not switch plans. Please try again later, or email hello@sheldontek.com."
   }
 }

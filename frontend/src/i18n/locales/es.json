@@ -576,6 +576,7 @@
     "switchPlan": "Cambiar a {plan}",
     "switchHint": "¿Ya tienes suscripción? Pulsa el botón de un plan para cambiar (subir, bajar o mensual/anual): se aplica al momento y la diferencia se prorratea en la próxima factura.",
     "switchConfirm": "¿Cambiar a {plan}? Se aplica al momento; la diferencia se prorratea en la próxima factura.",
-    "switched": "Plan cambiado y activo al momento. La diferencia prorrateada aparecerá en la próxima factura."
+    "switched": "Plan cambiado y activo al momento. La diferencia prorrateada aparecerá en la próxima factura.",
+    "switchError": "No se pudo cambiar de plan. Inténtalo de nuevo más tarde o escribe a hello@sheldontek.com."
   }
 }

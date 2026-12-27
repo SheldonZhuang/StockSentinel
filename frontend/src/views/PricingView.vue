@@ -137,9 +137,7 @@ async function switchPlan(plan) {
     await loadKey();
   } catch (e) {
     console.error(e);
-    if (e.status === 409 && e.code === 'already_on_plan') banner.value = 'already';
-    else if (e.status === 409 && e.code === 'no_stripe_subscription') banner.value = 'portalError';
-    else banner.value = 'error';
+    banner.value = e.status === 409 && e.code === 'already_on_plan' ? 'already' : 'switchError';
   } finally {
     busy.value = '';
   }

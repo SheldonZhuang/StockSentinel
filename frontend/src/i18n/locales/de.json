@@ -576,6 +576,7 @@
     "switchPlan": "Wechseln zu {plan}",
     "switchHint": "Bereits abonniert? Klicke auf einen Plan-Button, um zu wechseln (Upgrade, Downgrade oder monatlich/jährlich) – sofort wirksam, die Differenz wird anteilig auf der nächsten Rechnung berechnet.",
     "switchConfirm": "Auf {plan} wechseln? Die Änderung wird sofort wirksam; die Differenz wird anteilig auf der nächsten Rechnung berechnet.",
-    "switched": "Plan gewechselt und sofort aktiv. Die anteilige Differenz erscheint auf der nächsten Rechnung."
+    "switched": "Plan gewechselt und sofort aktiv. Die anteilige Differenz erscheint auf der nächsten Rechnung.",
+    "switchError": "Planwechsel fehlgeschlagen. Bitte später erneut versuchen oder eine E-Mail an hello@sheldontek.com senden."
   }
 }

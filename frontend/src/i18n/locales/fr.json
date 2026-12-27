@@ -576,6 +576,7 @@
     "switchPlan": "Passer à {plan}",
     "switchHint": "Déjà abonné ? Cliquez sur un bouton de formule pour changer (montée, descente ou mensuel/annuel) — effet immédiat, la différence est calculée au prorata sur la prochaine facture.",
     "switchConfirm": "Passer à {plan} ? Le changement prend effet immédiatement ; la différence est calculée au prorata sur la prochaine facture.",
-    "switched": "Formule changée et active immédiatement. La différence au prorata apparaîtra sur la prochaine facture."
+    "switched": "Formule changée et active immédiatement. La différence au prorata apparaîtra sur la prochaine facture.",
+    "switchError": "Échec du changement de formule. Veuillez réessayer plus tard ou écrire à hello@sheldontek.com."
   }
 }
