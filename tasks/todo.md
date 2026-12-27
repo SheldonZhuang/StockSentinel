@@ -5,7 +5,8 @@
 - [x] 七语言 hints、README、SKILL、docs/capex-signal-rules.md 同步；新增 3 条测试；后端 1005、前端 57、构建通过
 - [x] 线上核对（a55c526/f3010da 部署后）：capexQtrYoY 112.685%、qtrEnd 2026-09-30、TTM 86.608% 与改前一致（当前五家均已报 Q3，多数季=Q3）
 - [x] OpenRouter 已充值：x-ai/grok-4.3 max_tokens=5 探测 200，日报今晚可恢复
-- [ ] MCP Registry：已下载官方 mcp-publisher 1.8.45 到 mcp/.tmp-publisher（已 gitignore），等用户输入设备码授权后 `mcp-publisher publish`
+- [ ] MCP Registry：已下载官方 mcp-publisher 1.8.45 到 mcp/.tmp-publisher（已 gitignore），等用户输入设备码授权后 `mcp-publisher publish`（设备码 8FE9-FEE1，20:05 重发）
+- [x] 复盘：Arcade（Smithery 并入方）是 agent 授权/运行时平台，其 Registry 是自家工具目录，没有第三方 MCP 公共目录，无需发布；OpenD WS 33333 只影响本机 replica 的 LV3 实时行情（失败自动回落 Yahoo/Tiingo/TwelveData），模拟盘走 TCP 11111 不受影响 → 不需要填；发现 Railway 配了 MOOMOO_WS_HOST=127.0.0.1（云端永远连不上，属无效配置，建议删除）；multpl.com 经 r.jina.ai 独立复核也是 ERR_CONNECTION_REFUSED，站点全球不可达
 - [x] Smithery 复核（浏览器）：smithery.ai 搜索 stock-sentinel 0 结果，站点公告"MCP Proxy 已于 10 月 31 日关停、并入 Arcade"，原收录已不存在
 - [x] moomoo OpenD：改 OpenD.xml 开 WS 端口并重启两次（自动登录成功，TCP 11111 正常），但 33333 未监听 → 已还原 OpenD.xml 备份；需在 OpenD 登录窗口设置里开启 WebSocket 端口
 - [x] `[cape]`：multpl.com 本机与 Railway 都连不上（167.99.28.11:443 拒绝），是站点侧不可达，fail-soft 保持
