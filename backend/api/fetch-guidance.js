@@ -35,7 +35,7 @@ import { edgarGet, submissionsUrl, archiveBase } from '../utils/edgar-client.js'
 import { resolveModel, resolveOpenRouterModel, isAllowedModel, providerFor } from '../research/models.js';
 
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
-// 模型按用户 2026-10-21 定的优先级自动选（research/models.js）；AI_REPORT_MODEL 可显式指定，但只认 Claude / Grok
+// 模型按 research/models.js 选 Grok 最新档（指引判断要准，不用便宜档）；AI_REPORT_MODEL 可显式指定，但只认 Grok
 const GUIDANCE_MODEL = async () => {
   const pinned = process.env.AI_REPORT_MODEL;
   return pinned && isAllowedModel(pinned) ? pinned : (await resolveModel()).id;
@@ -153,7 +153,7 @@ export async function analyzeGuidance(symbol, paragraphs) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey || !paragraphs) return null;
   try {
-    const p = providerFor(await GUIDANCE_MODEL()); // OpenRouter 或 Claude 网关（gateway: 前缀）
+    const p = providerFor(await GUIDANCE_MODEL());
     const res = await axios.post(p.url, {
       model: p.model,
       messages: [
@@ -184,7 +184,7 @@ export async function analyzeGuidanceFromWeb(symbol, filingDate) {
   if (!apiKey) return null;
   const company = COMPANY_NAMES[symbol] || symbol;
   try {
-    // web 检索插件是 OpenRouter 专有功能：只在 OpenRouter 上选模型（Claude 区域受限就用 Grok）
+    // web 检索插件是 OpenRouter 专有功能，模型只用 Grok
     const res = await axios.post(OPENROUTER_CHAT_URL, {
       model: (await resolveOpenRouterModel()).id,
       // OpenRouter web 插件：自动检索并把结果注入上下文，回答须给出可核查来源

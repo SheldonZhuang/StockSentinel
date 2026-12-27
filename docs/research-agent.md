@@ -48,12 +48,11 @@
 
 开关：`RESEARCH_ENABLED=1`，且只在主实例上运行。
 
-**模型选择**（`models.js`），按以下顺序取第一个可用的：
-1. OpenRouter 上最新的 Claude Opus / Fable；
-2. Claude 网关（只在显式配置了网关的实例上启用，用于内部）；
-3. OpenRouter 上最新的 Grok。
+**模型选择**（`models.js`，用户 2026-12-27 改）：Claude 在本机与云端 OpenRouter 上都不可用，已去掉；只用 Grok 系列（经 OpenRouter），按任务分两档：
+1. 研究 Agent、指引检测：最新 Grok（`tier='top'`）；
+2. AI 日报：近期最便宜的 Grok（`tier='value'`，输出价 ≤ $3/百万 token）。
 
-每个候选先发一次探测请求，区域受限就换下一个。DeepSeek、GLM 永久弃用。
+两档互为后备：首选探测失败（402/403/404/503）就换另一个。其他厂商、batch 变体一律不放行。
 
 **成本保护**：调用前按"已花 + 本次最坏情况"判定是否超出上限，超限就停止并邮件告警。
 - 日常：每天 $0.5、每月 $5；本月用到 80% 后自动改用 Grok；

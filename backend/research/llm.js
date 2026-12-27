@@ -13,19 +13,17 @@ import { sendAdminNotice } from '../utils/mailer.js';
 
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
-// 默认模型不再写死：research/models.js 按用户定的优先级（OpenRouter 最新 Claude Opus/Fable → 最新 Grok）选，
-// 区域受限自动换下一个。显式传 o.model 时（评估、对比）仍用指定模型
+// 默认模型不写死：research/models.js 在 Grok 系列里按任务分档（top / value）选，失败自动换候选。
+// 显式传 o.model 时（评估、对比）仍用指定模型，但只放行 Grok
 import { resolveModel, isAllowedModel, providerFor } from './models.js';
 
-// 每百万 token 美元价（OpenRouter 2026-10-21 实价）。返回的 usage.cost 优先；缺失时按此表估算。
+// 每百万 token 美元价（OpenRouter 实价）。返回的 usage.cost 优先；缺失时按此表估算。
 // 表里没有的模型拒绝调用：不知道价格就无法守预算
-// 用户 2026-10-21：只用 Claude Opus / Fable 与 Grok；DeepSeek、GLM 永久弃用（价格表里也不留）。
+// 用户 2026-11-22 只用 Claude / Grok；2026-12-27 起本项目只用 Grok（Claude 不可用，已去掉）。
 // 最新型号的价格由 research/models.js 从 OpenRouter /models 实时补进来，这里只是兜底
 export const PRICES = {
-  'anthropic/claude-opus-5.5': { in: 4, out: 20 },
-  'anthropic/claude-fable-5.1': { in: 10, out: 50 },
-  // OpenRouter 本机区域实测可用（2026-10-21；Anthropic 系列 403 区域受限）
   'x-ai/grok-4.7': { in: 2, out: 6 },
+  'x-ai/grok-4.3': { in: 1.25, out: 2.5 },
 };
 
 export const BUDGETS = {
@@ -101,29 +99,24 @@ async function alertBudget(pool, reason) {
 
 /**
  * 调一次 chat completion。
- * @param {{pool, purpose, ticker?, ref?, model?, messages, maxTokens, temperature?, evalRunId?, json?, tools?, toolChoice?}} o
+ * @param {{pool, purpose, ticker?, ref?, model?, tier?, messages, maxTokens, temperature?, evalRunId?, json?, tools?, toolChoice?}} o
+ *   tier：不传 model 时选档，'top'（默认）或 'value'
  *   tools：OpenAI 格式的函数工具（研究 Agent 用）；有 tools 时不设 response_format
  * @returns {{text, message, toolCalls, tokensIn, tokensOut, costUsd, latencyMs, model}}
  * @throws BudgetExceededError（未发请求）；其他错误在记账后抛出
  */
 export async function chat(o) {
-  // 132号：只要 OpenRouter key 或本机 Claude 网关任一可用即可（key 由 providerFor 按模型取）
-  if (!process.env.OPENROUTER_API_KEY && !(process.env.CLAUDE_GATEWAY_URL && process.env.CLAUDE_GATEWAY_KEY)) {
-    throw new Error('OPENROUTER_API_KEY not set (and no Claude gateway configured)');
-  }
+  if (!process.env.OPENROUTER_API_KEY) throw new Error('OPENROUTER_API_KEY not set');
   let model = o.model;
   if (!model) {
-    // 方案 B（用户 2026-10-21）：Claude 优先；本月日常预算用掉 80% 后，剩余调用自动改用 Grok（便宜 3–5 倍），
-    // 到 100% 才停。只对日常池生效，评估池按显式指定的模型跑
-    const bs = budgetStatus();
-    const tight = (o.pool === 'research' || o.pool === 'ask') && bs.researchMonth >= BUDGETS.research.monthly * 0.8;
-    const r = await resolveModel({ prefer: tight || o.preferGrok ? 'grok' : 'claude' });
+    // 用户 2026-12-27：只用 Grok，默认最新档；调用方可传 o.tier='value' 选便宜档
+    const r = await resolveModel({ tier: o.tier });
     model = r.id;
     // /models 接口给的实价补进价格表（最新模型可能还没写进静态表）
     if (!PRICES[model] && r.price?.in >= 0) PRICES[model] = r.price;
   }
-  // 用户 2026-11-22：只用 Claude 与 Grok，任何调用路径（含评估）都不放行其他模型
-  if (!isAllowedModel(model)) throw new Error(`model ${model} is not allowed (only Claude and Grok, 2026-11-22)`);
+  // 只用 Grok（2026-12-27），任何调用路径（含评估）都不放行其他模型
+  if (!isAllowedModel(model)) throw new Error(`model ${model} is not allowed (only Grok, 2026-12-27)`);
   if (!PRICES[model]) throw new Error(`model ${model} has no price entry; refusing to call without a budget estimate`);
   if (!o.maxTokens) throw new Error('maxTokens is required'); // 不设时 OpenRouter 按模型上限预扣，免费额度账户直接 402
 
@@ -144,13 +137,13 @@ export async function chat(o) {
   const t0 = Date.now();
   const ref = o.pool === 'eval' ? `${o.evalRunId}:${o.ref || ''}` : (o.ref || null);
   try {
-    const prov = providerFor(model); // OpenRouter，或 Claude 网关（gateway: 前缀，OpenAI 兼容接口）
+    const prov = providerFor(model);
     const res = await axios.post(prov.url, {
       model: prov.model,
       messages: o.messages,
       temperature: o.temperature ?? 0,
       max_tokens: o.maxTokens,
-      ...(prov.provider === 'openrouter' ? { usage: { include: true } } : {}),
+      usage: { include: true },
       ...(o.tools ? { tools: o.tools, tool_choice: o.toolChoice || 'auto' } : o.json ? { response_format: { type: 'json_object' } } : {}),
     }, { headers: { Authorization: `Bearer ${prov.key}` }, timeout: o.timeoutMs || 120000 });
     const u = res.data?.usage || {};

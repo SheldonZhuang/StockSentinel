@@ -52,7 +52,7 @@
 | **开放 REST API** | `/v1/*`（[OpenAPI 规范](backend/openapi.yaml)，线上自发现 `GET /v1/openapi.yaml`） | `X-API-Key` 鉴权（RapidAPI 渠道由网关识别订阅套餐：BASIC 25 次/日、PRO 20,000 次/日）；免key试用 25次/日/IP，free 250/日，Pro 10,000/日，Builder 50,000/日，Enterprise 100,000/日，RapidAPI 20,000/日（付费档与订阅有效期挂钩，到期自动按 free 计）；free/keyless 只能取最近 30 天历史，付费档 365 天；`/pricing` 支持 Stripe 订阅（付款后 webhook 自动开通并发 key；已订阅用户可直接在定价页切换方案，差额按比例计入下期账单），也可由管理后台手工签发 |
 | **MCP Server** | [`mcp/`](mcp/) | Claude Desktop/Cursor 等一行配置接入，8个工具（当前信号/历史/产业链/个股/回测/日报/研究笔记/ask_company） |
 | **Claude Skill** | [`skills/stock-sentinel/`](skills/stock-sentinel/SKILL.md) | 教 AI 正确理解四维框架与解读规范 |
-| **AI 日报** | `/v1/daily-report` | 每日 cron 后 LLM 自动生成中英双语信号解读（OpenRouter 或本机 Claude 网关，可配 `AI_REPORT_MODEL`） |
+| **AI 日报** | `/v1/daily-report` | 每日 cron 后由 Grok（便宜档，经 OpenRouter）自动生成中英双语信号解读，可配 `AI_REPORT_MODEL` |
 | **公开 Track Record** | 网站 `/track-record` | 每日信号档位归档（网站存档**不限天数**，从第一天起全部快照）+ 更正留痕（见 [docs/track-record-corrections.md](docs/track-record-corrections.md)）+ 回测成绩，供任何人验证 |
 | **公司研究笔记** | 网站 `/research`、`/v1/research/notes/*` | AI 产业链 8 家公司的季度结构化研究笔记，每条陈述附 SEC 原文出处 |
 | **发现层（SEO/GEO，125号）** | `llms.txt` / `robots.txt` / `sitemap.xml`（网站根）、`GET /v1/openapi.yaml`（API 自发现）、首页 meta/OG/JSON-LD | 让搜索引擎与 AI Agent 自动发现全部调用通道；首页对未登录访客开放只读（个人化功能仍需登录） |
@@ -147,9 +147,7 @@ MOOMOO_WS_PORT=33333                   # OpenD 的 WebSocket 端口（与 TCP 11
 MOOMOO_WS_KEY=your_opend_ws_key        # 对应 OpenD"WebSocket鉴权密钥"字段——勿填进"WebSocket私钥/证书"(SSL文件字段)，会致OpenD设置错误无法登录；排障见 docs/moomoo-cloud-setup.md
 FMP_API_KEY=your_fmp_key               # 仅 CapEx 备源（EDGAR 失败时、财报后新季值），可选
 OPENROUTER_API_KEY=your_openrouter_key # 模型调用量监测 + AI日报 + 研究 Agent（可选）
-CLAUDE_GATEWAY_URL=https://your-claude-gateway   # 可选：OpenAI 兼容的 Claude 网关；OpenRouter 上的 Claude 不可用时优先用它
-CLAUDE_GATEWAY_KEY=your_gateway_key              # 与上一行成对；都不配则 Claude 不可用时直接用最新 Grok
-# 模型选择（backend/research/models.js）：OpenRouter 最新 Claude Opus/Fable → 网关 Claude → OpenRouter 最新 Grok；DeepSeek / GLM 永久弃用
+# 模型选择（backend/research/models.js）：只用 Grok 系列（经 OpenRouter）；日报用便宜档（输出 ≤ $3/M），研究 Agent / 指引检测用最新档；其他厂商一律不放行
 CLOUDFLARE_API_TOKEN=your_cf_token # AI需求第二源：Radar全网AI bot流量趋势，仅用于usage分歧核查邮件的独立佐证，不进判定（可选，免费申请仅需Radar读权限）
 GITHUB_BACKUP_REPO=owner/private-repo  # 数据库每日备份（可选）
 GITHUB_BACKUP_TOKEN=fine_grained_pat   # 仅需该仓库 Contents 读写（可选）

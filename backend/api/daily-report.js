@@ -1,6 +1,6 @@
 // AI 日报：每日 cron 后用 LLM 把当日信号快照写成中英双语解读（获客内容引擎）
-// 经 OpenRouter 调用（复用已有 OPENROUTER_API_KEY）。模型按用户 2026-10-21 定的优先级自动选（research/models.js：
-// 最新 Claude Opus/Fable → 最新 Grok，区域受限自动换下一个）；AI_REPORT_MODEL 可显式指定，但只认 Claude / Grok，其他模型忽略
+// 经 OpenRouter 调用（复用已有 OPENROUTER_API_KEY）。模型用 Grok 的便宜档（research/models.js 的 tier='value'，
+// 日报是短文本写作，不必用最贵的）；AI_REPORT_MODEL 可显式指定，但只认 Grok，其他模型忽略
 // 失败静默跳过——日报是增值内容，不能影响信号主链路
 import axios from 'axios';
 import { saveDailyReport } from '../utils/storage.js';
@@ -62,16 +62,14 @@ export function _resetReportNotice() { noticedDate = null; }
  * LLM 偶发输出非 JSON（实测 2026-07-17/19/20 三次），失败自动重试一次
  */
 export async function generateDailyReport(payload, attempt = 1) {
-  // 132号：OpenRouter key 或本机 Claude 网关任一配置即可生成（resolveModel 会选可用模型）
-  const llmConfigured = !!process.env.OPENROUTER_API_KEY
-    || !!(process.env.CLAUDE_GATEWAY_URL && process.env.CLAUDE_GATEWAY_KEY);
+  const llmConfigured = !!process.env.OPENROUTER_API_KEY;
   if (!llmConfigured || !payload) return null;
 
   try {
     // 选模型也在 try 内：它会发网络请求，抛出会让 cron 后面的数据库备份跑不到
     const pinned = process.env.AI_REPORT_MODEL;
-    const model = pinned && isAllowedModel(pinned) ? pinned : (await resolveModel()).id;
-    const p = providerFor(model); // OpenRouter 或 Claude 网关（gateway:前缀）
+    const model = pinned && isAllowedModel(pinned) ? pinned : (await resolveModel({ tier: 'value' })).id;
+    const p = providerFor(model);
     const res = await axios.post(p.url, {
       model: p.model,
       messages: [

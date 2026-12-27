@@ -1,5 +1,6 @@
-"""把六个模拟策略的状态推送到 api.stocksentinel.org，供 Grok Bot 等只读查看。只含模拟盘数据，不含账户号。
-没配 PAPER_PUSH_TOKEN 时跳过；失败只记日志，不影响交易。"""
+"""把六个模拟策略的状态写一份到 out/paper_status.json（给 Grok Bot 等本地只读查看），
+并推送到 api.stocksentinel.org 供远程 MCP 读取。只含模拟盘数据，不含账户号。
+本地文件没配令牌也会写；推送没配 PAPER_PUSH_TOKEN 时跳过；失败只记日志，不影响交易。"""
 import json
 import os
 import urllib.request
@@ -9,6 +10,7 @@ import moomoo_paper as mp
 
 URL = 'https://api.stocksentinel.org/paper/ingest'
 HERE = os.path.dirname(os.path.abspath(__file__))
+STATUS_FILE = os.path.join(HERE, 'out', 'paper_status.json')
 
 
 def tail(name, n):
@@ -50,11 +52,20 @@ def build(b, h24, e):
     }
 
 
+def write_status(body):
+    """原子写入本地状态文件（先写临时文件再替换，读取方不会读到半截 JSON）"""
+    tmp = STATUS_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(body, f, ensure_ascii=False, indent=1, default=float)
+    os.replace(tmp, STATUS_FILE)
+
+
 def push(b, h24, e):
+    body = json.dumps(build(b, h24, e), ensure_ascii=False, default=float).encode()
+    write_status(json.loads(body))
     token = mp._env('PAPER_PUSH_TOKEN')
     if not token:
         return
-    body = json.dumps(build(b, h24, e), ensure_ascii=False, default=float).encode()
     req = urllib.request.Request(URL, data=body, method='POST', headers={
         'Authorization': f'Bearer {token}', 'Content-Type': 'application/json', 'User-Agent': 'stock-sentinel-paper/1.0'})
     with urllib.request.urlopen(req, timeout=5) as r:

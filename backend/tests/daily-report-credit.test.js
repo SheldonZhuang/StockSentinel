@@ -25,7 +25,7 @@ beforeEach(() => {
   _resetReportNotice();
   process.env.OPENROUTER_API_KEY = 'k';
   for (const k of ['AI_REPORT_MODEL', 'RESEARCH_MODEL', 'CLAUDE_GATEWAY_URL', 'CLAUDE_GATEWAY_KEY']) delete process.env[k];
-  axios.get.mockResolvedValue({ data: { data: [model('anthropic/claude-opus-5.5'), model('x-ai/grok-4.7')] } });
+  axios.get.mockResolvedValue({ data: { data: [{ ...model('anthropic/claude-opus-5.5'), created: 900 }, { ...model('x-ai/grok-4.7'), created: 300 }, { ...model('x-ai/grok-4.3'), created: 200, pricing: { prompt: '0.00000125', completion: '0.0000025' } }] } });
 });
 
 describe('额度用尽（402）', () => {
@@ -50,14 +50,18 @@ describe('额度用尽（402）', () => {
     expect(axios.get).toHaveBeenCalledTimes(2);
   });
 
-  it('resolveModel：OpenRouter 402 时仍会试网关；全部失败的错误保留 402 供 wiki/agent 立即停', async () => {
-    axios.post.mockRejectedValue(httpError(402));
-    await expect(resolveModel()).rejects.toMatchObject({ response: { status: 402 } });
+  it('日报用 Grok 便宜档（tier=value），不会选 Claude', async () => {
+    axios.post.mockResolvedValue({ data: { choices: [{ message: { content: JSON.stringify({ zh: '中文日报', en: 'English brief' }) } }] } });
+    await expect(generateDailyReport(payload)).resolves.toEqual({ zh: '中文日报', en: 'English brief' });
+    expect(axios.post.mock.calls[0][1].model).toBe('x-ai/grok-4.3');
+  });
 
+  it('resolveModel：402 且没有后备档可试时的错误保留 402；配了 Claude 网关也不会再去试', async () => {
+    axios.get.mockResolvedValue({ data: { data: [model('x-ai/grok-4.7')] } });
+    axios.post.mockRejectedValue(httpError(402));
     process.env.CLAUDE_GATEWAY_URL = 'https://gw.example';
     process.env.CLAUDE_GATEWAY_KEY = 'g';
-    axios.get.mockImplementation(async url => ({ data: { data: url.includes('openrouter') ? [model('anthropic/claude-opus-5.5')] : [{ id: 'claude-opus-5-5' }] } }));
-    axios.post.mockImplementation(async url => { if (url.includes('openrouter')) throw httpError(402); return { data: {} }; });
-    expect((await resolveModel()).id).toBe('gateway:claude-opus-5-5');
+    await expect(resolveModel()).rejects.toMatchObject({ response: { status: 402 } });
+    expect(axios.post.mock.calls.every(c => String(c[0]).includes('openrouter'))).toBe(true);
   });
 });
