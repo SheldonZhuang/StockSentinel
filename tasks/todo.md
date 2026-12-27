@@ -1,3 +1,12 @@
+# 136号（2026-12-27）SpaceX 纳入云厂商资本开支判定 + 管理员自选股豁免
+
+- [x] SpaceX（SPCX，含 xAI）从观察名单移入 `HYPERSCALER_CIK`：单季口径（N1/N2 侦察兵）即时计入（2026Q3 $19.593B vs 2025Q3 $6.881B，+184.7%）；滚动4季 TTM 需连续8季数据，EDGAR 齐了自动纳入（目前只有 2 个季度桶）。实测：capexQtrYoY 107.59% → 112.69%（单季合计 $201.9B → $221.5B），TTM 86.61% 不变，当前 capex 子信号仍为 loose，档位不变
+- [x] 移除 130号 观察名单展示（WATCH_CAPEX_CIK / fetchWatchCapex / payloads.watchCapex / 前端观察行 / 七语言 watchCapex 文案）
+- [x] 指引自动检测（N3）覆盖 SPCX：COMPANY_NAMES 加 SpaceX、可信域名加 spacex.com
+- [x] 判定规则文案同步：七语言 hints.capexYoY、README、skills/stock-sentinel/SKILL.md、openapi、server 注释
+- [x] 管理员账户（ADMIN_EMAIL）豁免免费档自选股 1 个上限（`isAdminEmail` 统一口径；watchlist POST 跳过上限）
+- [x] 测试：fetch-ai-chain 新增 SPCX 单季/ TTM 剔除/名单用例；fetch-guidance 公司数 4→5；新增 watchlist-admin.test.js；后端 993、前端 54、前端构建全过
+
 # 2026-12-25 S5 30 天确认期复盘与灵敏度升级
 
 - [x] 重跑日度回测（daily-replay --eval-trendhold、s5-daily）：缩短到 14/7/0 天均更差，30 天维持不变；全文见 docs/signal-sensitivity-review-2026-12-25.md

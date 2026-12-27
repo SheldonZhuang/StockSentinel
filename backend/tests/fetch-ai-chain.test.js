@@ -228,6 +228,34 @@ describe('calcCapexQuarterYoY', () => {
     expect(r.capexQtrYoY).toBeCloseTo(20, 5);
     expect(r.capexQtrPrevQtrYoY).toBe(null);
   });
+
+  it('SPCX 场景：只有最新季+去年同季两个季度桶也进单季合计（2026-12-27 纳入判定）', () => {
+    const quarters = {
+      MSFT: dated('2026-06-30', [-120, -110, -110, -110, -100, -100, -100, -100]),
+      // SpaceX 上市后 EDGAR 目前只能派生 2026Q2 与 2025Q2 两个季度桶（中间季度缺披露）
+      SPCX: [
+        { date: '2026-06-30', capitalExpenditure: -60 },
+        { date: '2025-06-30', capitalExpenditure: -30 },
+      ],
+    };
+    const r = calcCapexQuarterYoY(quarters);
+    expect(r.capexQtrYoY).toBeCloseTo((180 / 130 - 1) * 100, 5); // (120+60)/(100+30)
+    expect(r.capexQtrSum).toBe(180);
+    expect(r.capexQtrPrevYearSum).toBe(130);
+    // 前一季（2026Q1）SPCX 没有数据 → 只用 MSFT 同口径回算，不混口径
+    expect(r.capexQtrPrevQtrYoY).toBeCloseTo((110 / 100 - 1) * 100, 5);
+  });
+
+  it('TTM 口径不受影响：不足8季的公司仍被剔除', () => {
+    const quarters = {
+      MSFT: dated('2026-06-30', [-120, -110, -110, -110, -100, -100, -100, -100]),
+      SPCX: [
+        { date: '2026-06-30', capitalExpenditure: -60 },
+        { date: '2025-06-30', capitalExpenditure: -30 },
+      ],
+    };
+    expect(calcCapexYoY(quarters).capexYoY).toBeCloseTo((450 / 400 - 1) * 100, 5); // 只有 MSFT 的 8 季（若混入 SPCX 会是 510/430≈+18.6%）
+  });
 });
 
 // SEC XBRL facts → 离散季度值（10-Q 现金流按财年累计披露，需相邻相减）
@@ -450,5 +478,13 @@ describe('fetchAiChainData', () => {
     const d = await fetchAiChainData();
     expect(d.modelUsageTrendPct).toBe(null);
     expect(axios.get.mock.calls.every(c => c[0].includes('sec.gov'))).toBe(true);
+  });
+});
+
+describe('云厂商资本开支判定名单（2026-12-27 SpaceX 纳入）', () => {
+  it('HYPERSCALER_CIK 含 SPCX；观察名单已取消', () => {
+    expect(chainCfg.HYPERSCALER_CIK.SPCX).toMatchObject({ cik: '0001181412', concept: 'PaymentsToAcquirePropertyPlantAndEquipment' });
+    expect(Object.keys(chainCfg.HYPERSCALER_CIK)).toEqual(['MSFT', 'AMZN', 'GOOGL', 'META', 'SPCX']);
+    expect(chainCfg.WATCH_CAPEX_CIK).toBeUndefined();
   });
 });

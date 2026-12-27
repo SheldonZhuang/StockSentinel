@@ -26,17 +26,13 @@ export default {
 
   // 云厂商资本开支监测（滚动4季度同比）
   // 数据源 SEC EDGAR 官方 XBRL（无需key）；AMZN 的 capex 科目名与其他三家不同
+  // SPCX（SpaceX 含 xAI）：用户 2026-12-27 拍板纳入判定（此前 130号 起只在观察名单展示）。
+  // 单季口径（N1/N2 侦察兵）即时参与；滚动4季 TTM 需连续8季数据，EDGAR 齐了自动纳入
   HYPERSCALER_CIK: {
     MSFT: { cik: '0000789019', concept: 'PaymentsToAcquirePropertyPlantAndEquipment' },
     AMZN: { cik: '0001018724', concept: 'PaymentsToAcquireProductiveAssets' },
     GOOGL: { cik: '0001652044', concept: 'PaymentsToAcquirePropertyPlantAndEquipment' },
     META: { cik: '0001326801', concept: 'PaymentsToAcquirePropertyPlantAndEquipment' },
-  },
-
-  // 观察名单（130号，用户 2026-10-30）：只展示、不进四家合计与判定。SpaceX(含xAI) 2026 起
-  // CapEx 高速扩张（9M $48.1B，xAI 占 8 成以上），"目前不是主力不代表以后不是"——持续观察，
-  // 规模接近四家任一家时再议是否纳入判定口径
-  WATCH_CAPEX_CIK: {
     SPCX: { cik: '0001181412', concept: 'PaymentsToAcquirePropertyPlantAndEquipment', name: 'SpaceX (incl. xAI)' },
   },
 

@@ -1,5 +1,5 @@
 // capex 指引自动检测（2026-07-21 用户拍板"优先自动获取，减少人工干预"）：
-// 每日 cron 检查四大云厂商的新 8-K 业绩发布（item 2.02）→ 拉 EX-99 新闻稿 →
+// 每日 cron 检查云厂商（MSFT/AMZN/GOOGL/META/SPCX）的新 8-K 业绩发布（item 2.02）→ 拉 EX-99 新闻稿 →
 // 截取 capex 相关段落 → LLM 判断是否含前瞻指引及方向 → 存档供前端参考展示；
 // 判定为"明确下修"(cut/high) 时自动录入 N3 事件（capex_guidance）并邮件通知订阅用户。
 //
@@ -43,9 +43,9 @@ const GUIDANCE_MODEL = async () => {
 const LOOKBACK_DAYS = 10; // 只看最近10天的申报（每日跑，窗口重叠防漏）
 
 // web 检索用公司全名（裸 ticker 检索命中率低）
-const COMPANY_NAMES = { MSFT: 'Microsoft', AMZN: 'Amazon', GOOGL: 'Alphabet (Google)', META: 'Meta Platforms' };
+const COMPANY_NAMES = { MSFT: 'Microsoft', AMZN: 'Amazon', GOOGL: 'Alphabet (Google)', META: 'Meta Platforms', SPCX: 'SpaceX' };
 
-/** 四家最近的业绩 8-K（item 2.02），过滤已处理的 accession */
+/** 各云厂商最近的业绩 8-K（item 2.02），过滤已处理的 accession */
 export async function findNewEarningsFilings(processedAccessions) {
   const out = [];
   const since = new Date(Date.now() - LOOKBACK_DAYS * 86400000).toISOString().slice(0, 10);
@@ -219,7 +219,7 @@ export async function analyzeGuidanceFromWeb(symbol, filingDate) {
  */
 const TRUSTED_SOURCE_DOMAINS = [
   'sec.gov', 'microsoft.com', 'abc.xyz', 'google.com', 'amazon.com', 'aboutamazon.com',
-  'meta.com', 'fb.com', 'atmeta.com',
+  'meta.com', 'fb.com', 'atmeta.com', 'spacex.com',
   'reuters.com', 'bloomberg.com', 'cnbc.com', 'wsj.com', 'ft.com', 'barrons.com',
   'marketwatch.com', 'seekingalpha.com', 'fool.com', 'investing.com', 'yahoo.com',
 ];

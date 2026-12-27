@@ -118,7 +118,8 @@ function isFirst8Consecutive(valid) {
 
 /**
  * 云厂商滚动4季资本开支同比。capex 为现金流出（负值），用绝对值口径比较；
- * 不足8个季度的公司从两期中同时剔除，保证同比口径一致
+ * 不足8个季度的公司从两期中同时剔除，保证同比口径一致（SPCX 目前只有 2 个季度桶，
+ * 先只进单季口径；连续8季齐了自动进入 TTM）
  * @param {Object<string, Array<{date, capitalExpenditure}>>} quartersBySymbol - 各公司季度数据（降序）
  * @returns {{capexYoY, capexTtm, capexPrevTtm}}
  */
@@ -168,11 +169,16 @@ export function calcCapexQuarterYoY(quartersBySymbol) {
     capexQtrPrevQtrYoY: null,
   };
 
-  // 各合格公司：季度桶 → {date, value}（降序首个为准，重复桶忽略旧值）
+  // 各公司：季度桶 → {date, value}（降序首个为准，重复桶忽略旧值）
+  // 单季口径只要求最新季在400天内、且至少有两个季度（能凑出"最新共同季 vs 去年同季"即可），
+  // 不沿用 TTM 的"连续8季"门槛：SpaceX（SPCX）2026-06 上市，EDGAR 目前只有 2026Q3 与 2025Q3
+  // 两个派生季度桶，2026-12-27 用户拍板纳入判定后先在单季侦察兵口径参与；缺去年同季的公司
+  // 仍会在 yoyAtKey 里被两期同剔。TTM（calcCapexYoY）维持连续8季门槛不变，数据齐了自动纳入
   const companies = [];
   for (const quarters of Object.values(quartersBySymbol || {})) {
-    const valid = qualifiedCapexQuarters(quarters, staleBeforeMs);
-    if (!valid) continue;
+    const valid = (quarters || []).filter(q => !isNaN(parseFloat(q.capitalExpenditure)));
+    if (valid.length < 2) continue;
+    if (new Date(valid[0].date).getTime() < staleBeforeMs) continue;
     const byBucket = new Map();
     for (const q of valid) {
       const key = quarterKey(q.date);
@@ -185,7 +191,7 @@ export function calcCapexQuarterYoY(quartersBySymbol) {
   // 共同最新季 = 各公司最新季桶的最小值（YYYYQn 字符串比较即时间序）
   const commonKey = companies.map(c => c.latestKey).sort()[0];
 
-  // 指定季度桶的四家合计同比；任一公司缺任一期 → 该公司两期同剔
+  // 指定季度桶的各公司合计同比；任一公司缺任一期 → 该公司两期同剔
   const yoyAtKey = (key, restrict = null) => {
     const prevYearKey = shiftQuarterKey(key, -4);
     let sum = 0;
@@ -403,51 +409,8 @@ export async function fetchCapexSeriesForSymbol(sym) {
 }
 
 /**
- * 观察名单 CapEx（130号，只展示不进判定）：EDGAR YTD 差分出单季，算最新单季同比与年初至今同比。
- * 上市不足 8 季时 TTM 同比无从计算，如实给 null。12 小时内存缓存（季度数据，日内不变）。
- */
-const watchCapexCache = { at: 0, data: null };
-export async function fetchWatchCapex() {
-  if (watchCapexCache.data && Date.now() - watchCapexCache.at < 12 * 3600 * 1000) return watchCapexCache.data;
-  const out = [];
-  for (const [symbol, { cik, concept, name }] of Object.entries(chainCfg.WATCH_CAPEX_CIK || {})) {
-    try {
-      const facts = (await edgarGet(edgarUrl(cik, concept))).data?.units?.USD || [];
-      const q = deriveQuarterlyCapex(facts) || [];
-      const latest = q[0];
-      if (!latest) continue;
-      const prevYear = q.find(x => quarterKey(x.date) === shiftQuarterKey(quarterKey(latest.date), -4));
-      // 年初至今：同年 start 的最长 YTD 事实 vs 上年同期
-      const ytd = facts.filter(f => f.end === latest.date && f.start?.slice(0, 4) === latest.date.slice(0, 4))
-        .sort((a, b) => a.start.localeCompare(b.start))[0];
-      const prevEnd = `${Number(latest.date.slice(0, 4)) - 1}${latest.date.slice(4)}`;
-      const ytdPrev = facts.find(f => f.end === prevEnd && f.start?.slice(0, 4) === prevEnd.slice(0, 4));
-      out.push({
-        symbol, name, qtrEnd: latest.date,
-        qtrCapex: Math.abs(latest.capitalExpenditure),
-        qtrCapexYoY: prevYear ? (Math.abs(latest.capitalExpenditure) / Math.abs(prevYear.capitalExpenditure) - 1) * 100 : null,
-        ytdCapex: ytd ? Math.abs(ytd.val) : null,
-        ytdCapexYoY: ytd && ytdPrev ? (Math.abs(ytd.val) / Math.abs(ytdPrev.val) - 1) * 100 : null,
-      });
-    } catch (err) {
-      console.warn(`[fetch-ai-chain] watch capex(${symbol}) failed:`, err.message);
-    }
-  }
-  if (out.length) Object.assign(watchCapexCache, { at: Date.now(), data: out });
-  return out;
-}
-
-/** 请求路径用：只读缓存不阻塞（EDGAR 走全局串行限速，冷启动现拉会拖慢页面）；过期则后台刷新 */
-export function getCachedWatchCapex() {
-  if (!watchCapexCache.data || Date.now() - watchCapexCache.at >= 12 * 3600 * 1000) {
-    fetchWatchCapex().catch(() => {});
-  }
-  return watchCapexCache.data || [];
-}
-
-/**
  * 云厂商季度资本开支：SEC EDGAR 官方财报数据（Yahoo 财报接口对数据中心IP限流，弃用）
- * 单公司失败 → 剔除（calcCapexYoY 只聚合有完整8季数据的公司）
+ * 单公司失败 → 剔除（calcCapexYoY 只聚合有完整8季数据的公司；calcCapexQuarterYoY 只需最新季+去年同季）
  */
 export async function fetchHyperscalerCapex() {
   const quartersBySymbol = {};

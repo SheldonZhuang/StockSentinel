@@ -91,8 +91,8 @@ describe('findNewEarningsFilings', () => {
       { form: '8-K', items: '2.02', date: '2020-01-01', acc: 'ACC-OLD' },
     ]));
     const out = await findNewEarningsFilings(new Set(['ACC-PROCESSED']));
-    // 四家公司同一 mock：每家返回一条 ACC-NEW
-    expect(out).toHaveLength(4);
+    // 五家公司（MSFT/AMZN/GOOGL/META/SPCX）同一 mock：每家返回一条 ACC-NEW
+    expect(out).toHaveLength(5);
     expect(out.every(f => f.accession === 'ACC-NEW')).toBe(true);
   });
 
@@ -116,7 +116,7 @@ describe('findNewEarningsFilings', () => {
       ]));
     });
     const out = await findNewEarningsFilings(new Set());
-    expect(out).toHaveLength(3); // 4家中1家失败
+    expect(out).toHaveLength(4); // 5家中1家失败
   });
 });
 

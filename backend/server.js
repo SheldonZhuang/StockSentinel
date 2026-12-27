@@ -6,7 +6,7 @@ import cron from 'node-cron';
 import authRouter from './api/auth.js';
 import adminRouter from './api/admin.js';
 import watchlistRouter from './api/watchlist.js';
-import { requireAuth, ensureAdminUser, normalizeEmail } from './api/auth.js';
+import { requireAuth, ensureAdminUser, isAdminEmail } from './api/auth.js';
 
 import { fetchMacroData, isRateDecisionPending } from './api/fetch-macro.js';
 import { fetchPolicyData } from './api/fetch-policy.js';
@@ -275,7 +275,7 @@ app.get('/api/track-record/corrections', asyncRoute(async (req, res) => {
 
 // GET /api/user/me — 当前用户信息 + 是否是 admin + 邮件提醒开关状态
 app.get('/api/user/me', requireAuth, asyncRoute(async (req, res) => {
-  const isAdmin = normalizeEmail(req.user.email) === normalizeEmail(process.env.ADMIN_EMAIL || '');
+  const isAdmin = isAdminEmail(req.user.email);
   const user = await getUserById(req.user.id);
   const active = isSubscriptionActive(user);
   res.json({
@@ -797,7 +797,7 @@ async function runDailyUpdateInner() {
     console.warn('[cron] fundamentals prewarm failed:', err.message);
   }
 
-  // capex 指引自动检测（前瞻信号，失败静默）：财报季检查四大云厂商新业绩8-K的
+  // capex 指引自动检测（前瞻信号，失败静默）：财报季检查云厂商（MSFT/AMZN/GOOGL/META/SPCX）新业绩8-K的
   // capex指引方向，明确下修自动录入N3事件+邮件；结果存档供前端参考展示。
   // 自动录入的override会在次日cron进入信号判定，当日已由其自身即时邮件通知。
   try {

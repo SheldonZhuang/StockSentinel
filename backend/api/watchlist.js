@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireAuth } from './auth.js';
+import { requireAuth, isAdminEmail } from './auth.js';
 import { getWatchlist, addToWatchlist, removeFromWatchlist, getUserEffectiveTier } from '../utils/storage.js';
 import { fetchStockData } from './fetch-stocks.js';
 import { todayET, daysAgoET } from '../utils/datetime.js';
@@ -34,7 +34,7 @@ router.get('/', requireAuth, asyncRoute(async (req, res) => {
   res.json(result);
 }));
 
-// 付费墙（2026-12-25）：免费用户最多 1 个自选，Pro 及以上不限
+// 付费墙（2026-12-25）：免费用户最多 1 个自选，Pro 及以上不限；管理员账户豁免（2026-12-27）
 const FREE_WATCHLIST_LIMIT = 1;
 
 // POST /api/watchlist
@@ -45,7 +45,7 @@ router.post('/', requireAuth, asyncRoute(async (req, res) => {
   }
   const sym = symbol.toUpperCase();
   const tier = await getUserEffectiveTier(req.user.id);
-  if (tier === 'free') {
+  if (tier === 'free' && !isAdminEmail(req.user.email)) {
     const items = await getWatchlist(req.user.id);
     if (!items.some(i => i.symbol === sym) && items.length >= FREE_WATCHLIST_LIMIT) {
       return res.status(403).json({

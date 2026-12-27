@@ -44,6 +44,8 @@ function signToken(user) {
 // 都源于未归一比较
 const normalizeEmail = e => (typeof e === 'string' ? e.trim().toLowerCase() : e);
 const adminEmail = () => normalizeEmail(process.env.ADMIN_EMAIL || '');
+// 管理员判定唯一口径（2026-12-27：watchlist 免免费档上限也用这里，避免各处重复比较）
+export const isAdminEmail = e => !!adminEmail() && normalizeEmail(e) === adminEmail();
 
 /**
  * 管理员账户种子（2026-07-30，H3）：配置 ADMIN_PASSWORD 时确保管理员账户存在。
@@ -159,7 +161,7 @@ export function requireAuth(req, res, next) {
 // --- 可选管理员中间件 ---
 export function requireAdmin(req, res, next) {
   requireAuth(req, res, () => {
-    if (normalizeEmail(req.user.email) !== adminEmail()) {
+    if (!isAdminEmail(req.user.email)) {
       return res.status(403).json({ error: 'admin only' });
     }
     next();
