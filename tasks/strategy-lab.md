@@ -408,3 +408,10 @@ moomoo_paper.py 现在跑三个 $1 万子账本：H19（平值远月 Call 100%�
 - `paper_publish.py` 每次推送前先原子写本地 `out/paper_status.json`（与推给 API 同一份内容；没配推送令牌也写），测试 `test_paper_publish.py`。
 - 模型选择改为只用 Grok（用户 2026-12-27：Claude 在 OpenRouter 本机/云端都 403）：`resolveModel({tier})`，`value`=近期最便宜 Grok（输出 ≤ $3/M，AI 日报用），`top`=最新 Grok（研究 Agent、指引检测用），互为后备；Claude 网关代码删除。
 - OpenRouter 额度 2026-12-27 用尽（累计 $25.23/共 $25），等用户充值；充后下一次 21:00 ET 日报自动恢复。
+
+## 假设 25 / 26（2026-12-27 建，12-28 起跑；与 19–24 同等处理：代码规则公开，收益只在私有看板）
+- 假设 25 = S5 信号定投 TQQQ（`docs/s5-execution-playbook.md`，含 CAPE 层）：`moomoo_paper_h25.py`，任务 StockSentinel-MoomooH25。CAPE 源本机连不上时沿用旧值，超过 120 天按 100%。
+- 假设 26 = AI 瓶颈轮动（`docs/h26-bottleneck-rotation.md`）：`moomoo_paper_h26.py`，任务 StockSentinel-MoomooH26。**回测第 3 条标准未通过**，用户决定先开模拟盘再改。
+- 假设 24 对账改为扣除假设 26 的持股（同一账户可能持有同一只）。
+- [ ] 解除防守（最早 2027-01-23）首次买入后核对成交与对账
+- [ ] 假设 26 换选环节依据后按同样标准重测

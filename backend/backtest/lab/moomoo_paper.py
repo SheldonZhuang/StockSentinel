@@ -39,7 +39,7 @@ from moomoo import (RET_OK, OpenQuoteContext, OpenSecTradeContext, OrderStatus, 
                     TrdEnv, TrdMarket, TrdSide, OptionType, TradeDateMarket, KLType, AuType)
 
 ENV = TrdEnv.SIMULATE          # 硬编码：只用模拟盘
-ACC_ID = None                  # 启动时自动选：唯一一个美股 SIMULATE 账户（重置模拟盘后账号会变，2026-10-24 为 2926355）；有多个时用 --acc-id 指定
+ACC_ID = None                  # 启动时自动选：唯一一个美股 SIMULATE 账户（重置模拟盘后账号会变）；有多个时用 --acc-id 指定
 UNDERLYING = 'US.TQQQ'
 INIT_USD = 51000.0             # 用户 2026-10-25：三个策略统一 $5.1 万本金（20% 期权额度够买 4 张平值远月 Call）
 MONTHLY_USD = 3000 / 7.8
@@ -55,6 +55,17 @@ ET = ZoneInfo('America/New_York')
 
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')  # Windows 控制台默认 GBK，中文日志会乱码
+
+
+def replace_file(tmp, dst):
+    """os.replace，被别的进程正在读时（Windows 会拒绝）短暂重试"""
+    for i in range(20):
+        try:
+            return os.replace(tmp, dst)
+        except PermissionError:
+            if i == 19:
+                raise
+            time.sleep(0.05)
 
 
 def log(msg):
@@ -79,7 +90,7 @@ def save_state(s):
     tmp = STATE_F + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(s, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, STATE_F)
+    replace_file(tmp, STATE_F)
 
 
 H21_STOCK = 0.8                # 假设 21：80% TQQQ + 20% 平值 LEAPS，换仓时再平衡

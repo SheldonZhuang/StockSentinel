@@ -67,18 +67,25 @@ def benchmarks(b):
 
 
 def extra(b):
-    """本机 private/extra_status.py（不进 git）提供的其他策略：(rows, positions, trades)；没有或出错则为空"""
-    f = os.path.join(HERE, 'private', 'extra_status.py')
-    if not os.path.exists(f):
-        return [], {}, []
-    try:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location('extra_status', f)
-        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-        return m.rows(b)
-    except Exception as ex:
-        print(f'[paper_publish] extra failed: {ex}')
-        return [], {}, []
+    """假设 25、26：(rows, positions, trades)。读不到就不显示，不影响其他策略"""
+    rows, pos, trades = [], {}, []
+    for k, name in (('25', '假设25 S5信号定投TQQQ'), ('26', '假设26 AI瓶颈轮动')):
+        try:
+            with open(os.path.join(HERE, 'out', f'h{k}_state.json'), encoding='utf-8') as f:
+                s = json.load(f)
+            hold = {'US.TQQQ': s['shares']} if k == '25' else {c: p['qty'] for c, p in s['positions'].items()}
+            hold = {c: q for c, q in hold.items() if q}
+            snap = b.snapshot(list(hold)) if hold else {}
+            rows.append((name, s['invested'], s['cash'] + sum(q * float(snap[c]['last_price']) for c, q in hold.items())))
+            pos[f'假设{k}'] = {'cash': round(s['cash'], 2), 'holdings': hold, **(
+                {'tier': s['prev_tier']} if k == '25' else {'stage': s['stage'], 'candidates': s['cands'], 'last_review': s['last_review']})}
+            trades += [{'at': r['at'], 'strategy': f'假设{k}', 'code': r['code'], 'side': r['side'], 'qty': r['filled'], 'price': r['avg']}
+                       for r in tail(f'h{k}_orders.jsonl', 60) if r.get('order_id') and r.get('filled')]
+        except FileNotFoundError:
+            pass
+        except Exception as ex:
+            print(f'[paper_publish] h{k} failed: {ex}')
+    return rows, pos, trades
 
 
 def build(b, h24, e):
