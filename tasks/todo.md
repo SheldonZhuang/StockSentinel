@@ -1000,3 +1000,15 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [ ] npm 1.1.4 发布：npm 在任何非交互输出里把验证 URL 打码成 `***`，EOTP 无法代过；需用户在会话里 `! cd /d ...\mcp && npm publish --registry=https://registry.npmjs.org/` 完成浏览器验证。npm deprecate 1.1.3 同需 OTP。
 
 - [x] npm 1.1.4 已由用户发布：registry latest=1.1.4，license=UNLICENSED（1.1.3 的 MIT 元数据待 `npm deprecate`，需 OTP）。
+
+## 134 号追加三：子代理审查修正 + RapidAPI 商品页更新（2026-12-27，提交 757d9af）
+- [x] 升档（更高档或同档月付→年付）改 `proration_behavior=always_invoice` + `payment_behavior=error_if_incomplete`，卡被拒返回 402 `payment_failed`（原 create_prorations 会把 Pro 年→Enterprise 年约 $920 差额拖到下次续费）；降档仍 create_prorations 计入下期。
+- [x] `past_due` 订阅禁止自助换方案（409 `subscription_past_due`），先经门户更新付款方式。
+- [x] 当前方案且 `cancel_at_period_end=true` 再点当前方案 = 恢复自动续费（200 `resumed:true, changed:false`）；切换提示写明会恢复续费；7 语言新增 switchedResumed/renewResumed/paymentFailed/pastDue。
+- [x] `/api/user/me` 加 `stripeManaged`（有效订阅且有 stripe_subscription_id）；已过期取消订阅清空 id；前端 canManage 用 stripeManaged（管理员手工授权的老 Stripe 客户不再被锁死）。
+- [x] CORS 白名单加 Vercel 预览域正则；live-scorecard 支持 STOCKSENTINEL_API_KEY（无 key 警告匿名只 30 天）。
+- [x] 验证：后端 63 文件 / 979 通过，前端 7 文件 / 54 通过 + build 成功；推送后 Vercel（fqnz19cda）与 Railway 均已上线：`/api/billing/switch` 无 token 401、预览域 Origin 预检返回 ACAO、evil.example.com 无 ACAO、线上 PricingView 分块含 stripeManaged/paymentFailed/pastDue/resumed、主包含 billing/switch。
+- [x] RapidAPI 商品页（用户登录后用浏览器更新）：Short/Long Description 更新并线上核对；Docs tab 补英文 Base URL/端点/配额/链接（About 页不再显示 Documentation is not set）；公开 pricing 页 = Basic $0 25/日、Pro $19.99 20,000/日 Recommended、MEGA 被 RapidAPI 标 Deprecated（$0 500k/月，不可新订阅）；ULTRA $49.99 未公开。Studio 套餐编辑弹窗无删除/隐藏按钮，MEGA/ULTRA 无法从 UI 清掉。
+- [x] 更正上一条：公开页的「Basic Deprecated」不是 MEGA，是账号所有者自己仍订阅的旧版 BASIC（500k/月）；未登录访客只看到 Basic、Pro。
+- [x] RapidAPI 端点描述改英文；补建缺失的 `/ai-chain`、`/stock/{symbol}`（原经网关 404，现实测 200）。保存约需 14 秒才落库，改完必须重新加载核对。
+- [ ] 所有者账号从旧版 BASIC 换到新版 Basic（25/日）：等用户决定。

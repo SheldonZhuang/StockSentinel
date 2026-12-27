@@ -103,7 +103,11 @@ Plans & Pricing（2026-12-26 起生效：BASIC 免费 + PRO；ULTRA 已隐藏，
 | BASIC | $0 | 25 请求/日（Rate limit 25/day） |
 | PRO | $19.99/月 | 20,000 请求/日 |
 
-> 2026-12-27 线上核对：公开 pricing 页只有 Basic（$0，25/日）、Pro（$19.99，20,000/日，Recommended）和 RapidAPI 自动标为 Deprecated 的 MEGA（原免费 500,000/月，已不可新订阅，Studio 编辑弹窗无删除入口）；ULTRA（$49.99/月 300,000/月）仍隐藏不公开。Studio 套餐编辑弹窗只有取消/保存，没有删除/隐藏按钮，无法从 UI 清掉 MEGA/ULTRA。
+> 2026-12-27 线上核对（未登录访客视角）：公开 pricing 页只有 Basic（$0，25/日）和 Pro（$19.99，20,000/日，Recommended）。
+> 账号所有者登录后还会看到一项「Basic Deprecated」（500,000/月）：这是所有者自己仍订阅着的旧版 BASIC，不是 MEGA，访客看不到。
+> ULTRA、MEGA 只在 Studio 可见，公开页不显示；Studio 编辑弹窗没有删除/隐藏按钮。
+> 端点描述在 Studio → Hub Listing → Definitions 逐个改成了英文，并补建了原先缺失的 `/ai-chain`、`/stock/{symbol}`（此前经网关调用返回 404）。
+> **不要直接重新导入 `backend/openapi.yaml`**：该文件描述是中文，RapidAPI 文档称上传会覆盖现有配置，会把英文描述冲掉。
 > 2026-12-26 已在 RapidAPI 网页后台完成：PRO 改为 $19.99/月 20,000 次/日（Recommended），ULTRA 设为隐藏
 > （已有订阅者保留到期，新用户不可订阅）。RapidAPI 无改价 API，改价只能在 Studio → Monetize → Public Plans 操作。
 
