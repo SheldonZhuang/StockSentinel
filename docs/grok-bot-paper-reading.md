@@ -4,7 +4,7 @@
 
 ## 本地读取（只在装了 Grok Bot 的这台电脑上可用）
 
-只授权 `D:\sheldonproject\StockSentinel\backtest\lab\out\` 这一个文件夹，不要给整个项目（`backend\.env` 里有密钥）。
+只授权 `D:\sheldonproject\StockSentinel\backend\backtest\lab\out\` 这一个文件夹，不要给整个项目（`backend\.env` 里有密钥）。
 
 | 文件 | 内容 | 何时更新 |
 |---|---|---|
@@ -17,7 +17,7 @@
 
 收益率的算法和网页/接口一致：`总资产 ÷ 已投入 − 1`（已投入 = 初始 5.1 万美元 + 每月 3000 港元折算）。
 
-示例提问：“读 `D:\sheldonproject\StockSentinel\backtest\lab\out\paper_status.json`，告诉我六个模拟策略的最新排名、收益率和假设 24 今天的操作。”
+示例提问：“读 `D:\sheldonproject\StockSentinel\backend\backtest\lab\out\paper_status.json`，告诉我六个模拟策略的最新排名、收益率和假设 24 今天的操作。”
 
 ## 远程 MCP（不在电脑前也能读，只读）
 
