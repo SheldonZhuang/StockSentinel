@@ -14,3 +14,4 @@ __pycache__/
 backend/data/bottleneck-evidence.json
 backend/data/paper-status.json
 .claude/
+mcp/.tmp-publisher/

@@ -271,6 +271,41 @@ describe('calcCapexQuarterYoY', () => {
     expect(r.capexQtrPrevQtrYoY).toBeCloseTo((110 / 100 - 1) * 100, 5);
   });
 
+  it('128b号：单季资格默认 ≥8 季，只有白名单 SPCX 放宽到 ≥2 季', () => {
+    const quarters = {
+      MSFT: dated(Q0, [-120, -110, -110, -110, -100, -100, -100, -100]),
+      AMZN: [{ date: Q0, capitalExpenditure: -999 }, { date: Q4, capitalExpenditure: -1 }], // 只有2季且不在白名单 → 剔除
+    };
+    const r = calcCapexQuarterYoY(quarters);
+    expect(r.capexQtrSum).toBe(120);
+    expect(r.capexQtrYoY).toBeCloseTo(20, 5);
+  });
+
+  it('128b号：共同季取多数（严格过半）已申报的最新季——晚申报的 SPCX 不再拖住其余四家', () => {
+    const four = [-120, -110, -110, -110, -100, -100, -100, -100];
+    const quarters = {
+      MSFT: dated(Q0, four), AMZN: dated(Q0, four), GOOGL: dated(Q0, four), META: dated(Q0, four),
+      SPCX: [{ date: Q1, capitalExpenditure: -60 }, { date: qAgo(5), capitalExpenditure: -30 }],
+    };
+    const r = calcCapexQuarterYoY(quarters);
+    expect(r.capexQtrEnd).toBe(Q0);
+    expect(r.capexQtrSum).toBe(480); // 四家新季；SPCX 缺 Q0 两期同剔
+    expect(r.capexQtrYoY).toBeCloseTo(20, 5);
+  });
+
+  it('128b号：只有少数公司出新季时仍停在多数已披露的旧季', () => {
+    const quarters = {
+      MSFT: dated(Q0, [-200, -130, -110, -110, -110, -100, -100, -100]),
+      AMZN: dated(Q0, [-200, -90, -80, -80, -80, -60, -60, -60]),
+      GOOGL: dated(Q1, [-90, -80, -80, -80, -60, -60, -60, -60]),
+      META: dated(Q1, [-90, -80, -80, -80, -60, -60, -60, -60]),
+    };
+    const r = calcCapexQuarterYoY(quarters);
+    // Q0 只有 2/4 家（需 3 家）→ 共同季回落到 Q1，四家都有 Q1
+    expect(r.capexQtrEnd).toBe(Q1);
+    expect(r.capexQtrYoY).toBeCloseTo(((130 + 90 + 90 + 90) / (100 + 60 + 60 + 60) - 1) * 100, 5);
+  });
+
   it('TTM 口径不受影响：不足8季的公司仍被剔除', () => {
     const quarters = {
       MSFT: dated(Q0, [-120, -110, -110, -110, -100, -100, -100, -100]),

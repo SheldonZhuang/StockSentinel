@@ -12,6 +12,7 @@ const {
   AI_CHAIN_WINDOW_DAYS,
   MIN_STAGES_FOR_RANKING,
   HYPERSCALER_CIK,
+  SCOUT_PARTIAL_SYMBOLS,
   OPENROUTER_RANKINGS_URL,
   USAGE_RECENT_DAYS,
   USAGE_PRIOR_DAYS,
@@ -170,26 +171,32 @@ export function calcCapexQuarterYoY(quartersBySymbol) {
   };
 
   // 各公司：季度桶 → {date, value}（降序首个为准，重复桶忽略旧值）
-  // 单季口径只要求最新季在400天内、且至少有两个季度（能凑出"最新共同季 vs 去年同季"即可），
-  // 不沿用 TTM 的"连续8季"门槛：SpaceX（SPCX）2026-06 上市，历史不足8季，
-  // 2026-12-27 用户拍板纳入判定后先在单季侦察兵口径参与；缺去年同季的公司
-  // 仍会在 yoyAtKey 里被两期同剔。TTM（calcCapexYoY）维持连续8季门槛不变，数据齐了自动纳入
+  // 资格（128b号，用户 2026-12-27 拍板）：默认与 TTM 一样要求至少 8 个季度；只有
+  // SCOUT_PARTIAL_SYMBOLS 白名单里的新上市公司（目前仅 SpaceX/SPCX，2026-06 上市历史不足8季）
+  // 放宽到 ≥2 季（能凑出"最新季 vs 去年同季"即可）。此前 136号 把 ≥2 季放宽给了所有公司，
+  // 任何一家序列残缺都可能静默混进单季合计。最新季仍须在 400 天内；缺去年同季照样两期同剔。
+  // TTM（calcCapexYoY）维持连续8季门槛不变，数据齐了自动纳入
+  const partial = new Set(SCOUT_PARTIAL_SYMBOLS || []);
   const companies = [];
-  for (const quarters of Object.values(quartersBySymbol || {})) {
+  for (const [symbol, quarters] of Object.entries(quartersBySymbol || {})) {
     const valid = (quarters || []).filter(q => !isNaN(parseFloat(q.capitalExpenditure)));
-    if (valid.length < 2) continue;
+    if (valid.length < (partial.has(symbol) ? 2 : 8)) continue;
     if (new Date(valid[0].date).getTime() < staleBeforeMs) continue;
     const byBucket = new Map();
     for (const q of valid) {
       const key = quarterKey(q.date);
       if (!byBucket.has(key)) byBucket.set(key, { date: q.date, value: parseFloat(q.capitalExpenditure) });
     }
-    companies.push({ byBucket, latestKey: quarterKey(valid[0].date) });
+    companies.push({ symbol, byBucket, latestKey: quarterKey(valid[0].date) });
   }
   if (!companies.length) return { ...NULL_QTR };
 
-  // 共同最新季 = 各公司最新季桶的最小值（YYYYQn 字符串比较即时间序）
-  const commonKey = companies.map(c => c.latestKey).sort()[0];
+  // 共同最新季（128b号，用户 2026-12-27 拍板）= "多数合格公司已申报"的最新季，不再取最小值：
+  // 旧口径下 SPCX 等晚申报方会把其余公司的新一季整体拖住（四家新季对 N1/N2 不可见）。
+  // 多数 = 严格过半（5 家需 ≥3 家）；落后一季的公司在 yoyAtKey 里因缺该季自然被两期同剔
+  const need = Math.floor(companies.length / 2) + 1;
+  const keysDesc = [...new Set(companies.map(c => c.latestKey))].sort().reverse();
+  const commonKey = keysDesc.find(k => companies.filter(c => c.latestKey >= k).length >= need);
 
   // 指定季度桶的各公司合计同比；任一公司缺任一期 → 该公司两期同剔
   const yoyAtKey = (key, restrict = null) => {
