@@ -6,7 +6,16 @@ const user = ref(null);
 const checked = ref(false);
 let initPromise = null;
 let lastFailAt = 0;
+let retryTimer = null;
 const RETRY_COOLDOWN_MS = 5000;
+
+// 132号注释里说的"5 秒后重试"此前没有真的定时器，只有下一次路由导航才会再试；
+// 128号补上：失败后 5 秒自动再跑一次 init，成功即止
+function scheduleRetry() {
+  if (retryTimer || typeof setTimeout === 'undefined') return;
+  retryTimer = setTimeout(() => { retryTimer = null; init().catch(() => {}); }, RETRY_COOLDOWN_MS);
+  retryTimer?.unref?.();
+}
 
 async function init() {
   if (checked.value) return;
@@ -29,22 +38,37 @@ async function init() {
         checked.value = true;
       } else {
         lastFailAt = Date.now();
+        scheduleRetry();
       }
     }
   })().finally(() => { initPromise = null; });
   return initPromise;
 }
 
+// 登录/注册成功后取用户资料：网络抖动时 token 已存好，不能报成"登录失败"把用户卡在登录页；
+// 保持未检查状态交给 init 重试（128号）
+async function loadUserAfterAuth() {
+  try {
+    user.value = await api.getMe();
+    checked.value = true;
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) throw e;
+    checked.value = false;
+    lastFailAt = Date.now();
+    scheduleRetry();
+  }
+}
+
 async function login(email, password) {
   const res = await api.login(email, password);
   localStorage.setItem('token', res.token);
-  user.value = await api.getMe();
+  await loadUserAfterAuth();
 }
 
 async function register(email, password) {
   const res = await api.register(email, password);
   localStorage.setItem('token', res.token);
-  user.value = await api.getMe();
+  await loadUserAfterAuth();
 }
 
 if (typeof window !== 'undefined') {
@@ -61,7 +85,10 @@ function logout() {
 
 const isAdmin = computed(() => user.value?.isAdmin === true);
 // 测试用：清掉初始化失败后的重试冷却
-function _resetInitState() { lastFailAt = 0; }
+function _resetInitState() {
+  lastFailAt = 0;
+  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+}
 
 export function useAuthStore() {
   return { user, checked, isAdmin, init, login, register, logout, _resetInitState };

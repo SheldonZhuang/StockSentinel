@@ -95,4 +95,12 @@ describe('resolveModel', () => {
     axios.get.mockResolvedValue({ data: { data: OR } });
     await expect(resolveModel()).rejects.toThrow(/not allowed/);
   });
+
+  it('RESEARCH_MODEL 带 openrouter: 前缀也能钉住对应模型（128号）', async () => {
+    process.env.RESEARCH_MODEL = 'openrouter:x-ai/grok-4.3';
+    axios.get.mockResolvedValue({ data: { data: OR } });
+    axios.post.mockResolvedValue({ data: {} });
+    const r = await resolveModel();
+    expect(r.id).toBe('x-ai/grok-4.3');
+  });
 });

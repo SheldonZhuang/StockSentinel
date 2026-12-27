@@ -230,3 +230,6 @@ grep 该函数全部调用点（api/ backtest/ tests/ 三处），状态机字�
 
 ## 135号（2026-12-27）“公开”有两种意思，先对齐再动手
 用户说“先自己测试，不公开吧”，指不做公开宣传/展示页，我理解成代码也不能进仓库，另建了 private 目录。新策略默认与现有策略同等处理；要偏离现有做法时先问一句。
+
+## 128号（2026-12-27）vue-i18n 文案里的裸 `@` 会让整块页面渲染崩
+七语言 pricing 的邮箱写成 `hello@sheldontek.com`，vue-i18n 运行时编译把它当链接消息（linked message），一显示错误横幅就抛 Invalid linked format。文案里出现邮箱一律写 `hello{'@'}sheldontek.com`；`frontend/tests/i18n-compile.test.js` 已把七语言全部 key 逐个编译并禁止裸邮箱，改文案后跑前端测试即可拦住。

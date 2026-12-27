@@ -172,38 +172,49 @@ function clearPending() { try { sessionStorage.removeItem(PENDING_KEY); } catch 
 
 async function waitForActivation() {
   keyPending.value = true;
-  const before = readPending();
-  let startTier = before?.tier ?? null;
-  let startExpires = before?.expiresAt ?? null;
-  let startActive = before?.active ?? null;
-  if (!before) {
-    try {
-      const me0 = await api.getMe();
-      auth.user.value = me0;
-      startActive = !!me0?.subscription?.active;
-      startTier = startActive ? me0.subscription.tier : null;
-      startExpires = startActive ? me0.subscription.expiresAt : null;
-    } catch { /* ignore */ }
-  }
   let activated = false;
-  for (let i = 0; i < 20 && alive; i++) {
-    await loadKey();
-    let cur = before ? null : { active: startActive, tier: startTier, expiresAt: startExpires };
-    try {
-      if (before) { auth.user.value = await api.getMe(); cur = auth.user.value?.subscription || {}; }
-    } catch { /* ignore */ }
-    if (before) {
-      const nowActive = !!cur.active;
-      const tierChanged = (cur.tier || null) !== (startTier || null);
-      const expiresChanged = !!cur.expiresAt && cur.expiresAt !== (startExpires || null);
-      if (nowActive && (tierChanged || expiresChanged)) { activated = true; break; }
-    } else if (startActive ? (cur.tier !== startTier || (cur.expiresAt && cur.expiresAt !== startExpires)) : !!apiKey.value?.prefix) {
-      activated = true; break;
+  try {
+    const before = readPending();
+    let startTier = before?.tier ?? null;
+    let startExpires = before?.expiresAt ?? null;
+    let startActive = before?.active ?? null;
+    let startPrefix = null;
+    if (!before) {
+      try {
+        const me0 = await api.getMe();
+        auth.user.value = me0;
+        startActive = !!me0?.subscription?.active;
+        startTier = startActive ? me0.subscription.tier : null;
+        startExpires = startActive ? me0.subscription.expiresAt : null;
+      } catch { /* ignore */ }
+      // 没有付款前快照时，以轮询前已有的 key 前缀为基线：老订阅过期后重订，
+      // 旧 key 前缀本来就在，不能凭"有前缀"直接判成功（128号）
+      await loadKey();
+      startPrefix = apiKey.value?.prefix || null;
     }
-    await new Promise(r => setTimeout(r, 2000));
+    for (let i = 0; i < 20 && alive; i++) {
+      await loadKey();
+      let cur = { active: startActive, tier: startTier, expiresAt: startExpires };
+      try {
+        if (before) { auth.user.value = await api.getMe(); cur = auth.user.value?.subscription || {}; }
+      } catch { /* 单次 getMe 失败保留上一轮基线，不打断轮询（128号：cur 为空时 cur.active 会 TypeError） */ }
+      if (before) {
+        const nowActive = !!cur.active;
+        const tierChanged = (cur.tier || null) !== (startTier || null);
+        const expiresChanged = !!cur.expiresAt && cur.expiresAt !== (startExpires || null);
+        if (nowActive && (tierChanged || expiresChanged)) { activated = true; break; }
+      } else {
+        const prefixNow = apiKey.value?.prefix || null;
+        const keyAppeared = !!prefixNow && prefixNow !== startPrefix;
+        const subChanged = !!startActive && (cur.tier !== startTier || (!!cur.expiresAt && cur.expiresAt !== startExpires));
+        if (keyAppeared || subChanged) { activated = true; break; }
+      }
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  } finally {
+    clearPending();
+    keyPending.value = false;
   }
-  clearPending();
-  keyPending.value = false;
   try { auth.user.value = await api.getMe(); } catch { /* ignore */ }
   if (!activated && alive) banner.value = 'keySlow';
 }
@@ -214,7 +225,10 @@ async function claimFreeKey() {
     apiKey.value = await api.claimFreeKey();
   } catch (e) {
     console.error(e);
-    banner.value = e.status === 409 ? 'already' : 'error';
+    if (e.status === 409) banner.value = 'already';
+    else if (e.status === 403 && e.code === 'key_disabled') banner.value = 'keyDisabled';
+    else if (e.status === 429) banner.value = 'rateLimited';
+    else banner.value = 'error';
   } finally {
     freeBusy.value = false;
   }

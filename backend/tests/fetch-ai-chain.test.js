@@ -149,37 +149,62 @@ describe('calcCapexQuarterYoY', () => {
     return { date: `${Math.floor(totalQ / 4)}-${QUARTER_ENDS[totalQ % 4]}`, capitalExpenditure: v };
   });
 
+  // 128号：日期锚定到"最近一个已结束的季度末"，不再写死 2026 日期——否则 400 天新鲜度到期后整组用例集体失败
+  const latestQ = (() => {
+    const now = new Date();
+    const ends = [[2, 31], [5, 30], [8, 30], [11, 31]]; // 0-based month, day
+    for (let y = now.getUTCFullYear(); y >= now.getUTCFullYear() - 1; y--) {
+      for (let k = ends.length - 1; k >= 0; k--) {
+        const e = new Date(Date.UTC(y, ends[k][0], ends[k][1]));
+        if (e.getTime() <= now.getTime()) return e.toISOString().slice(0, 10);
+      }
+    }
+  })();
+  const qAgo = n => {
+    const [y, m] = latestQ.split('-').map(Number);
+    const totalQ = (y * 4 + (Math.ceil(m / 3) - 1)) - n;
+    return `${Math.floor(totalQ / 4)}-${QUARTER_ENDS[totalQ % 4]}`;
+  };
+  const Q0 = latestQ, Q1 = qAgo(1), Q4 = qAgo(4);
+  // 跨年边界用例要求"最新季是 Q1（3 月 31 日）"：取最近一个 3 月 31 日（最旧也在 400 天内）
+  const marchQ = (() => {
+    const now = new Date();
+    const y = now.getUTCFullYear();
+    const e = new Date(Date.UTC(y, 2, 31));
+    return (e <= now ? e : new Date(Date.UTC(y - 1, 2, 31))).toISOString().slice(0, 10);
+  })();
+
   it('最新单季 vs 去年同季，绝对值口径', () => {
     // 最新季(2026Q2)合计-120，去年同季(2025Q2)-100 → +20%
-    const quarters = { MSFT: dated('2026-06-30', [-120, -110, -110, -110, -100, -100, -100, -100]) };
+    const quarters = { MSFT: dated(Q0, [-120, -110, -110, -110, -100, -100, -100, -100]) };
     const r = calcCapexQuarterYoY(quarters);
     expect(r.capexQtrYoY).toBeCloseTo(20, 5);
     expect(r.capexQtrSum).toBe(120);
     expect(r.capexQtrPrevYearSum).toBe(100);
-    expect(r.capexQtrEnd).toBe('2026-06-30');
+    expect(r.capexQtrEnd).toBe(Q0);
   });
 
   it('错季对齐：一家已出新季而另一家未出 → 取共同最近季，不混算', () => {
     const quarters = {
       // MSFT 已出 2026Q2：单季-200；其 2026Q1=-130，2025Q1=-100
-      MSFT: dated('2026-06-30', [-200, -130, -110, -110, -110, -100, -100, -100, -100]),
+      MSFT: dated(Q0, [-200, -130, -110, -110, -110, -100, -100, -100, -100]),
       // AMZN 最新只到 2026Q1：单季-90，2025Q1=-60
-      AMZN: dated('2026-03-31', [-90, -80, -80, -80, -60, -60, -60, -60]),
+      AMZN: dated(Q1, [-90, -80, -80, -80, -60, -60, -60, -60]),
     };
     const r = calcCapexQuarterYoY(quarters);
-    // 共同季=2026Q1：(130+90)/(100+60)-1 = +37.5%，MSFT 的 2026Q2 新季不参与
+    // 共同季=AMZN 最新季 Q1：(130+90)/(100+60)-1 = +37.5%，MSFT 的新一季不参与
     expect(r.capexQtrYoY).toBeCloseTo(37.5, 5);
-    expect(r.capexQtrEnd).toBe('2026-03-31');
+    expect(r.capexQtrEnd).toBe(Q1);
   });
 
   it('某公司缺去年同季 → 该公司从两期同时剔除', () => {
     const quarters = {
-      MSFT: dated('2026-06-30', [-120, -110, -110, -110, -100, -100, -100, -100]),
+      MSFT: dated(Q0, [-120, -110, -110, -110, -100, -100, -100, -100]),
       // 合格线是8季，但这家的序列里恰好缺2025Q2桶（模拟标签切换致断档）：
       // 从2026Q2往前连续8季应含2025Q2，这里手工去掉该季再补一条更早的凑足8条
       META: [
-        ...dated('2026-06-30', [-500, -50, -50, -50]).filter(q => true),
-        ...dated('2024-12-31', [-40, -40, -40, -40]),
+        ...dated(Q0, [-500, -50, -50, -50]).filter(q => true),
+        ...dated(qAgo(6), [-40, -40, -40, -40]),
       ],
     };
     const r = calcCapexQuarterYoY(quarters);
@@ -189,21 +214,21 @@ describe('calcCapexQuarterYoY', () => {
   });
 
   it('全部公司不合格 → 全 null', () => {
-    const r = calcCapexQuarterYoY({ MSFT: dated('2026-06-30', [-100, -100]) });
+    const r = calcCapexQuarterYoY({ MSFT: dated(Q0, [-100, -100]) });
     expect(r).toEqual({ capexQtrYoY: null, capexQtrSum: null, capexQtrPrevYearSum: null, capexQtrEnd: null, capexQtrPrevQtrYoY: null });
   });
 
   it('口径与TTM一致：过期公司同样剔除', () => {
     const quarters = {
-      FRESH: dated('2026-06-30', [-120, -110, -110, -110, -100, -100, -100, -100]),
-      STALE: dated('2024-01-31', [-999, -999, -999, -999, -1, -1, -1, -1]),
+      FRESH: dated(Q0, [-120, -110, -110, -110, -100, -100, -100, -100]),
+      STALE: dated(qAgo(8), [-999, -999, -999, -999, -1, -1, -1, -1]),
     };
     expect(calcCapexQuarterYoY(quarters).capexQtrYoY).toBeCloseTo(20, 5);
   });
 
   it('capexQtrPrevQtrYoY：前一季同比同口径回算（N2连续性输入）', () => {
     // 2026Q2: 120/100-1=+20%；2026Q1: 110/95-1≈+15.79%（需要9季数据覆盖 2025Q1）
-    const quarters = { MSFT: dated('2026-06-30', [-120, -110, -110, -110, -100, -95, -100, -100, -100]) };
+    const quarters = { MSFT: dated(Q0, [-120, -110, -110, -110, -100, -95, -100, -100, -100]) };
     const r = calcCapexQuarterYoY(quarters);
     expect(r.capexQtrYoY).toBeCloseTo(20, 5);
     expect(r.capexQtrPrevQtrYoY).toBeCloseTo((110 / 95 - 1) * 100, 5);
@@ -211,9 +236,9 @@ describe('calcCapexQuarterYoY', () => {
 
   it('capexQtrPrevQtrYoY 跨年边界：共同最新季为Q1时前一季是去年Q4', () => {
     // 2026Q1: 110/95-1；2025Q4: 105/90-1（去年同季=2024Q4，需10季覆盖）
-    const quarters = { MSFT: dated('2026-03-31', [-110, -105, -100, -100, -95, -90, -100, -100, -100, -100]) };
+    const quarters = { MSFT: dated(marchQ, [-110, -105, -100, -100, -95, -90, -100, -100, -100, -100]) };
     const r = calcCapexQuarterYoY(quarters);
-    expect(r.capexQtrEnd).toBe('2026-03-31');
+    expect(r.capexQtrEnd).toBe(marchQ);
     expect(r.capexQtrYoY).toBeCloseTo((110 / 95 - 1) * 100, 5);
     expect(r.capexQtrPrevQtrYoY).toBeCloseTo((105 / 90 - 1) * 100, 5);
   });
@@ -221,8 +246,8 @@ describe('calcCapexQuarterYoY', () => {
   it('前一季数据不足 → capexQtrPrevQtrYoY 为 null，主值不受影响', () => {
     // 序列断档缺 2025Q1（前一季2026Q1的去年同季）：主值(2026Q2 vs 2025Q2)可算，prevQtr 退 null
     const quarters = { MSFT: [
-      ...dated('2026-06-30', [-120, -110, -110, -110, -100]), // 2026Q2..2025Q2
-      ...dated('2024-12-31', [-100, -100, -100]),             // 2024Q4..2024Q2（跳过2025Q1）
+      ...dated(Q0, [-120, -110, -110, -110, -100]), // 2026Q2..2025Q2
+      ...dated(qAgo(6), [-100, -100, -100]),             // 2024Q4..2024Q2（跳过2025Q1）
     ] };
     const r = calcCapexQuarterYoY(quarters);
     expect(r.capexQtrYoY).toBeCloseTo(20, 5);
@@ -231,11 +256,11 @@ describe('calcCapexQuarterYoY', () => {
 
   it('SPCX 场景：只有最新季+去年同季两个季度桶也进单季合计（2026-12-27 纳入判定）', () => {
     const quarters = {
-      MSFT: dated('2026-06-30', [-120, -110, -110, -110, -100, -100, -100, -100]),
+      MSFT: dated(Q0, [-120, -110, -110, -110, -100, -100, -100, -100]),
       // SpaceX 上市后 EDGAR 目前只能派生 2026Q2 与 2025Q2 两个季度桶（中间季度缺披露）
       SPCX: [
-        { date: '2026-06-30', capitalExpenditure: -60 },
-        { date: '2025-06-30', capitalExpenditure: -30 },
+        { date: Q0, capitalExpenditure: -60 },
+        { date: Q4, capitalExpenditure: -30 },
       ],
     };
     const r = calcCapexQuarterYoY(quarters);
@@ -248,10 +273,10 @@ describe('calcCapexQuarterYoY', () => {
 
   it('TTM 口径不受影响：不足8季的公司仍被剔除', () => {
     const quarters = {
-      MSFT: dated('2026-06-30', [-120, -110, -110, -110, -100, -100, -100, -100]),
+      MSFT: dated(Q0, [-120, -110, -110, -110, -100, -100, -100, -100]),
       SPCX: [
-        { date: '2026-06-30', capitalExpenditure: -60 },
-        { date: '2025-06-30', capitalExpenditure: -30 },
+        { date: Q0, capitalExpenditure: -60 },
+        { date: Q4, capitalExpenditure: -30 },
       ],
     };
     expect(calcCapexYoY(quarters).capexYoY).toBeCloseTo((450 / 400 - 1) * 100, 5); // 只有 MSFT 的 8 季（若混入 SPCX 会是 510/430≈+18.6%）

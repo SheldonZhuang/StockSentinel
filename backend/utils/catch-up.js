@@ -44,6 +44,22 @@ export function isFinalSnapshot(row) {
 }
 
 /**
+ * 启动时是否该跑完整每日更新（128号）。
+ * 此前 listen 后无条件 runDailyUpdate：美东 21:00 前重启会生成"当日早快照"（盘中数据冒充
+ * 当日采样点，公开 Track Record 当天就显示它），21:00 后重启又会再插一行同日快照、把
+ * 正式行的 created_at 顶掉。现在只在"已过 21:00 且今天还没有正式快照"时跑（部署恰在
+ * 21:00 前后、cron 被错过/打断的场景由它补上）；其余情况交给 21:00 cron 与补更新看门狗。
+ * @param {object|null} latest getLatestSnapshot() 的结果
+ */
+export function shouldRunStartupUpdate(latest, now = new Date()) {
+  const { date: today, hour } = etParts(now);
+  if (!latest?.date) return hour >= 21; // 空库：21:00 前等 cron，避免用盘中数据当首日
+  if (latest.date > today) return false;
+  if (latest.date === today && isFinalSnapshot(latest)) return false;
+  return hour >= 21;
+}
+
+/**
  * 可测试的控制器工厂
  * @param {object} deps - { getLatest, run, cooldownMs?, now? }
  */

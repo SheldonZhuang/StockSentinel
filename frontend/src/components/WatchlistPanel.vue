@@ -177,7 +177,9 @@ function describeError(e) {
   if (e?.status === 401) return i18n.global.t('error.sessionExpired');
   if (e?.status === 429) return i18n.global.t('error.tooMany');
   if (e?.code === 'watchlist_limit') return i18n.global.t('error.watchlistLimit', { n: e.limit ?? 1 });
-  return e?.message || String(e);
+  if (e?.status === 400) return i18n.global.t('error.invalidSymbol');
+  // 后端错误文案是英文且可能含底层网络错误（"fetch failed"），不直接透给用户（128号）
+  return i18n.global.t('error.fetchFailed');
 }
 
 async function addStock() {

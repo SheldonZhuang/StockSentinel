@@ -1,7 +1,7 @@
 // ask_company（129号阶段5）：针对一家公司的问题，检索它的申报原文与指标表，回答必须带出处。
 // 与笔记同一套约束：数字只能来自引文或指标行；程序逐条自检，自检不过的句子不返回给调用方（unverified 计数）。
 // 不给买卖建议、不预测股价；问题本身问这些的，直接拒答。
-// 成本：走 ask 预算池（每月 $3，计入日常 $5；日常池 80% 后自动降到 Grok），另有每调用方每日次数限制（public.js takeAskQuota）。
+// 成本：走 ask 预算池（每月 $3，计入日常 $5；模型只用 Grok 系列），另有每调用方每日次数限制（public.js takeAskQuota）。
 import cfg from '../config/research.config.js';
 import { getResearchDb, get, all } from './db.js';
 import { search } from './search.js';

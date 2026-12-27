@@ -702,6 +702,14 @@ describe('137号：SPCX 补录与快报数字刷新', () => {
 
   it('EDGAR 比档案旧时不覆盖', async () => {
     getRecentGuidance.mockResolvedValueOnce([{ symbol: 'SPCX', accession: 'A', qtr_end: '2026-12-31' }]);
+    // 128号：显式给出 EDGAR 最新季（2026-09-30，比档案旧）——此前没设 mock，靠上一个用例泄漏的
+    // axios.get 实现才走到比较分支，单独跑时其实测不到"不覆盖"
+    axios.get.mockResolvedValue({ data: { units: { USD: [
+      { start: '2025-01-01', end: '2025-06-30', val: 6965e6, form: '10-Q', filed: '2026-08-04' },
+      { start: '2025-01-01', end: '2025-09-30', val: 13846e6, form: '10-Q', filed: '2026-10-22' },
+      { start: '2026-01-01', end: '2026-06-30', val: 28476e6, form: '10-Q', filed: '2026-08-04' },
+      { start: '2026-01-01', end: '2026-09-30', val: 48069e6, form: '10-Q', filed: '2026-10-22' },
+    ] } } });
     expect(await refreshGuidanceCapex()).toBe(0);
     expect(updateGuidanceCapex).not.toHaveBeenCalled();
   });

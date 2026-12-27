@@ -73,7 +73,9 @@ export async function resolveModel({ force = false, tier = 'top' } = {}) {
   const pinned = process.env.RESEARCH_MODEL;
   if (pinned) {
     if (!isAllowedModel(pinned)) throw new Error(`RESEARCH_MODEL ${pinned} is not allowed (only Grok, 2026-12-27)`);
-    candidates = candidates.filter(c => c.id === pinned);
+    // 白名单允许 openrouter: 前缀，但 /models 返回的是裸 id，比较前先去掉（128号：否则永远匹配不上）
+    const pinId = pinned.replace(/^openrouter:/i, '');
+    candidates = candidates.filter(c => c.id === pinId);
   }
   const tried = [];
   let outOfCredit = false;

@@ -56,7 +56,7 @@ import { todayET, daysAgoET } from './utils/datetime.js';
 import { asyncRoute } from './utils/async-route.js';
 import { buildSignalPayload, buildAiChainPayload } from './api/payloads.js';
 import { computeLocks } from './api/locks.js';
-import { initCatchUp, maybeCatchUp, isFinalSnapshot, etParts } from './utils/catch-up.js';
+import { initCatchUp, maybeCatchUp, isFinalSnapshot, etParts, shouldRunStartupUpdate } from './utils/catch-up.js';
 import { checkFomcCalendar } from './utils/fomc-calendar-check.js';
 import { researchEnabled, runResearchPipeline } from './research/pipeline.js';
 import { getNote as getResearchNote, listNotes as listResearchNotes } from './research/ask.js';
@@ -784,9 +784,6 @@ async function runDailyUpdateInner() {
 
   console.log(`[cron] Signal updated: aiSupply=${aiSupply}, monetary=${monetary}, fiscal=${fiscal}, admin=${admin} → final=${finalSignal}`);
 
-  // 135号：瓶颈自动线索。约 200 次 SEC 请求，必须放在信号落库与示警之后且不等待：SEC 故障时重试会拖很久
-  refreshBottleneckEvidence().catch(err => console.warn('[bottleneck-evidence] refresh failed:', err.message));
-
   // 预热自选股 EDGAR 基本面（24h缓存）：串行队列约每标的1~3秒，
   // 移到 cron 里跑，用户打开自选股页面时命中缓存不再叠加冷加载延时
   try {
@@ -828,6 +825,11 @@ async function runDailyUpdateInner() {
   if (backup.ok === false) {
     await sendOpsAlert(process.env.ADMIN_EMAIL, { stage: '数据库备份失败', error: backup.error, dataDate: today }).catch(() => {});
   }
+
+  // 135号：瓶颈自动线索。约 200 次 SEC 请求，必须放在信号落库与示警之后且不等待：SEC 故障时重试会拖很久。
+  // 128号：它占的是全局串行 EDGAR 队列，此前放在这里之前会把后面的基本面预热、指引检测/刷新、
+  // 日报和备份全排在 200 个请求后面（SEC 限流时能拖十几分钟）；挪到备份之后再发起，不再挡路
+  refreshBottleneckEvidence().catch(err => console.warn('[bottleneck-evidence] refresh failed:', err.message));
 }
 
 // 统一错误中间件：asyncRoute 捕获的异常在此收口为 500，而不是 unhandledRejection 崩溃进程
@@ -958,7 +960,17 @@ const httpServer = app.listen(PORT, () => {
   // 首次更新放在 listen 成功之后（2026-07-30 审查修复，M8）：端口被占（本机计划任务
   // 实例已在跑，又手动 npm run dev）时进程应立刻退出，而不是先跑一轮完整每日更新
   // （两进程各持独立 sql.js 内存副本，后 persist 者整库覆盖前者的写入）
-  runDailyUpdate().catch(err => alertCronFailure('startup', err));
+  // 128号：只在"已过美东 21:00 且今天还没有正式快照"时跑（见 catch-up.js shouldRunStartupUpdate）。
+  // 旧行为无条件跑：21:00 前重启产生当日早快照（盘中数据进公开 Track Record），
+  // 21:00 后重启再插一行同日快照顶掉正式行的 created_at。其余情况由 21:00 cron 与看门狗负责
+  (async () => {
+    const latest = await getLatestSnapshot().catch(() => null);
+    if (shouldRunStartupUpdate(latest)) {
+      runDailyUpdate().catch(err => alertCronFailure('startup', err));
+    } else {
+      console.log(`[startup] daily update skipped (latest snapshot ${latest?.date ?? 'none'}, ET ${etParts().hour}:xx)`);
+    }
+  })();
 });
 httpServer.on('error', err => {
   console.error(`[server] listen failed (${err.code}): ${err.message} — exiting`);

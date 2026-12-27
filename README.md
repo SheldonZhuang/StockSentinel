@@ -67,7 +67,7 @@
 
 | 档位 | 价格 | 每日 API 配额 | 历史 | 研究问答/日 | 其他 |
 |---|---|---|---|---|---|
-| Free（无 key / free key） | $0 | 25（无 key）/ 250 | 30 天 | 5（需 free key） | 1 个自选股；free key 在定价页注册后自助领取 |
+| Free（无 key / free key） | $0 | 25（无 key）/ 250 | 30 天 | 5（需 free key） | 1 个自选股（管理员账户豁免上限）；free key 在定价页注册后自助领取 |
 | Pro | $9/月 或 $79/年 | 10,000 | 365 天 | 50 | 无限自选股 |
 | Builder | $29/月 | 50,000 | 365 天 | 200 | Webhook（规划中） |
 | Enterprise | $999/年 | 100,000 | 365 天 | 500 | 数据再分发许可（另议）、SLA |
@@ -85,7 +85,7 @@ curl -H "X-API-Key: sk_ss_..." "https://api.stocksentinel.org/v1/signal/history?
 
 ## 公司研究 Agent
 
-对 AI 产业链 8 家公司（MSFT、GOOGL、AMZN、META、NVDA、AMD、AVGO、TSM）的 SEC 财报与公告，自动生成每季一份带出处的结构化研究笔记，内容包括：
+对 AI 产业链 8 家公司（MSFT、GOOGL、AMZN、META、NVDA、AMD、AVGO、TSM）的 SEC 财报与公告，自动生成每季一份带出处的结构化研究笔记（**自动生成与研究问答需 `RESEARCH_ENABLED=1`；2026-12-27 起为省模型费用默认关闭，已生成的笔记仍可只读浏览**），内容包括：
 - 关键数字，以及与上季、去年同期的对比；
 - 是否达成管理层指引，这一结论由程序计算；
 - 业务变化与风险点。
@@ -93,9 +93,9 @@ curl -H "X-API-Key: sk_ss_..." "https://api.stocksentinel.org/v1/signal/history?
 每条陈述都附 SEC 原文链接、字符区间和逐字引文，生成后由程序逐条核对；核对不通过的陈述标记为"待人工核对"，不会被悄悄保留。研究笔记**不参与**进攻/防守信号判定。
 
 - **网站**：[`/research`](https://stocksentinel.org/research)，公开只读，点数字可跳到原文出处
-- **开放 API**：`GET /v1/research/notes/{ticker}/{quarter}`、`POST /v1/research/ask`（问答需要 API key；每日额度 free 5 次、Pro 50、RapidAPI PRO 50（BASIC 免费档不含问答）、Builder 200、Enterprise 500）
+- **开放 API**：`GET /v1/research/notes/{ticker}/{quarter}`（只读，始终可用）、`POST /v1/research/ask`（问答需要 API key；每日额度 free 5 次、Pro 50、RapidAPI PRO 50（BASIC 免费档不含问答）、Builder 200、Enterprise 500；研究 Agent 关闭时返回 400 `research agent is disabled`）
 - **MCP**：`get_research_note`、`ask_company`
-- **评估**：`npm run eval:research`。160 个 XBRL 金标事实上，Claude 与 Grok 数值准确率 100%；AI 盲评有用性分别为 4.59 / 4.06（5 分制）
+- **评估**：`npm run eval:research`。160 个金标事实（数字来自 XBRL 或程序解析的财报表格）上，2026-10-21 评估时 Claude Opus 5.5（当时经本机网关，现已停用）与 Grok 数值准确率均为 100%；AI 盲评有用性分别为 4.59 / 4.06（5 分制）。现研究 Agent 只用 Grok 系列
 - **文档**：架构、评估方法、已知局限与成本见 [docs/research-agent.md](docs/research-agent.md)；演示脚本见 [docs/research-agent-demo-script.md](docs/research-agent-demo-script.md)
 
 ## 技术栈
@@ -126,7 +126,7 @@ StockSentinel/
 │       └── stores/auth.js
 ├── mcp/                       # MCP Server（stdio）
 ├── skills/stock-sentinel/     # Claude Skill
-└── docs/                      # 回测报告 / S5手册 / 方法论评审（OpenAPI 规范在 backend/openapi.yaml，随 API 部署）
+└── docs/                      # 回测报告 / S5手册 / 方法论评审 / 模拟盘假设 19–26 说明（OpenAPI 规范在 backend/openapi.yaml，随 API 部署）
 ```
 
 ## 本地运行
@@ -164,6 +164,9 @@ RAPIDAPI_PROXY_SECRET=your_rapidapi_proxy_secret             # RapidAPI 网关�
 RISK_RADAR_ENABLED=0                                         # 盘中风险雷达：1=只记录事件（影子运行），默认关；仅告警、不改判定
 RISK_RADAR_ALERT=0                                           # 再加 1 才给管理员发邮件（须先开 RISK_RADAR_ENABLED=1）
 FED_REFRESH_ENABLED=1                                        # FOMC/月度发布即时刷新（默认开）；FED_SOURCE_DISABLED=1 可临时关掉 Fed 官网源
+RESEARCH_ENABLED=0                                           # 公司研究 Agent（自动采集/生成笔记/问答）：1=开；默认关，关时笔记只读、问答返回 400
+PAPER_PUSH_TOKEN=random_secret                               # 模拟盘状态写入令牌（POST /paper/ingest）；不配则 /paper/* 一律 404（可选）
+PAPER_READ_TOKEN=random_secret                               # 模拟盘只读看板/MCP 令牌（GET /paper/*）；与上一项成对（可选）
 PORT=3001
 ```
 
@@ -187,7 +190,7 @@ npm run build
 
 ## 当前状态
 
-信号体系已过十轮专家复查与多轮方法论审查（判定逻辑 v2、防守分级、收益率曲线否决、趋势再入场、降档迟滞、capex 单季侦察兵与指引下修事件 N3、信用利差进攻否决均已实证定案），全量测试用例全过，每日云端自动运行并公开存档。capex 指引自动检测为双源（EDGAR 新闻稿 + web 检索电话会/媒体），财报后单公司 capex 快报（单季/TTM 额度同比、本财年/未来指引）自动入档。第七轮系统性审查（116号，2026-07-30）修复了 FOMC 决议日货币维闪变、N3 事件绕过降档迟滞、邮件发送库错误语义（失败被计成功）、双实例重复群发与备份互踩等 30 余处，详见 [docs/systematic-review-2026-07-30.md](docs/systematic-review-2026-07-30.md)。
+信号体系已过十二轮专家复查与多轮方法论审查（判定逻辑 v2、防守分级、收益率曲线否决、趋势再入场、降档迟滞、capex 单季侦察兵与指引下修事件 N3、信用利差进攻否决均已实证定案），全量测试用例全过，每日云端自动运行并公开存档。capex 指引自动检测为双源（EDGAR 新闻稿 + web 检索电话会/媒体），财报后单公司 capex 快报（单季/TTM 额度同比、本财年/未来指引）自动入档，2026-12-27 起云厂商 capex 判定纳入 SpaceX（SPCX，先单季、TTM 待满 8 季）。最近一轮全面审查（128号，2026-12-27）修复了定价页错误文案无法编译、启动时提前生成当日快照、研究 Agent 关闭时问答接口仍可调用等问题；第七轮系统性审查（116号，2026-07-30）修复了 FOMC 决议日货币维闪变、N3 事件绕过降档迟滞、邮件发送库错误语义、双实例重复群发与备份互踩等 30 余处，详见 [docs/systematic-review-2026-07-30.md](docs/systematic-review-2026-07-30.md)。
 
 **后续迭代**：移动端原生 App / 小程序、Google OAuth 登录接入、Builder 档 Webhook 与盘中风险雷达转正。
 

@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { resolveMonetarySignal } from '../api/signal.js';
 import { h41ReleaseDate } from '../api/fetch-macro.js';
 import { evaluateEventRefresh, buildSnapshotPatch } from '../utils/event-refresh.js';
-import { isFinalSnapshot, createCatchUpController } from '../utils/catch-up.js';
+import { isFinalSnapshot, createCatchUpController, shouldRunStartupUpdate } from '../utils/catch-up.js';
 import { parseFomcCalendar, diffFomcCalendar, checkFomcCalendar } from '../utils/fomc-calendar-check.js';
 
 describe('resolveMonetarySignal', () => {
@@ -68,6 +68,21 @@ describe('临时行与补跑', () => {
     expect(run).toHaveBeenCalledTimes(1);
     const ok = createCatchUpController({ now, run, getLatest: async () => ({ date: '2026-12-09', created_at: '2026-12-10 02:00:40' }) });
     expect(await ok.check()).toEqual({ overdue: false });
+  });
+
+  it('128号：启动只在 ET 21:00 后且今天还没有正式快照时才跑每日更新', () => {
+    const morning = new Date('2026-12-27T10:32:00Z'); // ET 12-27 05:32
+    const night = new Date('2026-12-28T03:30:00Z');    // ET 12-27 22:30
+    const ydayFinal = { date: '2026-12-26', created_at: '2026-12-27 02:05:00' };
+    const early = { date: '2026-12-27', created_at: '2026-12-27 10:00:00' }; // 重启早快照
+    const final = { date: '2026-12-27', created_at: '2026-12-28 02:05:00' }; // 21:05 ET 正式行
+    expect(shouldRunStartupUpdate(ydayFinal, morning)).toBe(false);
+    expect(shouldRunStartupUpdate(early, morning)).toBe(false);
+    expect(shouldRunStartupUpdate(null, morning)).toBe(false);
+    expect(shouldRunStartupUpdate(final, night)).toBe(false);     // 已正式：不再插同日行顶掉 created_at
+    expect(shouldRunStartupUpdate(ydayFinal, night)).toBe(true);  // 21:00 后还没有今天：可能错过 cron
+    expect(shouldRunStartupUpdate(early, night)).toBe(true);      // 只有早快照：补一条正式行接管
+    expect(shouldRunStartupUpdate(null, night)).toBe(true);
   });
 });
 

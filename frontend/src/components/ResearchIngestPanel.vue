@@ -8,6 +8,7 @@
           {{ status?.running ? $t('admin.research.running') : $t('admin.research.run') }}
         </button>
       </div>
+      <div v-if="actionError" class="hint">✗ {{ actionError }}</div>
       <div v-if="loading" class="loading">{{ $t('signal.loading') }}</div>
       <div v-else-if="error" class="hint">✗ {{ error }}</div>
       <template v-else-if="status">
@@ -104,6 +105,7 @@ const { t } = useI18n();
 const status = ref(null);
 const loading = ref(true);
 const error = ref('');
+const actionError = ref(''); // 手动触发的错误单独显示，不清空下方状态面板（128号）
 const starting = ref(false);
 let pollTimer = null;
 
@@ -151,7 +153,7 @@ async function load() {
     status.value = await api.adminResearchStatus();
     error.value = '';
   } catch (e) {
-    error.value = e.message;
+    error.value = t(e?.status === 429 ? 'error.tooMany' : 'error.fetchFailed');
   } finally {
     loading.value = false;
   }
@@ -162,13 +164,21 @@ async function load() {
 
 async function startIngest() {
   starting.value = true;
+  actionError.value = '';
   try {
     await api.adminResearchIngest();
     if (status.value) status.value.running = true;
     clearTimeout(pollTimer);
     if (alive) pollTimer = setTimeout(load, 2000);
   } catch (e) {
-    error.value = e.message;
+    if (e?.status === 409) {
+      actionError.value = t('admin.research.alreadyRunning');
+      if (status.value) status.value.running = true;
+      clearTimeout(pollTimer);
+      if (alive) pollTimer = setTimeout(load, 2000);
+    } else {
+      actionError.value = t(e?.status === 429 ? 'error.tooMany' : 'error.fetchFailed');
+    }
   } finally {
     starting.value = false;
   }

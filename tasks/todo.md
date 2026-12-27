@@ -1,3 +1,22 @@
+# 128号（2026-12-27）项目全面检查：代码 / 网站前端 / 后端 / 文档 / SEO-GEO / 线上
+
+四路只读审查（后端、前端、文档+MCP+GEO、线上运维）后逐条复核，只改确认的问题，判定口径不动。
+
+- [x] 前端 HIGH：七语言 pricing.portalError / keySlow / switchError 含裸 @（hello@sheldontek.com），vue-i18n 运行时编译抛 Invalid linked format，错误横幅一显示整页崩 → 改 `hello{'@'}sheldontek.com`；新增 `frontend/tests/i18n-compile.test.js`（七语言全 key 逐个编译 + 不允许裸邮箱 + key/占位符齐全）
+- [x] 前端：PricingView 付款后轮询单次 getMe 失败时 cur 为空 TypeError → 保留基线、try/finally 保证清 pending；无付款前快照时以轮询前的 key 前缀为基线（老订阅过期重订不提前判成功）；free key 403 key_disabled / 429 单独本地化文案
+- [x] 前端：auth store 失败后真正 5 秒定时重试（此前注释写了没定时器）；登录/注册后 getMe 网络失败不再报"登录失败"（token 已存，交给 init 重试）
+- [x] 前端：自选股/研究采集面板错误文案本地化（不再透出英文后端原文；409 已在运行不清空状态面板）
+- [x] 后端：启动时不再无条件跑每日更新 → `shouldRunStartupUpdate`：只在 ET 21:00 后且今天还没有正式快照时跑（旧行为：21:00 前重启生成当日早快照进公开 Track Record；21:00 后重启再插同日行顶掉正式行 created_at）
+- [x] 后端：瓶颈线索扫描（约 200 次 SEC 请求，占全局串行 EDGAR 队列）挪到数据库备份之后发起，不再把指引刷新/日报/备份排在它后面
+- [x] 后端：RESEARCH_MODEL 带 `openrouter:` 前缀时比较前先去掉前缀（此前白名单放行但永远匹配不上候选）；测试：fetch-guidance「EDGAR 旧于档案不覆盖」显式设 mock；fetch-ai-chain 单季用例日期锚定最近季度末（不再写死 2026 日期，400 天新鲜度到期不会集体失败）
+- [x] 文档：研究 Agent 关闭（RESEARCH_ENABLED=0）如实写明——问答/自动生成停用，笔记只读；README / llms.txt / SKILL / openapi / mcp README 同步；research-agent 文档去掉 Claude 路线与 80% 降级旧说法，评估标注 2026-10-21 历史
+- [x] 文档：README 状态改为十二轮并记本轮；定价表注明管理员豁免自选股上限；补 PAPER_PUSH_TOKEN/PAPER_READ_TOKEN/RESEARCH_ENABLED 环境变量与模拟盘 docs 入口；capex 文档示例数字与五家口径；openapi 补 evidence、guidance 主键 symbol、capexTtmTotal/capexYoYExcludes；todo 中 Stripe 退款对象 ID 脱敏
+- [x] SEO/GEO：robots.txt 加 AI 爬虫显式放行（仍 Disallow /admin）；sitemap 加 lastmod；index.html 加 llms.txt alternate link；构建时为 /track-record /pricing /research 生成独立 title/description/canonical/og 的静态 HTML（此前子页 raw HTML 的 canonical 全指首页）
+- [x] `.gitignore` 加 `.claude/`
+- [ ] 待用户拍板（判定口径，本轮未改）：①单季侦察兵「≥2 季」放宽目前对全部公司生效，建议只给 SPCX 白名单，其余恢复 8 季；②commonKey 取五家最新季的最小值，SPCX 晚申报时其余四家新季对 N1/N2 不可见，建议改为多数已申报的最新季
+- [ ] 待用户操作：MCP Registry 仍是 v1.1.1（默认 API 为旧 Railway 域名），npm 已 1.1.4 → 需本机 `mcp-publisher login github && mcp-publisher publish`；Smithery 页面 curl 404 无法确认状态，需浏览器看
+- [ ] 未改（非代码缺陷）：本机 moomoo OpenD 未开 WebSocket 端口（MOOMOO_WS_PORT=33333）反复超时回退，属环境配置；Railway 上 `[cape]` multpl.com 连接被拒（fail-soft，CAPE 层显示不可用）
+
 # 137号（2026-12-27）SPCX 资本开支汇总到各处 + 快报数字每日刷新
 
 - [x] SPCX 补 2025Q1、2025 全年、2026Q1（招股书 424B4 现金流量表）→ TTM $54.96B；缺 2024Q4，TTM 同比暂无
@@ -844,7 +863,7 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] 2026-12-26 真实 $9 付款测试：webhook 开通 pro、网站显示 key（10,000/日）、邮件发件人已换；门户真实页可用（取消按钮受 hCaptcha 保护，自动化过不了）；订阅已用 API 设期末取消；沙盒升级路径 E2E PASS（scripts/stripe-e2e-upgrade.mjs）
 - [x] Resend 发件域名：2026-12-26 已由用户添加并验证 `sheldontek.com`（自动配置 Cloudflare）；Railway 写 `RESEND_FROM` / `RESEND_REPLY_TO` 并实测（管理员 Gmail 收信）
 - [x] RapidAPI 识别已生效并线上实测（PRO 20,000 / BASIC 25 / 伪造 25）；待用户网页后台改价下架 ULTRA
-- [x] 2026-12-26 $9 退款已完成（受限密钥加 Charges/Refunds 写权限后 API 退款 re_3Uqmt0La19afLT3b2aBSxhfE，全额 $9）；测试账号可考虑在管理后台禁用
+- [x] 2026-12-26 $9 退款已完成（受限密钥加 Charges/Refunds 写权限后 API 退款（退款对象 ID 已脱敏 re_…，全额 $9））；测试账号可考虑在管理后台禁用
 - [x] 客户门户配置 `bpc_1UqmTtLa19afLT3bSGktIrsF` 已建并写入 config；受限密钥已加 customer_portal_write、subscription_write 权限并实测
 - [x] 后端识别 RapidAPI 订阅者（RAPIDAPI_PROXY_SECRET），付费套餐 20,000 次/日
 - [x] 盘中风险雷达已实现，默认关闭（RISK_RADAR_ENABLED / RISK_RADAR_ALERT）

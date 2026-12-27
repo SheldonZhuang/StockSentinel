@@ -29,7 +29,7 @@
 
 ---
 
-## 第二步：Railway 域名接入 ✅ 已完成（stocksentinel-production-55ed.up.railway.app）
+## 第二步：Railway 域名接入 ✅ 已完成（历史步骤，2026-12-26 起对外域名改为 https://api.stocksentinel.org；旧的 stocksentinel-production-55ed.up.railway.app 仅留作 Railway 内部地址）
 
 1. 浏览器打开 https://railway.app → 登录 → 进入 StockSentinel 后端项目
 2. 点后端服务卡片 → **Settings** 标签 → **Networking / Public Networking** 区域
@@ -37,7 +37,7 @@
 4. **把这个域名发给 Claude**，Claude 会替换以下三处占位符并推送：
    - `backend/openapi.yaml` 的 `YOUR-BACKEND-DOMAIN`
    - `mcp/README.md` 的 "你的后端域名"
-   - MCP 包默认 API 地址（然后发一个 1.0.1 版本）
+   - MCP 包默认 API 地址（然后发一个 1.0.1 版本）——现已固定为 `https://api.stocksentinel.org`（v1.1.2 起）
 
 ---
 
@@ -45,12 +45,14 @@
 
 ### 3a. 官方 MCP Registry ✅ 已完成（2026-07-15）
 
-已发布：`io.github.SheldonZhuang/stock-sentinel`，registry.modelcontextprotocol.io 可搜索（截至 v1.1.1；v1.1.2 发到 npm 后尚未重新发布到 Registry，需要时 `mcp-publisher publish`）。
+已发布：`io.github.SheldonZhuang/stock-sentinel`，registry.modelcontextprotocol.io 可搜索。**状态（2026-12-27 复核）：Registry 最新仍是 v1.1.1（默认 API 还是旧 Railway 域名），npm 已是 v1.1.4**；需要执行 `mcp-publisher login github && mcp-publisher publish` 把 1.1.4 补发上去。
 （原"官方社区列表 README PR"模式已被官方废弃，Registry 是其正式替代。）
 以后更新版本：改代码 → package.json 与 server.json 版本号同步+1 → npm publish →
 `mcp-publisher login github && mcp-publisher publish`
 
 ### 3a-2. Smithery（第三方MCP目录，可选加分项）✅ 已收录且描述已自新（2026-08-16）
+
+**2026-12-27 复核**：smithery.ai 上该页 curl 返回 404（Smithery 对已知服务器同样 404，无法据此判定是否下架），需浏览器人工确认。
 
 时间线：08-16 上午实测 /servers/stock-sentinel-mcp 404 判"未自动聚合"；同日下午复查已收录于
 /servers/sdzhuang/stock-sentinel-mcp（82/100；收录时 6 工具，现 MCP 已是 8 工具，描述替换见 listing-materials.md ①），且 Overview 已自动聚合 npm 最新描述

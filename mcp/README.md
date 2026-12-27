@@ -15,7 +15,7 @@
 | `get_backtest_summary` | 26年回测结论（6场危机捕获 + 8段牛市捕获率 + 策略vs买入持有） |
 | `get_daily_report` | AI 生成的每日中英双语信号解读 |
 | `get_research_note` | 某公司某财季的 SEC 申报结构化研究笔记（每个数字/结论附出处） |
-| `ask_company` | 就一家公司提问，答案只依据其 SEC 申报，逐句附出处（需 API key，free 每日 5 次） |
+| `ask_company` | 就一家公司提问，答案只依据其 SEC 申报，逐句附出处（需 API key，free 每日 5 次；研究 Agent 关闭时返回 400 `research agent is disabled`，已生成的笔记仍可只读） |
 
 ## 快速接入（Claude Desktop）
 

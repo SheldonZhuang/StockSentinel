@@ -8,7 +8,7 @@
 //   - 某季只有 8-K / TSM 财报新闻稿 → 生成初版（preliminary）；10-Q / 10-K / TSM 季度合并财报落地 → 生成正式版（final）
 //   - 只为"最近一个财季"自动生成；历史季度不自动回填（要的话手动跑 scripts/research-note.mjs）
 //   - 已有同阶段（且成功或待核对）的线上笔记就不重复生成；上次失败的会在下一小时重试，同一季每天最多 3 次
-//   - 模型与预算：research/models.js（Claude 优先、Grok 兜底）+ llm.js 日常池上限（$0.5/日、$5/月，80% 后降到 Grok）
+//   - 模型与预算：research/models.js（只用 Grok 系列，top/value 两档互为后备）+ llm.js 日常池上限（$0.5/日、$5/月）
 import cfg from '../config/research.config.js';
 import { getResearchDb, all, get } from './db.js';
 import { runIngest } from './ingest.js';
