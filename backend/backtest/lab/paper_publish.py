@@ -11,6 +11,10 @@ import moomoo_paper as mp
 URL = 'https://api.stocksentinel.org/paper/ingest'
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATUS_FILE = os.path.join(HERE, 'out', 'paper_status.json')
+# 基准：各策略同日（2026-10-23 收盘，10-25/26 入金前的最后交易日）买入持有的涨跌，用于判断策略跑赢还是跑输
+BENCH = [('SPY', 'US.SPY'), ('QQQ', 'US.QQQ'), ('TQQQ', 'US.TQQQ')]
+BENCH_START = '2026-10-23'
+BENCH_BASE_FILE = os.path.join(HERE, 'out', 'paper_bench_baseline.json')
 
 
 def tail(name, n):
@@ -19,6 +23,47 @@ def tail(name, n):
         return []
     with open(p, encoding='utf-8') as f:
         return [json.loads(x) for x in f.readlines()[-n * 4:] if x.strip()]
+
+
+def _bench_base(b):
+    """基准起点收盘价：首次取历史 K 线后缓存，之后只读缓存"""
+    try:
+        with open(BENCH_BASE_FILE, encoding='utf-8') as f:
+            d = json.load(f)
+        if all(k in d for k, _ in BENCH):
+            return d
+    except (OSError, ValueError):
+        pass
+    out = {}
+    for k, code in BENCH:
+        r, df, _ = b.q.request_history_kline(code, start='2026-10-15', end='2026-10-24', ktype=mp.KLType.K_DAY, autype=mp.AuType.QFQ, max_count=10)
+        if r != mp.RET_OK or df is None or len(df) == 0:
+            raise RuntimeError(f'{code} 基准历史取不到：{df}')
+        df = df[df['time_key'].str[:10] <= BENCH_START]
+        if len(df) == 0:
+            raise RuntimeError(f'{code} 无 {BENCH_START} 及之前的日线')
+        out[k] = float(df.iloc[-1]['close'])
+    tmp = BENCH_BASE_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(out, f)
+    os.replace(tmp, BENCH_BASE_FILE)
+    return out
+
+
+def benchmarks(b):
+    """同期买入持有涨跌（%）。任何失败返回 None，不影响交易与推送"""
+    try:
+        base = _bench_base(b)
+        snap = b.snapshot([code for _, code in BENCH])
+        res = []
+        for k, code in BENCH:
+            last = float(snap[code]['last_price'])
+            res.append({'code': k, 'base_date': BENCH_START, 'base': round(base[k], 2), 'last': round(last, 2),
+                        'return_pct': round((last / base[k] - 1) * 100, 2)})
+        return res
+    except Exception as ex:
+        print(f'[paper_publish] benchmarks failed: {ex}')
+        return None
 
 
 def build(b, h24, e):
@@ -49,6 +94,7 @@ def build(b, h24, e):
                 'watchlist': [{'code': c, 'name': w['name'], 'added': w['added']} for c, w in h24['watch'].items()],
                 'closed_trades': h24['trades'][-50:], 'signals': tail('h24_signals.jsonl', 15)[-60:]},
         'trades': trades[:100],
+        'benchmarks': benchmarks(b) if b is not None else None,
     }
 
 

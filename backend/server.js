@@ -11,6 +11,7 @@ import { requireAuth, ensureAdminUser, normalizeEmail } from './api/auth.js';
 import { fetchMacroData, isRateDecisionPending } from './api/fetch-macro.js';
 import { fetchPolicyData } from './api/fetch-policy.js';
 import { fetchAiChainData } from './api/fetch-ai-chain.js';
+import { refreshBottleneckEvidence } from './api/bottleneck-evidence.js';
 import chainCfg from './config/ai-chain.config.js';
 import {
   calcFinalSignal,
@@ -424,6 +425,8 @@ async function runDailyUpdateInner() {
   const policyData = await fetchPolicyData();
   // AI产业链数据串行在 policy 之后拉取，避免与其他 Yahoo 调用并发触发限流
   const chainData = await fetchAiChainData();
+  // 135号：瓶颈自动线索（SEC 全文检索命中次数，失败不影响主链路）
+  await refreshBottleneckEvidence().catch(err => console.warn('[bottleneck-evidence] refresh failed:', err.message));
 
   // overrides 提前读取：capex_guidance 指引下修事件是 AI供需判定输入（N3），须在合成前可用
   const overrides = await getAllOverrides();

@@ -1,6 +1,7 @@
 // 信号/产业链响应组装（共享层）：内部 /api/* 与开放 /v1/* 复用同一实现，避免两套口径漂移
 import chainCfg from '../config/ai-chain.config.js';
 import { getCachedWatchCapex } from './fetch-ai-chain.js';
+import { loadBottleneckEvidence } from './bottleneck-evidence.js';
 import {
   getLatestSnapshot,
   getAllOverrides,
@@ -237,6 +238,8 @@ export async function buildAiChainPayload() {
 
   return {
     bottleneck,
+    // 135号：瓶颈自动线索（SEC 全文检索命中，仅线索，不改卡点结论）
+    evidence: loadBottleneckEvidence(),
     stages,
     bubble: {
       modelUsageTrendPct: chainSnap?.model_usage_trend_pct ?? null,

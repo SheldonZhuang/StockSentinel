@@ -45,7 +45,7 @@ const RO = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 function buildServer() {
   const s = new McpServer({ name: 'stock-sentinel-paper', version: '1.0.0' });
   s.tool('get_paper_performance', '六个 moomoo 模拟盘策略（假设19–24）的最新总资产、已投入、收益率，按收益率排名。', {}, RO,
-    async () => wrap(d => ({ strategies: d.strategies })));
+    async () => wrap(d => ({ strategies: d.strategies, benchmarks: d.benchmarks || null })));
   s.tool('get_paper_positions', '六个模拟盘策略当前的持仓与现金；假设24 含每只股票的买入价、止损价。', {}, RO,
     async () => wrap(d => ({ positions: d.positions })));
   s.tool('get_paper_trades', '最近的调仓/成交记录，新的在前。', { limit: z.number().int().min(1).max(100).optional().describe('条数，默认 20') }, RO,
