@@ -63,6 +63,7 @@ import { runFedDecisionRefresh, isFedRefreshCoolingDown, checkFedDecisionCoverag
 import { runEventDrivenRefresh } from './utils/event-refresh.js';
 import publicRouter from './api/public.js';
 import mcpRouter from './api/mcp.js';
+import paperRouter from './api/paper.js';
 import billingRouter, { stripeWebhookHandler } from './api/billing.js';
 import { generateDailyReport } from './api/daily-report.js';
 import { processCapexGuidance } from './api/fetch-guidance.js';
@@ -163,6 +164,8 @@ app.use('/api/billing', billingRouter);
 app.use('/v1', publicRouter);
 // 远程 MCP 端点（Streamable HTTP）：claude.ai/Smithery 等 URL 型客户端直连，见 backend/api/mcp.js
 app.use('/mcp', mcpRouter);
+// 模拟盘只读看板（Grok Bot 等）：需令牌，不含任何下单能力，见 backend/api/paper.js
+app.use('/paper', paperRouter);
 
 // GET /api/signal — 当前宏观信号 + 各信号位明细
 app.get('/api/signal', asyncRoute(async (req, res) => {
