@@ -45,7 +45,7 @@
 
 ### 3a. 官方 MCP Registry ✅ 已完成（2026-07-15）
 
-已发布：`io.github.SheldonZhuang/stock-sentinel`，registry.modelcontextprotocol.io 可搜索。**状态（2026-12-27 复核）：Registry 最新仍是 v1.1.1（默认 API 还是旧 Railway 域名），npm 已是 v1.1.4**；需要执行 `mcp-publisher login github && mcp-publisher publish` 把 1.1.4 补发上去。
+已发布：`io.github.SheldonZhuang/stock-sentinel`，registry.modelcontextprotocol.io 可搜索。**状态（2026-12-27 更新）：已用官方 mcp-publisher 1.8.45 补发 v1.1.4 并线上核对 isLatest=true**（默认 API 已是 api.stocksentinel.org）。注意 Registry 令牌只有 5 分钟有效期，必须 `login github && publish` 连着跑。
 （原"官方社区列表 README PR"模式已被官方废弃，Registry 是其正式替代。）
 以后更新版本：改代码 → package.json 与 server.json 版本号同步+1 → npm publish →
 `mcp-publisher login github && mcp-publisher publish`
