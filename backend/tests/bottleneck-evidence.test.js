@@ -26,3 +26,18 @@ describe('bottleneck evidence', () => {
     expect(evidenceFile('/a/b/x.db')).toBe(path.join('/a/b', 'bottleneck-evidence.json'));
   });
 });
+
+describe('refreshBottleneckEvidence 查询失败', () => {
+  it('SEC 返回异常时抛错、不写文件（不能把失败当成 0 次命中）', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bn-'));
+    vi.stubEnv('DB_PATH', path.join(dir, 'x.db'));
+    vi.doMock('../utils/edgar-client.js', () => ({ EDGAR_HEADERS: {}, tickerToCik: async () => '1', edgarGet: async () => ({ data: {} }) }));
+    const m = await import('../api/bottleneck-evidence.js');
+    await expect(m.refreshBottleneckEvidence()).rejects.toThrow(/scan incomplete/);
+    expect(fs.existsSync(path.join(dir, 'bottleneck-evidence.json'))).toBe(false);
+    vi.doUnmock('../utils/edgar-client.js'); vi.unstubAllEnvs();
+    fs.rmSync(dir, { recursive: true });
+  });
+});

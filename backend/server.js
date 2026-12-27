@@ -425,8 +425,6 @@ async function runDailyUpdateInner() {
   const policyData = await fetchPolicyData();
   // AI产业链数据串行在 policy 之后拉取，避免与其他 Yahoo 调用并发触发限流
   const chainData = await fetchAiChainData();
-  // 135号：瓶颈自动线索（SEC 全文检索命中次数，失败不影响主链路）
-  await refreshBottleneckEvidence().catch(err => console.warn('[bottleneck-evidence] refresh failed:', err.message));
 
   // overrides 提前读取：capex_guidance 指引下修事件是 AI供需判定输入（N3），须在合成前可用
   const overrides = await getAllOverrides();
@@ -785,6 +783,9 @@ async function runDailyUpdateInner() {
   }
 
   console.log(`[cron] Signal updated: aiSupply=${aiSupply}, monetary=${monetary}, fiscal=${fiscal}, admin=${admin} → final=${finalSignal}`);
+
+  // 135号：瓶颈自动线索。约 200 次 SEC 请求，必须放在信号落库与示警之后且不等待：SEC 故障时重试会拖很久
+  refreshBottleneckEvidence().catch(err => console.warn('[bottleneck-evidence] refresh failed:', err.message));
 
   // 预热自选股 EDGAR 基本面（24h缓存）：串行队列约每标的1~3秒，
   // 移到 cron 里跑，用户打开自选股页面时命中缓存不再叠加冷加载延时

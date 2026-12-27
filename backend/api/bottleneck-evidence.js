@@ -43,7 +43,7 @@ async function scanTicker(stage, ticker, startdt, enddt) {
   for (const q of PHRASES) {
     const res = await edgarGet(EFTS_URL, { params: { q, ciks, forms: FORMS, dateRange: 'custom', startdt, enddt }, headers: EDGAR_HEADERS, timeout: 20000 });
     const h = res.data?.hits;
-    if (!h) continue;
+    if (!h) throw new Error('unexpected EDGAR search response'); // 不能当成 0 次命中
     hits += h.total?.value || 0;
     for (const hit of (h.hits || []).slice(0, 1)) {
       const s = hit._source || {};
@@ -68,6 +68,9 @@ export async function refreshBottleneckEvidence({ now = new Date() } = {}) {
       }
     }
   }
+  // 有公司没扫成就保留上一份：缺的公司按 0 计会改变环节排名
+  const failed = rows.filter(r => r.error).map(r => r.ticker);
+  if (failed.length) throw new Error(`scan incomplete, keeping previous file: ${failed.join(', ')}`);
   const data = { date: enddt, from: startdt, forms: FORMS, phrases: PHRASES.map(p => p.replace(/"/g, '')), stages: summarize(rows), note: 'Evidence only: hits of supply-tightness wording in recent SEC filings via EDGAR full-text search, one example link per phrase. Not investment advice.' };
   const file = evidenceFile();
   const tmp = file + '.tmp';

@@ -392,7 +392,7 @@ describe('fetchAiChainData', () => {
     const d = await fetchAiChainData();
     expect(d.autoBottleneck).toBe('chip'); // NVDA +10% 拉高 chip 环节
     expect(d.stages.find(s => s.key === 'chip').rank).toBe(1);
-    expect(d.stages.find(s => s.key === 'model').relReturnPct).toBe(null); // model 不参与价格排名
+    expect(d.stages.find(s => s.key === 'model').validTickerCount).toBe(3); // GOOGL / SPCX / ANT
     expect(d.modelUsageTrendPct).toBeCloseTo(10, 5);
     expect(d.capexYoY).toBeCloseTo(10, 5);
   });

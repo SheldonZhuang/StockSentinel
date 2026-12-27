@@ -5,9 +5,10 @@ export default {
   // memory 与 optical 为同层并列环节（前端1行2列展示）
   STAGE_KEYS: ['model', 'cloud', 'chip', 'memory', 'optical', 'packaging', 'power'],
 
-  // 'model' 环节无纯正上市标的（Anthropic/OpenAI未上市），不参与价格排名，
-  // 其健康度由 OpenRouter 模型调用量趋势代表
+  // model：GOOGL = Gemini（与 cloud 重复，有意为之），SPCX = SpaceX（含 xAI/Grok，2026-06-12 上市），
+  // ANT = Anthropic（2026-11-19 上市）。OpenAI 未上市。三家都不是纯模型公司或上市很短，排名噪声大
   STAGE_BASKETS: {
+    model: ['GOOGL', 'SPCX', 'ANT'],
     cloud: ['MSFT', 'AMZN', 'GOOGL', 'META', 'NBIS'],
     chip: ['NVDA', 'AMD', 'AVGO', 'ARM', 'INTC'],
     // SKHY = SK海力士 NASDAQ ADR（2026-07-10上市，7/13前过渡代码SKHYV，旧OTC代码HXSCL已弃用）

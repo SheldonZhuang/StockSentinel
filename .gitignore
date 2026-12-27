@@ -13,3 +13,5 @@ backend/data/_judge/
 __pycache__/
 backend/data/bottleneck-evidence.json
 backend/data/paper-status.json
+# 假设 25/26 只在本机测试，不公开（用户 2026-12-27）
+backend/backtest/lab/private/
