@@ -8,6 +8,7 @@ import { search } from './search.js';
 import { parseQuestion } from './query.js';
 import { buildMetricTable, fmt } from './metrics.js';
 import { chat, parseJsonLoose } from './llm.js';
+import { researchEnabled } from './pipeline.js';
 import { verifyClaim } from './verify.js';
 
 const ADVICE_Q = /(该不该|要不要|能不能|是否应该)(买|卖|加仓|减仓|持有)|目标价|会涨|会跌|股价(走势|预测)|\b(should i (buy|sell)|price target|will (the )?stock (go|rise|fall))\b/i;
@@ -32,6 +33,8 @@ export const isAdviceQuestion = q => ADVICE_Q.test(String(q || ''));
  * @returns {{ticker, question, answer: Array<{text, sources}>, unverified, not_found?, refused?, model?, cost_usd?, disclaimer?}}
  */
 export async function askCompany(ticker, question) {
+  // 2026-12-27：研究 Agent 关闭（RESEARCH_ENABLED≠1）时不接问答，避免产生模型费用；已生成的笔记仍可读
+  if (!researchEnabled()) return { ticker: String(ticker || '').toUpperCase(), question: String(question || ''), refused: 'research agent is disabled' };
   await getResearchDb();
   const T = String(ticker || '').toUpperCase();
   const q = String(question || '').trim().slice(0, 500);
