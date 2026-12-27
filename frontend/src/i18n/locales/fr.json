@@ -574,9 +574,13 @@
     "keySlow": "Paiement reçu, mais l'activation est encore en cours. Actualisez cette page dans un instant ; si la nouvelle formule ou la clé n'apparaît toujours pas après quelques minutes, écrivez à hello@sheldontek.com.",
     "getFreeKey": "Obtenir une clé free (250/j)",
     "switchPlan": "Passer à {plan}",
-    "switchHint": "Déjà abonné ? Cliquez sur un bouton de formule pour changer (montée, descente ou mensuel/annuel) — effet immédiat, la différence est calculée au prorata sur la prochaine facture.",
-    "switchConfirm": "Passer à {plan} ? Le changement prend effet immédiatement ; la différence est calculée au prorata sur la prochaine facture.",
-    "switched": "Formule changée et active immédiatement. La différence au prorata apparaîtra sur la prochaine facture.",
-    "switchError": "Échec du changement de formule. Veuillez réessayer plus tard ou écrire à hello@sheldontek.com."
+    "switchHint": "Déjà abonné ? Cliquez sur un bouton de formule pour changer (montée, descente ou mensuel/annuel) — effet immédiat ; les montées sont facturées immédiatement au prorata, les descentes sont créditées sur la prochaine facture.",
+    "switchConfirm": "Passer à {plan} ? Effet immédiat : les montées sont facturées immédiatement au prorata, les descentes sont créditées sur la prochaine facture. Une résiliation programmée est annulée (renouvellement automatique rétabli).",
+    "switched": "Formule changée et active immédiatement. Facturation au prorata (montée facturée immédiatement, crédit de descente sur la prochaine facture).",
+    "switchError": "Échec du changement de formule. Veuillez réessayer plus tard ou écrire à hello@sheldontek.com.",
+    "switchedResumed": "Formule changée et renouvellement automatique rétabli. Facturation au prorata (montée facturée immédiatement, crédit de descente sur la prochaine facture).",
+    "renewResumed": "Renouvellement automatique rétabli.",
+    "paymentFailed": "Paiement refusé. Veuillez mettre à jour votre moyen de paiement et réessayer.",
+    "pastDue": "Votre abonnement a une facture impayée. Mettez d'abord à jour votre moyen de paiement dans « Gérer l'abonnement »."
   }
 }

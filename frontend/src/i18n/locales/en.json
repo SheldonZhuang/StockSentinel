@@ -574,9 +574,13 @@
     "keySlow": "Payment received, but activation is still processing. Refresh this page shortly; if the new plan or key still does not appear after a few minutes, email hello@sheldontek.com.",
     "getFreeKey": "Get free key (250/day)",
     "switchPlan": "Switch to {plan}",
-    "switchHint": "Subscribed? Click a plan button to switch (upgrade, downgrade, or monthly/yearly) — effective immediately, with the difference prorated on your next invoice.",
-    "switchConfirm": "Switch to {plan}? It takes effect immediately; the difference is prorated on your next invoice.",
-    "switched": "Plan switched and active now. The prorated difference will appear on your next invoice.",
-    "switchError": "Could not switch plans. Please try again later, or email hello@sheldontek.com."
+    "switchHint": "Subscribed? Click a plan button to switch (upgrade, downgrade, or monthly/yearly) — effective immediately; upgrades are invoiced immediately at a prorated amount, downgrades are credited on your next invoice.",
+    "switchConfirm": "Switch to {plan}? It takes effect immediately: upgrades are invoiced immediately at a prorated amount, downgrades are credited on your next invoice. If a cancellation was scheduled, switching resumes auto-renewal.",
+    "switched": "Plan switched and active now. Charges are prorated (upgrades invoiced immediately; downgrade credit applied to your next invoice).",
+    "switchError": "Could not switch plans. Please try again later, or email hello@sheldontek.com.",
+    "switchedResumed": "Plan switched and auto-renewal resumed. Charges are prorated (upgrades invoiced immediately; downgrade credit applied to your next invoice).",
+    "renewResumed": "Auto-renewal resumed.",
+    "paymentFailed": "Payment failed. Please update your payment method and try again.",
+    "pastDue": "Your subscription has an unpaid invoice. Please update your payment method under Manage subscription first."
   }
 }

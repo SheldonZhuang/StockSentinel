@@ -70,7 +70,13 @@ export function tierTransitions(rows) {
 }
 
 async function main() {
-  const histRes = await axios.get(`${BASE}/v1/signal/history?limit=365`, { timeout: 30000 });
+  // /v1 匿名档历史只给最近 30 天（132 号付费墙）；要 365 天需带 STOCKSENTINEL_API_KEY（付费 key）
+  const apiKey = process.env.STOCKSENTINEL_API_KEY;
+  if (!apiKey) console.warn('提示：未设置 STOCKSENTINEL_API_KEY，/v1/signal/history 匿名档只返回最近 30 天，成绩单样本会缩短。');
+  const histRes = await axios.get(`${BASE}/v1/signal/history?limit=365`, {
+    timeout: 30000,
+    headers: apiKey ? { 'X-API-Key': apiKey } : {},
+  });
   const rows = histRes.data.history || [];
   if (!rows.length) throw new Error('生产历史为空');
   const firstDate = rows[rows.length - 1].date;

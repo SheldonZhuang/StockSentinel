@@ -104,6 +104,9 @@ const allowedOrigins = [
   'https://www.stocksentinel.org',
   'https://stocksentinel.sheldontek.com',
   'https://stock-sentinel-eight.vercel.app',
+  // Vercel 预览部署（每个分支/提交一个 stock-sentinel-<hash>-sheldons-projects-979cdde2.vercel.app）：
+  // 前端生产构建直连 api 子域，预览域不在白名单会导致预览站全部 API 被 CORS 拦截
+  /^https:\/\/stock-sentinel-[a-z0-9-]+-sheldons-projects-979cdde2\.vercel\.app$/,
 ];
 
 // 白名单 CORS 只挂内部 /api/*：全局挂载会先于 /v1、/mcp 处理 OPTIONS 预检
@@ -270,17 +273,21 @@ app.get('/api/track-record/corrections', asyncRoute(async (req, res) => {
 app.get('/api/user/me', requireAuth, asyncRoute(async (req, res) => {
   const isAdmin = normalizeEmail(req.user.email) === normalizeEmail(process.env.ADMIN_EMAIL || '');
   const user = await getUserById(req.user.id);
+  const active = isSubscriptionActive(user);
   res.json({
     id: req.user.id,
     email: req.user.email,
     isAdmin,
     emailAlerts: !!user?.email_alerts,
     hasStripeCustomer: !!user?.stripe_customer_id,
+    // 当前有效订阅是否由 Stripe 订阅管理（管理员手工授权的老 Stripe 客户没有有效订阅 id，
+    // 定价页按钮应走结算而不是换方案）
+    stripeManaged: !!(active && user?.stripe_subscription_id),
     subscription: {
-      active: isSubscriptionActive(user),
+      active,
       subscribed: !!user?.is_subscribed,
       expiresAt: user?.subscription_expires_at || null,
-      tier: isSubscriptionActive(user) ? (user.subscription_tier || null) : null,
+      tier: active ? (user.subscription_tier || null) : null,
     },
   });
 }));

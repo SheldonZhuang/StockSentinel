@@ -105,12 +105,13 @@ describe('handleStripeEvent', () => {
     expect(await handleStripeEvent(subEvt('created'), deps)).toMatchObject({ handled: false, reason: 'incomplete' });
     expect(deps.updateUserAdmin).not.toHaveBeenCalled();
   });
-  it('已取消：周期内保留、过期关闭，都不再发 key', async () => {
+  it('已取消：周期内保留、过期关闭并清空订阅 id（避免手工授权后被误判为 Stripe 订阅），都不再发 key', async () => {
     const inPeriod = makeDeps(subOf('pro_monthly', 'canceled', now() + 10 * DAY));
     expect(await handleStripeEvent(subEvt('deleted'), inPeriod)).toMatchObject({ action: 'active', keyIssued: false });
+    expect(inPeriod.updateUserAdmin.mock.calls[0][1].stripeSubscriptionId).toBeUndefined();
     const ended = makeDeps(subOf('pro_monthly', 'canceled', now() - 60));
     expect(await handleStripeEvent(subEvt('deleted'), ended)).toMatchObject({ action: 'inactive', keyIssued: false });
-    expect(ended.updateUserAdmin).toHaveBeenCalledWith(7, expect.objectContaining({ subscribed: false }));
+    expect(ended.updateUserAdmin).toHaveBeenCalledWith(7, expect.objectContaining({ subscribed: false, stripeSubscriptionId: null }));
   });
   it('已换购 Builder，旧 Pro 结束 → 不关闭 Builder', async () => {
     const deps = makeDeps(subOf('pro_monthly', 'canceled', now() - 60),
@@ -246,19 +247,57 @@ describe('134号追加：/api/billing/switch 自助换方案（直接改订阅�
   }
   const postOf = stripe => stripe.mock.calls.find(([m]) => m === 'POST');
 
-  it('Pro 月付 → Pro 年付（同档换周期）：改 item 价格、按比例结算、恢复续费、写 metadata.plan', async () => {
+  it('Pro 月付 → Pro 年付（同档换周期）：立即开票收款（always_invoice）、写 metadata.plan、恢复续费', async () => {
     const deps = switchDeps(subWith('pro_monthly'));
     const r = await switchSubscription(7, 'pro_yearly', deps);
-    expect(r).toMatchObject({ status: 200, body: { ok: true, plan: 'pro_yearly', tier: 'pro' }, subId: 'sub_cur' });
+    expect(r).toMatchObject({ status: 200, body: { ok: true, plan: 'pro_yearly', tier: 'pro', proration: 'invoiced_now' }, subId: 'sub_cur' });
     expect(postOf(deps.stripe)).toEqual(['POST', '/subscriptions/sub_cur', {
       'items[0][id]': 'si_1', 'items[0][price]': BILLING_PLANS.pro_yearly.priceId,
-      proration_behavior: 'create_prorations', 'metadata[plan]': 'pro_yearly', cancel_at_period_end: 'false',
+      proration_behavior: 'always_invoice', 'metadata[plan]': 'pro_yearly', cancel_at_period_end: 'false',
+      payment_behavior: 'error_if_incomplete',
     }]);
   });
-  it('Builder 月付 → Pro 月付（降档）同样放行', async () => {
+  it('Pro 年付 → Enterprise 年付（升档）：立即开票，不留到下次年付才收', async () => {
+    const deps = switchDeps(subWith('pro_yearly'), { subscription_tier: 'pro' });
+    const r = await switchSubscription(7, 'enterprise_yearly', deps);
+    expect(r).toMatchObject({ status: 200, body: { tier: 'enterprise', proration: 'invoiced_now' } });
+    const [, , params] = postOf(deps.stripe);
+    expect(params.proration_behavior).toBe('always_invoice');
+    expect(params.payment_behavior).toBe('error_if_incomplete');
+  });
+  it('升档立即扣款失败（卡被拒 402）→ 402 payment_failed', async () => {
+    const deps = switchDeps(subWith('pro_yearly'));
+    deps.stripe.mockImplementation(async (method, p) => {
+      if (method === 'GET' && p === '/subscriptions/sub_cur') return subWith('pro_yearly');
+      const e = new Error('card declined'); e.status = 402; e.code = 'card_declined'; throw e;
+    });
+    expect(await switchSubscription(7, 'enterprise_yearly', deps)).toMatchObject({ status: 402, body: { error: 'payment_failed' } });
+  });
+  it('Builder 月付 → Pro 月付（降档）：create_prorations 计入下期账单', async () => {
     const deps = switchDeps(subWith('builder_monthly'), { subscription_tier: 'builder' });
-    expect(await switchSubscription(7, 'pro_monthly', deps)).toMatchObject({ status: 200, body: { tier: 'pro' } });
-    expect(postOf(deps.stripe)[2]['items[0][price]']).toBe(BILLING_PLANS.pro_monthly.priceId);
+    const r = await switchSubscription(7, 'pro_monthly', deps);
+    expect(r).toMatchObject({ status: 200, body: { tier: 'pro', proration: 'next_invoice' } });
+    const [, , params] = postOf(deps.stripe);
+    expect(params['items[0][price]']).toBe(BILLING_PLANS.pro_monthly.priceId);
+    expect(params.proration_behavior).toBe('create_prorations');
+    expect(params.payment_behavior).toBeUndefined();
+  });
+  it('Pro 年付 → Pro 月付（年转月）：create_prorations（剩余年付留作抵扣）', async () => {
+    const deps = switchDeps(subWith('pro_yearly'));
+    expect(await switchSubscription(7, 'pro_monthly', deps)).toMatchObject({ status: 200, body: { proration: 'next_invoice' } });
+    expect(postOf(deps.stripe)[2].proration_behavior).toBe('create_prorations');
+  });
+  it('已排定期末取消：再点当前方案 = 恢复自动续费（200 resumed，不改价）；切换其他方案也会恢复并标记 resumed', async () => {
+    const same = switchDeps(subWith('pro_monthly', { cancel_at_period_end: true }));
+    expect(await switchSubscription(7, 'pro_monthly', same)).toMatchObject({ status: 200, body: { ok: true, resumed: true, changed: false } });
+    expect(postOf(same.stripe)).toEqual(['POST', '/subscriptions/sub_cur', { cancel_at_period_end: 'false' }]);
+    const other = switchDeps(subWith('pro_monthly', { cancel_at_period_end: true }));
+    expect(await switchSubscription(7, 'builder_monthly', other)).toMatchObject({ status: 200, body: { resumed: true, tier: 'builder' } });
+  });
+  it('欠费（past_due）的订阅不能换方案 → 409 subscription_past_due', async () => {
+    const deps = switchDeps(subWith('pro_monthly', { status: 'past_due' }));
+    expect(await switchSubscription(7, 'pro_yearly', deps)).toMatchObject({ status: 409, body: { error: 'subscription_past_due' } });
+    expect(postOf(deps.stripe)).toBeUndefined();
   });
   it('已是目标方案 → 409 already_on_plan，不调用 Stripe 写接口', async () => {
     const deps = switchDeps(subWith('pro_monthly'));

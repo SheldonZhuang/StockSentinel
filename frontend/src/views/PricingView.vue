@@ -86,10 +86,11 @@ const canReset = computed(() => {
   const s = auth.user.value?.subscription;
   return !!((s?.active && s.tier && s.tier !== 'free') || apiKey.value?.tier === 'free');
 });
-// 只有 Stripe 订阅客户才有自助门户（管理员手工授权/Free key 用户没有 Stripe 客户号，点了必 409）
+// 只有当前有效订阅由 Stripe 管理（stripeManaged）的用户才能换方案/进门户；
+// 管理员手工授权、Free key 用户没有有效 Stripe 订阅，按钮走结算页
 const canManage = computed(() => {
   const s = auth.user.value?.subscription;
-  return !!(s?.active && s.tier && s.tier !== 'free' && auth.user.value?.hasStripeCustomer && !apiKey.value?.tier?.startsWith?.('rapid'));
+  return !!(s?.active && s.tier && s.tier !== 'free' && auth.user.value?.stripeManaged && !apiKey.value?.tier?.startsWith?.('rapid'));
 });
 
 async function loadKey() {
@@ -131,13 +132,18 @@ async function switchPlan(plan) {
   busy.value = plan;
   banner.value = '';
   try {
-    await api.billingSwitch(plan);
-    banner.value = 'switched';
+    const res = await api.billingSwitch(plan);
+    banner.value = res?.resumed
+      ? (res.changed === false ? 'renewResumed' : 'switchedResumed')
+      : 'switched';
     try { auth.user.value = await api.getMe(); } catch { /* 档位/到期时间随后由 webhook 落库，刷新即见 */ }
     await loadKey();
   } catch (e) {
     console.error(e);
-    banner.value = e.status === 409 && e.code === 'already_on_plan' ? 'already' : 'switchError';
+    if (e.status === 409 && e.code === 'already_on_plan') banner.value = 'already';
+    else if (e.code === 'payment_failed') banner.value = 'paymentFailed';
+    else if (e.code === 'subscription_past_due') banner.value = 'pastDue';
+    else banner.value = 'switchError';
   } finally {
     busy.value = '';
   }

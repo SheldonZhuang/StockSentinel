@@ -59,10 +59,14 @@
      需要正式密钥加 `customer_portal_write`、`subscription_write` 权限，并跑一次
      `node scripts/stripe-setup.mjs --apply --portal` 创建门户配置并写入 `stripe.config.json` 的
      `portalConfigurationId`；未配置/缺权限时门户接口返回 502 `portal_unavailable`。
-  - 自助换方案（2026-12-26 追加）：`POST /api/billing/switch {plan}` 直接改当前 Stripe 订阅的价格
-     （升级/降级/月付↔年付，`proration_behavior=create_prorations` 差额按比例计入下期账单，
-     同时清除期末取消恢复续费），改价后立即走 webhook 同一路径更新档位与 key 档位，Stripe 随后的
-     `customer.subscription.updated` 幂等重放。**不能用门户的 subscription_update**：Stripe 限制同一产品
+  - 自助换方案（2026-12-26 追加，2026-12-27 审查修正）：`POST /api/billing/switch {plan}` 直接改当前
+     Stripe 订阅的价格。升档（更高档位或同档月付→年付）用 `proration_behavior=always_invoice` +
+     `payment_behavior=error_if_incomplete`：立即按比例开票收款，卡被拒返回 402 `payment_failed`、订阅不改；
+     降档/年付→月付用 `create_prorations` 差额计入下期账单。`past_due` 订阅禁止换方案（409
+     `subscription_past_due`，先经门户更新付款方式）。已排定期末取消的订阅：切换其他方案会恢复续费并标记
+     `resumed`，再点当前方案也恢复续费（200 `changed:false`）。改价后立即走 webhook 同一路径更新档位与
+     key 档位，Stripe 随后的 `customer.subscription.updated` 幂等重放。`/api/user/me` 返回
+     `stripeManaged`（当前有效订阅是否由 Stripe 管理），定价页据此决定按钮走换方案还是结算页。**不能用门户的 subscription_update**：Stripe 限制同一产品
      同一计费周期只能暴露一个价格（Pro 月付 vs Builder 月付、Pro 年付 vs Enterprise 年付冲突，400）。
    - 到期后 `isSubscriptionActive=false` → `resolveTier`/`effectiveTierFor` 自动按 free 配额计，key 不禁用，续费即恢复
    - 所需 Railway 环境变量：`STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`（端点签名密钥）

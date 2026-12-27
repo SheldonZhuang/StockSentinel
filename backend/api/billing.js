@@ -264,9 +264,10 @@ async function processStripeEvent(event, deps) {
   }
   await updateUser(userId, {
     subscribed: active, subscriptionExpiresAt: expiresAt, subscriptionTier: tier,
-    // 门户会话与升级清理都靠这两列；canceled（周期内仍可用）时不改当前订阅 id
+    // 门户会话与升级清理都靠这两列；canceled（周期内仍可用）时不改当前订阅 id；
+    // 已过期/结束的取消订阅清空 id，避免管理员之后手工授权时被误判为仍有 Stripe 订阅可切换
     ...(customerId ? { stripeCustomerId: customerId } : {}),
-    ...(status !== 'canceled' ? { stripeSubscriptionId: subId } : {}),
+    ...(status !== 'canceled' ? { stripeSubscriptionId: subId } : (active ? {} : { stripeSubscriptionId: null })),
   });
   const canceledOld = active && status !== 'canceled' && customerId
     ? await cancelSupersededSubscriptions(stripe, customerId, subId, sub.created) : [];
@@ -305,27 +306,54 @@ export async function switchSubscription(userId, planKey, deps = {}) {
   if (!sub || !['active', 'trialing', 'past_due'].includes(sub.status)) {
     return { status: 409, body: { error: 'subscription_not_active', status: sub?.status || null } };
   }
+  // 已欠费（past_due）的订阅不能换方案：先经门户更新付款方式把欠款结清
+  if (sub.status === 'past_due') return { status: 409, body: { error: 'subscription_past_due' } };
   const items = Array.isArray(sub.items?.data) ? sub.items.data : [];
   if (items.length !== 1 || !items[0]?.id) return { status: 409, body: { error: 'unsupported_subscription' } };
   const item = items[0];
   const curPriceId = item.price?.id;
-  if (curPriceId === target.priceId) return { status: 409, body: { error: 'already_on_plan', plan: planKey } };
+  const wasCanceling = !!sub.cancel_at_period_end;
+  // 当前方案 + 已排定期末取消：再点一次当前方案 = 恢复自动续费（否则用户没有入口撤回取消）
+  if (curPriceId === target.priceId) {
+    if (!wasCanceling) return { status: 409, body: { error: 'already_on_plan', plan: planKey } };
+    try {
+      await stripe('POST', `/subscriptions/${subId}`, { cancel_at_period_end: 'false' });
+    } catch (err) {
+      console.error('[billing] resume subscription failed:', err.message);
+      return { status: 502, body: { error: 'switch_unavailable' } };
+    }
+    return { status: 200, body: { ok: true, plan: planKey, tier: target.tier, resumed: true, changed: false }, subId };
+  }
   // 同账户其他产品/手工建的订阅：价格与 metadata.plan 都认不出本项目方案 → 不动
   const curPlan = planForPrice(curPriceId) || (BILLING_PLANS[sub.metadata?.plan] ? sub.metadata.plan : null);
   if (!curPlan) return { status: 409, body: { error: 'unsupported_subscription' } };
+  // 升档（更高档位，或同档月付→年付）必须立即开票收款：create_prorations 会把大额差额拖到
+  // 下一次续费才收（Pro 年付升 Enterprise 年付可拖近一年），档位却当场生效 → 先用后付风险。
+  // 降档 / 年付→月付用 create_prorations：差额留作抵扣，计入下期账单。
+  const curTier = BILLING_PLANS[curPlan].tier;
+  const isYearly = k => k.endsWith('_yearly');
+  const isUpgrade = TIER_RANK[target.tier] > TIER_RANK[curTier]
+    || (target.tier === curTier && !isYearly(curPlan) && isYearly(planKey));
+  const params = {
+    'items[0][id]': item.id,
+    'items[0][price]': target.priceId,
+    proration_behavior: isUpgrade ? 'always_invoice' : 'create_prorations',
+    'metadata[plan]': planKey,
+    cancel_at_period_end: 'false',
+    ...(isUpgrade ? { payment_behavior: 'error_if_incomplete' } : {}),
+  };
   try {
-    await stripe('POST', `/subscriptions/${subId}`, {
-      'items[0][id]': item.id,
-      'items[0][price]': target.priceId,
-      proration_behavior: 'create_prorations',
-      'metadata[plan]': planKey,
-      cancel_at_period_end: 'false',
-    });
+    await stripe('POST', `/subscriptions/${subId}`, params);
   } catch (err) {
     console.error('[billing] switch failed:', err.message);
+    // 升档立即扣款失败（卡被拒等）：Stripe 返回 402，订阅未改动
+    if (isUpgrade && err.status === 402) return { status: 402, body: { error: 'payment_failed' } };
     return { status: 502, body: { error: 'switch_unavailable' } };
   }
-  return { status: 200, body: { ok: true, plan: planKey, tier: target.tier, proration: 'next_invoice' }, subId };
+  return { status: 200, body: {
+    ok: true, plan: planKey, tier: target.tier, resumed: wasCanceling,
+    proration: isUpgrade ? 'invoiced_now' : 'next_invoice',
+  }, subId };
 }
 
 // POST /api/stripe/webhook — 由 server.js 在 express.json 之前用 express.raw 挂载

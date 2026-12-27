@@ -30,7 +30,7 @@
 <ul>
 <li>付费方案按月或按年计费，由 Stripe 处理付款，并自动续费直到你取消。</li>
 <li>你可随时在定价页的「管理订阅」中取消；取消后当前计费周期结束前仍可使用，之后自动降为 Free 配额，到期不退款（法律另有强制规定的除外）。</li>
-<li>已有有效 Stripe 订阅的用户可在定价页直接切换方案（升级、降级或月付/年付互换）：切换立即生效，新旧方案的差额按 Stripe 的比例规则结算并计入下一期账单，之前设置的期末取消会被取消（恢复自动续费）。没有有效 Stripe 订阅的用户新购方案时，新订阅立即生效并按所选周期全额计费；若账户下另有旧订阅，旧订阅会在当前周期结束时取消、不自动续费，重叠期间不按比例抵扣。</li>
+<li>已有有效 Stripe 订阅的用户可在定价页直接切换方案（升级、降级或月付/年付互换）：切换立即生效：升档（含月付改年付）立即按比例补收差额，降档的差额留作抵扣计入下一期账单；之前设置的期末取消会被取消（恢复自动续费）。没有有效 Stripe 订阅的用户新购方案时，新订阅立即生效并按所选周期全额计费；若账户下另有旧订阅，旧订阅会在当前周期结束时取消、不自动续费，重叠期间不按比例抵扣。</li>
 <li>我们可能调整价格或配额，调整前会提前通知；已付周期内不受影响。</li>
 </ul>
 
@@ -63,9 +63,9 @@ and renew automatically until cancelled. You can cancel anytime via “Manage su
 pricing page; access continues until the end of the paid period, then the account drops to Free
 quotas. Fees already paid are non-refundable except where required by law. If you already have an
 active Stripe subscription, you can switch plans directly on the pricing page (upgrade, downgrade, or
-switch between monthly and yearly): the change takes effect immediately, the difference is prorated by
-Stripe and applied to your next invoice, and any scheduled cancellation is withdrawn (auto-renewal
-resumes). If you do not have an active Stripe subscription, a new purchase starts immediately and is
+switch between monthly and yearly): the change takes effect immediately; upgrades (including monthly to
+yearly) are invoiced immediately at a prorated amount, downgrades are credited on your next invoice, and
+any scheduled cancellation is withdrawn (auto-renewal resumes). If you do not have an active Stripe subscription, a new purchase starts immediately and is
 charged in full for the selected period; any other existing subscription is set to cancel at the end of
 its current period without renewing, and overlapping periods are not prorated. We may change prices or
 quotas with advance notice.</p>
