@@ -104,7 +104,7 @@ Plans & Pricing（2026-12-26 起生效：BASIC 免费 + PRO；ULTRA 已隐藏，
 | PRO | $19.99/月 | 20,000 请求/日 |
 
 > 2026-12-27 线上核对（未登录访客视角）：公开 pricing 页只有 Basic（$0，25/日）和 Pro（$19.99，20,000/日，Recommended）。
-> 账号所有者登录后还会看到一项「Basic Deprecated」（500,000/月）：这是所有者自己仍订阅着的旧版 BASIC，不是 MEGA，访客看不到。
+> 所有者账号原先仍订阅旧版 BASIC（500,000/月，登录后显示为「Basic Deprecated」），2026-12-27 已换到新版 Basic（25/日），该项已消失。
 > ULTRA、MEGA 只在 Studio 可见，公开页不显示；Studio 编辑弹窗没有删除/隐藏按钮。
 > 端点描述在 Studio → Hub Listing → Definitions 逐个改成了英文，并补建了原先缺失的 `/ai-chain`、`/stock/{symbol}`（此前经网关调用返回 404）。
 > **不要直接重新导入 `backend/openapi.yaml`**：该文件描述是中文，RapidAPI 文档称上传会覆盖现有配置，会把英文描述冲掉。

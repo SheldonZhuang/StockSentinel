@@ -1011,4 +1011,4 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] RapidAPI 商品页（用户登录后用浏览器更新）：Short/Long Description 更新并线上核对；Docs tab 补英文 Base URL/端点/配额/链接（About 页不再显示 Documentation is not set）；公开 pricing 页 = Basic $0 25/日、Pro $19.99 20,000/日 Recommended、MEGA 被 RapidAPI 标 Deprecated（$0 500k/月，不可新订阅）；ULTRA $49.99 未公开。Studio 套餐编辑弹窗无删除/隐藏按钮，MEGA/ULTRA 无法从 UI 清掉。
 - [x] 更正上一条：公开页的「Basic Deprecated」不是 MEGA，是账号所有者自己仍订阅的旧版 BASIC（500k/月）；未登录访客只看到 Basic、Pro。
 - [x] RapidAPI 端点描述改英文；补建缺失的 `/ai-chain`、`/stock/{symbol}`（原经网关 404，现实测 200）。保存约需 14 秒才落库，改完必须重新加载核对。
-- [ ] 所有者账号从旧版 BASIC 换到新版 Basic（25/日）：等用户决定。
+- [x] 所有者账号已从旧版 BASIC 换到新版 Basic（用户同意，$0）；定价页不再出现 Deprecated，网关实测 requests-limit=25。
