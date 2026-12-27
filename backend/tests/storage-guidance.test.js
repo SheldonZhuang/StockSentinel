@@ -71,3 +71,17 @@ describe('capex_guidance_records 自愈迁移（113号）', () => {
     expect(await storage.getProcessedGuidanceAccessions()).toContain('ACC-LEGACY-NONE');
   });
 });
+
+describe('137号：快报数字刷新', () => {
+  it('getRecentGuidance 带 accession，updateGuidanceCapex 能写回并持久化', async () => {
+    await storage.saveGuidanceRecord({
+      symbol: 'AMZN', filingDate: '2026-10-29', accession: 'ACC-AMZN-Q3', direction: 'maintain', source: 'press_release',
+      qtrEnd: '2026-06-30', qtrCapex: 54208000000, ttmCapex: 173028000000, ttmCapexYoY: 60.7,
+    });
+    const rec = (await storage.getRecentGuidance(50)).find(r => r.accession === 'ACC-AMZN-Q3');
+    expect(rec.qtr_end).toBe('2026-06-30');
+    await storage.updateGuidanceCapex('ACC-AMZN-Q3', { qtrEnd: '2026-09-30', qtrCapex: 77259000000, qtrCapexYoY: 120.1, ttmCapex: 215192000000, ttmCapexYoY: 79.1 });
+    const after = (await storage.getRecentGuidance(50)).find(r => r.accession === 'ACC-AMZN-Q3');
+    expect(after).toMatchObject({ qtr_end: '2026-09-30', qtr_capex: 77259000000, ttm_capex: 215192000000 });
+  });
+});

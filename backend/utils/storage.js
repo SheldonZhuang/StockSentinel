@@ -1147,7 +1147,7 @@ export async function updateGuidanceCapex(accession, s) {
 export async function getRecentGuidance(limit = 20) {
   await getDb();
   return all(`
-    SELECT symbol, filing_date, direction, quote, confidence, auto_event_created,
+    SELECT accession, symbol, filing_date, direction, quote, confidence, auto_event_created,
            source, fy_guidance, forward_guidance, sources,
            qtr_end, qtr_capex, qtr_capex_yoy, ttm_capex, ttm_capex_yoy, created_at
     FROM capex_guidance_records
