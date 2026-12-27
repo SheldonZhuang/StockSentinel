@@ -30,37 +30,70 @@ attack-admission vetoes (yield curve, credit spread, real rates) and a public 26
 | 字段 | 粘贴内容 |
 |---|---|
 | API Name | `Stock Sentinel — US Stock Attack/Defense Signals` |
-| Short Description | `Daily US market attack/defense signal (4 tiers) from a 4-dimension macro framework, with 26-year backtest and public track record. Research only.` |
+| Short Description | `US stock attack/defense signal (4 tiers) from a 4-dimension macro framework, 26-year backtest, unlimited public track record. Free 25/day; PRO 20,000/day. Research only.` |
 | Category | `Finance` |
 | Specs 导入 | **Use OpenAPI URL**：`https://api.stocksentinel.org/v1/openapi.yaml`（或上传仓库 `backend/openapi.yaml`） |
 | Base URL | `https://api.stocksentinel.org/v1` |
 | Tags | `stocks, macro, market-timing, signals, ai, investing-research` |
 
-Long Description（About 页）：
+Long Description（About 页，2026-12-27 已按线上同步）：
 
 ```
-Stock Sentinel answers one question every day: is now an attack window or a defense window
-for US equities?
+Stock Sentinel answers one question every day: is now an attack window or a defense window for US equities?
 
-• 4 data-driven dimensions: AI supply-demand (model usage + cloud capex + semiconductor
-  output), monetary (FOMC decision direction), fiscal (real federal outlays), administrative
-  policy (EPU + oil shock).
-• 4 output tiers: attack / neutral / reduce / defense. Attack uses asymmetric AND logic with
-  three veto gates (yield-curve inversion, credit-spread widening, real rates); defense
-  fires on OR logic with recession locks (Sahm rule, ±50bp reactive moves).
-• Updated daily at 21:00 US Eastern after earnings and closing prices land. Event-driven
-  inputs land the same day they are published: FOMC decisions are read from the Fed's own
-  statement at 14:00 ET (no wait for the next-day FRED series), and 08:30 BLS/BEA monthly
-  releases (unemployment, Sahm, PCE, federal outlays, semiconductor output) are picked up
-  by intraday sweeps at 08:35 / 10:05 / 14:05 ET.
-• Verifiable: 26-year monthly backtest covering 6 crises, plus a public daily-archived
-  daily track record at https://stocksentinel.org/track-record
-• Endpoints: current signal, signal history (30 days free / 365 days paid), AI-chain bottleneck
-  ranking, stock price percentile (+real P/E & P/S from SEC EDGAR), backtest summary, bilingual
-  AI daily report, quarterly company research notes from SEC filings (cited), and cited company
-  Q&A (/research/ask). OpenAPI spec: https://api.stocksentinel.org/v1/openapi.yaml
+4 data-driven dimensions: AI supply-demand (model usage + cloud capex + semiconductor output), monetary (FOMC decision direction), fiscal (real federal outlays), administrative policy (EPU + oil shock).
+4 output tiers: attack / neutral / reduce / defense. Attack uses asymmetric AND logic with three veto gates (yield-curve inversion, credit-spread widening, real rates); defense fires on OR logic with recession locks (Sahm rule, +/-50bp reactive moves).
+Updated daily at 21:00 US Eastern after earnings and closing prices land; FOMC decisions and 08:30 ET macro releases take effect the same day.
+Verifiable: 26-year monthly backtest covering 6 crises, plus a public Track Record with the full daily archive since day one (no 365-day limit) and logged corrections at https://stocksentinel.org/track-record
+Endpoints: current signal, signal history, AI-chain bottleneck ranking, stock price percentile (+real P/E & P/S from SEC EDGAR), backtest summary, bilingual AI daily report, quarterly company research notes from SEC filings (cited), and cited company Q&A.
+RapidAPI plans: BASIC free — 25 requests/day; PRO $19.99/month — 20,000 requests/day and 50 research Q&A/day. History: BASIC 30 days, PRO 365 days.
+Direct plans at https://stocksentinel.org/pricing: Free key 250/day (self-serve), Pro $9/mo or $79/yr 10,000/day, Builder $29/mo 50,000/day, Enterprise $999/yr 100,000/day; switch plans anytime.
 
-All output is for research reference only — not investment advice.
+All output is for research reference only - not investment advice.
+```
+
+Docs tab（Hub Listing → Docs，2026-12-27 已在 Studio 填入并保存；About 页不再显示 Documentation is not set）：
+
+```
+## Base URL
+
+`https://stock-sentinel.p.rapidapi.com`
+
+Every request needs the two RapidAPI headers:
+
+- `X-RapidAPI-Key`: your RapidAPI key
+- `X-RapidAPI-Host`: `stock-sentinel.p.rapidapi.com`
+
+## Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/signal` | Current attack / defense tier (4 tiers: attack, neutral, reduce, defense) + 4-dimension detail + reference indicators |
+| GET | `/signal/history` | Daily signal history (BASIC: last 30 days; PRO: last 365 days) |
+| GET | `/ai-chain` | AI supply-chain bottleneck ranking |
+| GET | `/stock/{symbol}` | Stock price percentile + real P/E and P/S from SEC EDGAR |
+| GET | `/backtest/summary` | 26-year monthly backtest summary |
+| GET | `/daily-report` | Bilingual AI daily report |
+| GET | `/research/notes` | Quarterly company research notes from SEC filings (cited) |
+| POST | `/research/ask` | Cited company Q&A (PRO: 50 questions/day) |
+
+## Plans and limits
+
+- **BASIC** (free): 25 requests/day, history 30 days
+- **PRO** ($19.99/month): 20,000 requests/day, 50 research Q&A/day, history 365 days
+
+When a quota is exceeded the API returns HTTP 429.
+
+## Links
+
+- Website: https://stocksentinel.org
+- Track record (full daily archive since day one, no 365-day limit, public corrections log): https://stocksentinel.org/track-record
+- OpenAPI spec: https://api.stocksentinel.org/v1/openapi.yaml
+- Direct plans (not through RapidAPI): https://stocksentinel.org/pricing
+
+## Disclaimer
+
+All output is for research reference only and is not investment advice.
 ```
 
 Plans & Pricing（2026-12-26 起生效：BASIC 免费 + PRO；ULTRA 已隐藏，与官网 /pricing 不冲突）：
@@ -70,6 +103,7 @@ Plans & Pricing（2026-12-26 起生效：BASIC 免费 + PRO；ULTRA 已隐藏，
 | BASIC | $0 | 25 请求/日（Rate limit 25/day） |
 | PRO | $19.99/月 | 20,000 请求/日 |
 
+> 2026-12-27 线上核对：公开 pricing 页只有 Basic（$0，25/日）、Pro（$19.99，20,000/日，Recommended）和 RapidAPI 自动标为 Deprecated 的 MEGA（原免费 500,000/月，已不可新订阅，Studio 编辑弹窗无删除入口）；ULTRA（$49.99/月 300,000/月）仍隐藏不公开。Studio 套餐编辑弹窗只有取消/保存，没有删除/隐藏按钮，无法从 UI 清掉 MEGA/ULTRA。
 > 2026-12-26 已在 RapidAPI 网页后台完成：PRO 改为 $19.99/月 20,000 次/日（Recommended），ULTRA 设为隐藏
 > （已有订阅者保留到期，新用户不可订阅）。RapidAPI 无改价 API，改价只能在 Studio → Monetize → Public Plans 操作。
 
