@@ -15,8 +15,7 @@ class B:
 
 @pytest.fixture(autouse=True)
 def tmp(monkeypatch, tmp_path):
-    monkeypatch.setattr(h, 'STATE_F', str(tmp_path / 's.json')); monkeypatch.setattr(h, 'H24_F', str(tmp_path / 'h24.json'))
-    monkeypatch.setattr(h24, 'H26_STATE_F', str(tmp_path / 's.json'))
+    monkeypatch.setattr(h, 'STATE_F', str(tmp_path / 's.json'))
 
 
 def go(b, s, tier='neutral', day='2026-12-28', n3=False, ev=EV, ratio=1.0):
@@ -66,13 +65,13 @@ def test_inflight_recovered(monkeypatch):
     go(b, s, 'reduce', '2026-12-29'); assert s['inflight'] is None and s['positions']['US.COHR']['qty'] == b.pos['US.COHR'] > 95
 
 
-def test_shared_stock_with_h24_both_reconcile():
-    b, s = fresh(); go(b, s); b.pos['US.COHR'] += 10
-    with pytest.raises(RuntimeError, match='对账'): h.reconcile(b, s)
-    json.dump({'positions': {'US.COHR': {'qty': 10}}, 'orders': {}}, open(h.H24_F, 'w'))
-    h.reconcile(b, s)
-    e = h24.Engine(b, {'positions': {'US.COHR': {'qty': 10}}}, notify=lambda *a: None); assert e.reconcile() == []
-    b.pos['US.COHR'] -= 1; assert e.reconcile()
+def test_shared_stock_strategies_do_not_affect_each_other():
+    b, s = fresh(); go(b, s); mine = s['positions']['US.COHR']['qty']; b.pos['US.COHR'] += 10
+    e = h24.Engine(b, {'positions': {'US.COHR': {'qty': 10}}}, notify=lambda *a: None)
+    h.reconcile(b, s); assert e.reconcile() == []
+    go(b, s, 'defense', '2026-12-29')  # 假设 26 清仓只卖自己的
+    assert b.pos['US.COHR'] == 10 and e.reconcile() == [] and mine > 90
+    b.pos['US.COHR'] = 9; assert e.reconcile()
 
 
 def test_split_stale_evidence_and_guard():

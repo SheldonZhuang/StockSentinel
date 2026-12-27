@@ -13,7 +13,7 @@ import moomoo_paper_h25 as h25
 from moomoo import TrdSide
 
 OUT = os.path.join(LAB, 'out')
-STATE_F, ORDERS_F, H24_F = (os.path.join(OUT, f) for f in ('h26_state.json', 'h26_orders.jsonl', 'h24_state.json'))
+STATE_F, ORDERS_F = (os.path.join(OUT, f) for f in ('h26_state.json', 'h26_orders.jsonl'))
 CHAIN_URL = 'https://api.stocksentinel.org/api/ai-chain'
 UNTRADABLE = {'SIVEF', '005930.KS'}   # moomoo 不提供 OTC 与韩股
 MAX_ONE, STOP, BAND = 0.20, 0.75, 0.005
@@ -82,19 +82,10 @@ def targets(s, blocked):
     return out
 
 
-def h24_book():
-    try:
-        with open(H24_F, encoding='utf-8') as f:
-            s = json.load(f)
-    except FileNotFoundError:
-        return {}, set()
-    return {c: p['qty'] for c, p in s['positions'].items()}, {o['code'] for o in s['orders'].values()}
-
-
 def reconcile(b, s):
-    have, (o, busy) = b.positions(), h24_book()
-    bad = [f"{c} 券商 {have.get(c, 0):g} / 账本 {p['qty']} + 假设24 {o.get(c, 0)}" for c, p in s['positions'].items()
-           if c not in busy and have.get(c, 0) != p['qty'] + o.get(c, 0)]
+    """只看券商持股够不够自己的账；多出来的可能是同一账户里其他策略的"""
+    have = b.positions()
+    bad = [f"{c} 券商 {have.get(c, 0):g} < 账本 {p['qty']}" for c, p in s['positions'].items() if have.get(c, 0) < p['qty']]
     if bad:
         raise RuntimeError('对账不一致，今天不交易：' + '；'.join(bad))
 

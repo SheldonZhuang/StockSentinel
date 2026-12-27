@@ -6,10 +6,10 @@ export default {
   STAGE_KEYS: ['model', 'cloud', 'chip', 'memory', 'optical', 'packaging', 'power'],
 
   // model：GOOGL = Gemini（与 cloud 重复，有意为之），SPCX = SpaceX（含 xAI/Grok，2026-06-12 上市），
-  // ANT = Anthropic（2026-11-19 上市）。OpenAI 未上市。三家都不是纯模型公司或上市很短，排名噪声大
+  // ANT = Anthropic（2026-11-19 上市）。OpenAI 未上市。META、cloud 的 SPCX 由用户 2026-12-27 加入。这几家都不是纯模型公司或上市很短，排名噪声大
   STAGE_BASKETS: {
-    model: ['GOOGL', 'SPCX', 'ANT'],
-    cloud: ['MSFT', 'AMZN', 'GOOGL', 'META', 'NBIS'],
+    model: ['ANT', 'SPCX', 'META', 'GOOGL'],
+    cloud: ['SPCX', 'GOOGL', 'AMZN', 'META', 'MSFT', 'NBIS'],
     chip: ['NVDA', 'AMD', 'AVGO', 'ARM', 'INTC'],
     // SKHY = SK海力士 NASDAQ ADR（2026-07-10上市，7/13前过渡代码SKHYV，旧OTC代码HXSCL已弃用）
     // 005930.KS = 三星电子(KRX，仅Yahoo源可拉，失败自动剔除等权)

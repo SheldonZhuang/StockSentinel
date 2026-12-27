@@ -28,7 +28,6 @@ from moomoo import (RET_OK, AccumulateFilter, AuType, CustomIndicatorFilter, KLT
 ET, log = mp.ET, mp.log
 OUT = os.path.join(HERE, 'out')
 STATE_F = os.path.join(OUT, 'h24_state.json')
-H26_STATE_F = os.path.join(OUT, 'h26_state.json')
 ORDERS_F = os.path.join(OUT, 'h24_orders.jsonl')
 SIGNALS_F = os.path.join(OUT, 'h24_signals.jsonl')
 
@@ -174,19 +173,6 @@ def append(path, rec):
     os.makedirs(OUT, exist_ok=True)
     with open(path, 'a', encoding='utf-8') as f:
         f.write(json.dumps({'at': datetime.now(ET).isoformat(timespec='seconds'), **rec}, ensure_ascii=False) + '\n')
-
-
-def other_holdings():
-    """假设 26 的持股 {代码: 股数}；正在下单的那只为 None"""
-    try:
-        with open(H26_STATE_F, encoding='utf-8') as f:
-            s = json.load(f)
-    except FileNotFoundError:
-        return {}
-    r = {c: p['qty'] for c, p in s['positions'].items()}
-    if s.get('inflight'):
-        r[s['inflight']['code']] = None
-    return r
 
 
 # ---------------------------------------------------------------- 券商
@@ -405,10 +391,9 @@ class Engine:
             log(f"{p['code']} EMA9 已高于买入价，止损移到 {p['entry']:.2f}")
 
     def reconcile(self):
-        pos, o = self.b.positions(), other_holdings()
-        # 假设 26 在同一账户里可能持有同一只：先减掉它的；它正在下单的那只这次不比
-        bad = [f"{c} 券商 {pos.get(c, 0):g} / 账本 {p['qty']}" + (f' + 假设26 {o[c]}' if o.get(c) else '')
-               for c, p in self.s['positions'].items() if o.get(c, 0) is not None and pos.get(c, 0) != p['qty'] + o.get(c, 0)]
+        # 各策略互不干扰：只看券商持股够不够自己的账；多出来的可能是同一账户里其他策略的
+        pos = self.b.positions()
+        bad = [f"{c} 券商 {pos.get(c, 0):g} < 账本 {p['qty']}" for c, p in self.s['positions'].items() if pos.get(c, 0) < p['qty']]
         if bad and not self.block:
             self.notify('假设24 对账不一致，已停止新开仓', bad)
         self.block = '对账不一致' if bad else None

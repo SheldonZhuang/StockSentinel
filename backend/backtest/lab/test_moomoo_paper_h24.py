@@ -17,7 +17,7 @@ CLOSE = datetime(2026, 12, 28, 16, tzinfo=h.ET)
 
 @pytest.fixture(autouse=True)
 def tmp(monkeypatch, tmp_path):
-    for n in ('STATE_F', 'ORDERS_F', 'SIGNALS_F', 'H26_STATE_F'):
+    for n in ('STATE_F', 'ORDERS_F', 'SIGNALS_F'):
         monkeypatch.setattr(h, n, str(tmp_path / n))
     monkeypatch.setattr(h, 'OUT', str(tmp_path))
 
