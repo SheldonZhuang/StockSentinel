@@ -399,7 +399,7 @@
     "stratMdd": "Max. Drawdown Strategie",
     "bhMdd": "Max. Drawdown Buy & Hold",
     "btNote": "Basierend auf {years} Jahren monatlichem Replay-Backtest; vergangene Ergebnisse garantieren keine Zukunft.",
-    "archiveTitle": "Tägliches Archiv (letzte 365 Tage)",
+    "archiveTitle": "Tägliches Archiv (gesamter Verlauf)",
     "colDate": "Datum",
     "colFinal": "Endsignal",
     "correctionsTitle": "Korrekturprotokoll",

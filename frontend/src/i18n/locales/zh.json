@@ -399,7 +399,7 @@
     "stratMdd": "策略最大回撤",
     "bhMdd": "买入持有最大回撤",
     "btNote": "基于 {years} 年月度重放的历史回测；历史表现不代表未来。",
-    "archiveTitle": "每日信号存档（最近365天）",
+    "archiveTitle": "每日信号存档（全部历史）",
     "colDate": "日期",
     "colFinal": "最终信号",
     "correctionsTitle": "历史更正留痕",

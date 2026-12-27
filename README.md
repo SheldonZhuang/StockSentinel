@@ -49,11 +49,11 @@
 
 | 通道 | 位置 | 说明 |
 |---|---|---|
-| **开放 REST API** | `/v1/*`（[OpenAPI 规范](backend/openapi.yaml)，线上自发现 `GET /v1/openapi.yaml`） | `X-API-Key` 鉴权（RapidAPI 渠道由网关识别订阅套餐：BASIC 25 次/日、PRO 20,000 次/日）；免key试用 25次/日/IP，free 250/日，Pro 10,000/日，Builder 50,000/日，Enterprise 100,000/日，RapidAPI 20,000/日（付费档与订阅有效期挂钩，到期自动按 free 计）；free/keyless 只能取最近 30 天历史，付费档 365 天；`/pricing` 支持 Stripe 订阅（付款后 webhook 自动开通并发 key），也可由管理后台手工签发 |
+| **开放 REST API** | `/v1/*`（[OpenAPI 规范](backend/openapi.yaml)，线上自发现 `GET /v1/openapi.yaml`） | `X-API-Key` 鉴权（RapidAPI 渠道由网关识别订阅套餐：BASIC 25 次/日、PRO 20,000 次/日）；免key试用 25次/日/IP，free 250/日，Pro 10,000/日，Builder 50,000/日，Enterprise 100,000/日，RapidAPI 20,000/日（付费档与订阅有效期挂钩，到期自动按 free 计）；free/keyless 只能取最近 30 天历史，付费档 365 天；`/pricing` 支持 Stripe 订阅（付款后 webhook 自动开通并发 key；已订阅用户可直接在定价页切换方案，差额按比例计入下期账单），也可由管理后台手工签发 |
 | **MCP Server** | [`mcp/`](mcp/) | Claude Desktop/Cursor 等一行配置接入，8个工具（当前信号/历史/产业链/个股/回测/日报/研究笔记/ask_company） |
 | **Claude Skill** | [`skills/stock-sentinel/`](skills/stock-sentinel/SKILL.md) | 教 AI 正确理解四维框架与解读规范 |
 | **AI 日报** | `/v1/daily-report` | 每日 cron 后 LLM 自动生成中英双语信号解读（OpenRouter 或本机 Claude 网关，可配 `AI_REPORT_MODEL`） |
-| **公开 Track Record** | 网站 `/track-record` | 每日信号档位归档 + 更正留痕（见 [docs/track-record-corrections.md](docs/track-record-corrections.md)）+ 回测成绩，供任何人验证 |
+| **公开 Track Record** | 网站 `/track-record` | 每日信号档位归档（网站存档**不限天数**，从第一天起全部快照）+ 更正留痕（见 [docs/track-record-corrections.md](docs/track-record-corrections.md)）+ 回测成绩，供任何人验证 |
 | **公司研究笔记** | 网站 `/research`、`/v1/research/notes/*` | AI 产业链 8 家公司的季度结构化研究笔记，每条陈述附 SEC 原文出处 |
 | **发现层（SEO/GEO，125号）** | `llms.txt` / `robots.txt` / `sitemap.xml`（网站根）、`GET /v1/openapi.yaml`（API 自发现）、首页 meta/OG/JSON-LD | 让搜索引擎与 AI Agent 自动发现全部调用通道；首页对未登录访客开放只读（个人化功能仍需登录） |
 
@@ -73,7 +73,7 @@
 | Enterprise | $999/年 | 100,000 | 365 天 | 500 | 数据再分发许可（另议）、SLA |
 | RapidAPI | $19.99/月（RapidAPI 结算） | 20,000 | 365 天 | 50 | 经 RapidAPI 平台订阅 |
 
-每日信号与 Track Record 始终公开；付费只解锁更高配额、完整历史与自动化能力。订阅到期自动降为 Free 配额，key 不禁用。详情见 [docs/pricing-and-ops.md](docs/pricing-and-ops.md)。
+每日信号与 Track Record 始终公开（网站 `/track-record` 存档不限天数；API 历史按上表 30/365 天）；付费只解锁更高配额、完整历史与自动化能力。订阅到期自动降为 Free 配额，key 不禁用。已有有效 Stripe 订阅的用户可在定价页直接切换方案（升级、降级或月付/年付互换，立即生效，差额按比例计入下一期账单）。详情见 [docs/pricing-and-ops.md](docs/pricing-and-ops.md)。
 
 ```bash
 # 免 key 试用当前信号

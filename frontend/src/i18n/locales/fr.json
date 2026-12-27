@@ -399,7 +399,7 @@
     "stratMdd": "Drawdown max stratégie",
     "bhMdd": "Drawdown max Buy & Hold",
     "btNote": "Backtest en rejeu mensuel sur {years} ans ; les performances passées ne préjugent pas de l’avenir.",
-    "archiveTitle": "Archive quotidienne (365 derniers jours)",
+    "archiveTitle": "Archive quotidienne (historique complet)",
     "colDate": "Date",
     "colFinal": "Signal final",
     "correctionsTitle": "Journal des corrections",

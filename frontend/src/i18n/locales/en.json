@@ -399,7 +399,7 @@
     "stratMdd": "Strategy Max Drawdown",
     "bhMdd": "Buy & Hold Max Drawdown",
     "btNote": "Based on a {years}-year monthly-replay backtest; past performance does not guarantee future results.",
-    "archiveTitle": "Daily Signal Archive (last 365 days)",
+    "archiveTitle": "Daily Signal Archive (full history)",
     "colDate": "Date",
     "colFinal": "Final Signal",
     "correctionsTitle": "Corrections log",

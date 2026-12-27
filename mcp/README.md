@@ -43,8 +43,9 @@
 - 无 key：每日 25 次/IP（试用）
 - free key：每日 250 次（注册用户可在定价页自助领取）
 - Pro 10,000 次/日（$9/月 或 $79/年）；Builder 50,000 次/日（$29/月）；Enterprise 100,000 次/日（$999/年）；RapidAPI 20,000 次/日（$19.99/月）
-- `get_signal_history`：无 key 与 free key 最多返回最近 30 天；Pro 及以上最多 365 天
-- 订阅与 key 自助获取：https://stocksentinel.org/pricing
+- `get_signal_history`：无 key 与 free key 最多返回最近 30 天；Pro 及以上最多 365 天（网站 /track-record 存档不限天数）
+- 订阅与 key 自助获取：https://stocksentinel.org/pricing（已订阅用户可在定价页直接切换方案，差额按比例计入下期账单）
+- 当前 npm 版本：1.1.4（`stock-sentinel-mcp`，UNLICENSED）
 
 ## 本地开发
 

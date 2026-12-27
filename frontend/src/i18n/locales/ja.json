@@ -399,7 +399,7 @@
     "stratMdd": "戦略最大ドローダウン",
     "bhMdd": "B&H最大ドローダウン",
     "btNote": "{years}年間の月次リプレイに基づくバックテスト。過去の成績は将来を保証しません。",
-    "archiveTitle": "日次シグナル記録（直近365日）",
+    "archiveTitle": "日次シグナル記録（全履歴）",
     "colDate": "日付",
     "colFinal": "最終シグナル",
     "correctionsTitle": "訂正履歴",
