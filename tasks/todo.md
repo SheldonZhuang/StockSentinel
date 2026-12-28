@@ -12,7 +12,9 @@
 - [x] 测试：后端 1005→1008 通过（新增 ask 失败退额度、providerFor 前缀、研究 Agent 关闭时 admin 触发 409 用例）；前端 58→60 通过（description/og 同步、404 canonical）；构建通过
 - [x] 用户追问后续处理（2026-12-28）：①研究 Agent 确认已关（Railway `RESEARCH_ENABLED=0`，2026-12-27 起默认关）；`/api/admin/research/ingest`、`/run` 在关闭时返回 409 `research_disabled`，需显式 `{force:true}` 覆盖（仍受预算上限）；②N3 同日多家下修：复检撤销前查附近 3 天内其它 `direction=cut` 档案行，有则保留 override 并改写备注（`setAdminSignal(..., active.expires_at, note, 'auto-detector')`），无才撤销；③`server.js` 加旧 API 主机 308 → `api.stocksentinel.org`（`api.stocksentinel.sheldontek.com`、`*.up.railway.app`；railway.app 的 `/health` 例外直接 200）；④`mcp/package-lock.json` 93 处 npmmirror 改回 `registry.npmjs.org`（integrity 不变）
 - [x] Railway 三域名结论：只保留 `api.stocksentinel.org` 为对外入口；旧自定义子域代码层 308 兼容旧客户端；Railway 默认域名不能删，也 308 到主域（`/health` 例外）
-- [x] UptimeRobot（2026-12-28 用户登录后）：原唯一监控 `api.szhousingsentinel.cn/health`（已 Down 2mo 29d/404）已不在列表，现为 0 个监控；用户指示不新建。账户注销按钮被 auto mode 分类器拦截未执行，待用户自行在 Account details 点 Delete account 并点邮件验证链接（或明确授权后再试）
+- [x] UptimeRobot（2026-12-28 用户登录后）：原唯一监控 `api.szhousingsentinel.cn/health`（已 Down 2mo 29d/404）已不在列表，现为 0 个监控；用户指示不新建。用户最终决定：不要监控，账户保留（不注销）
+- [x] 用户拍板（2026-12-28）：研究 Agent 保持关闭；起步阶段只做对核心需求和目标有帮助的，非必要不增加功能和开支
+- [ ] 待 GSC 确认首页规范网址已是 `https://stocksentinel.org/` 后：删除 Railway 旧自定义子域 `api.stocksentinel.sheldontek.com`（删前先查是否还有客户端调用，如旧版 stock-sentinel-mcp、Stripe webhook、RapidAPI 后端地址）
 
 # 138号（2026-12-28）GSC 索引通知修复：重复网页 + 自动重定向
 

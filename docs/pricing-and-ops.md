@@ -102,7 +102,7 @@
 | 订阅到期自动降级 | ✅ 已上线（2026-12-25 扩展 pro/builder/enterprise → free） |
 | 付费墙（自选股/历史窗口） | ✅ 已上线（free 1 个自选，管理员账户豁免；free/keyless API 历史 30 天） |
 | Stripe Checkout + webhook 自动开 key | ✅ 已启用（2026-12-26，沙盒端到端通过） |
-| 正常运行监控 | ✅ UptimeRobot 已配置（5分钟/次）；探活请用 `GET https://api.stocksentinel.org/health`（2026-12-28 新增，不消耗 /v1 免 key 日额度；返回最新快照日期） |
+| 正常运行监控 | 未启用外部探活（2026-12-28 用户决定停用 UptimeRobot，监控数 0，账户保留）；需要时手动查 `GET https://api.stocksentinel.org/health`（不消耗 /v1 免 key 日额度；返回最新快照日期） |
 | 数据库每日备份到 GitHub 私有仓库 | ✅ 代码已上线，见下方配置步骤 |
 | CDN / 正式SLA | 暂缓（等机构客户） |
 

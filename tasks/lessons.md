@@ -228,6 +228,11 @@ grep 该函数全部调用点（api/ backtest/ tests/ 三处），状态机字�
 - **Stripe 门户 subscription_update 限制**：同一产品同一计费周期只能暴露一个价格；多档位同一产品无法用门户换档，只能后端 `POST /subscriptions/:id` 改 item 价格（create_prorations）。
 - npm 的 EOTP 验证 URL 在非 TTY 输出里被打码（`***`），无法代用户完成；只能请用户在会话里用 `!` 命令自己跑。
 
+## 139号（2026-12-28）主域名先定，再做收录（用户总结）
+- 业务方向确定后尽早定主域名，一次同步到 GitHub、Vercel、Railway、GSC（以及 Stripe webhook、RapidAPI、npm/MCP 包、llms.txt/sitemap/canonical）。本项目先后用过 vercel.app、sheldontek.com 子域、stocksentinel.org，每换一次全部改一遍，Google 还把旧 vercel.app 选成了规范页。
+- 不用临时域名（*.vercel.app、*.up.railway.app、过渡子域）做 GSC 验证或提交收录；主域名没定之前，临时域名加 noindex。
+- 起步阶段先摸索核心需求和目标，没有帮助的功能和服务直接关掉，非必要不增加，减少开支。
+
 ## 135号（2026-12-27）“公开”有两种意思，先对齐再动手
 用户说“先自己测试，不公开吧”，指不做公开宣传/展示页，我理解成代码也不能进仓库，另建了 private 目录。新策略默认与现有策略同等处理；要偏离现有做法时先问一句。
 
