@@ -41,7 +41,7 @@
 
 **示警**：档位变化 / 任一维度转收紧 / 泡沫预警 / 锁触发与解除时，通过 [Resend](https://resend.com/) 邮件提醒订阅用户；进/出全面防守另发 S5 执行指令邮件（仅管理员）。
 
-历史回测报告见 [docs/backtest-report.md](docs/backtest-report.md)（6 场危机 5 场触发全面防守，2026 美伊战争未达 15% 危机线由减仓分级应对；2008 年精确到顶部前 11 天。数字为 2026-07-30 快照，以报告与实时接口为准）。S5 执行手册见 [docs/s5-execution-playbook.md](docs/s5-execution-playbook.md)。
+历史回测报告见 [docs/backtest-report.md](docs/backtest-report.md)（6 场危机 5 场触发全面防守，2026 美伊战争未达 15% 危机线由减仓分级应对；2008 年精确到顶部前 11 天。数字为 2026-09-07 快照，以报告与实时接口为准）。S5 执行手册见 [docs/s5-execution-playbook.md](docs/s5-execution-playbook.md)。
 
 ## 面向 AI 时代：开放API / MCP / Skill
 
@@ -49,7 +49,7 @@
 
 | 通道 | 位置 | 说明 |
 |---|---|---|
-| **开放 REST API** | `/v1/*`（[OpenAPI 规范](backend/openapi.yaml)，线上自发现 `GET /v1/openapi.yaml`） | `X-API-Key` 鉴权（RapidAPI 渠道由网关识别订阅套餐：BASIC 25 次/日、PRO 20,000 次/日）；免key试用 25次/日/IP，free 250/日，Pro 10,000/日，Builder 50,000/日，Enterprise 100,000/日，RapidAPI 20,000/日（付费档与订阅有效期挂钩，到期自动按 free 计）；free/keyless 只能取最近 30 天历史，付费档 365 天；`/pricing` 支持 Stripe 订阅（付款后 webhook 自动开通并发 key；已订阅用户可直接在定价页切换方案，差额按比例计入下期账单），也可由管理后台手工签发 |
+| **开放 REST API** | `/v1/*`（[OpenAPI 规范](backend/openapi.yaml)，线上自发现 `GET /v1/openapi.yaml`） | `X-API-Key` 鉴权（RapidAPI 渠道由网关识别订阅套餐：BASIC 25 次/日、PRO 20,000 次/日）；免key试用 25次/日/IP，free 250/日，Pro 10,000/日，Builder 50,000/日，Enterprise 100,000/日，RapidAPI 20,000/日（付费档与订阅有效期挂钩，到期自动按 free 计）；free/keyless 只能取最近 30 天历史，付费档 365 天；`/pricing` 支持 Stripe 订阅（付款后 webhook 自动开通并发 key；已订阅用户可在定价页直接切换方案：升档立即按比例补收差额，降档差额计入下一期账单），也可由管理后台手工签发 |
 | **MCP Server** | [`mcp/`](mcp/) | Claude Desktop/Cursor 等一行配置接入，8个工具（当前信号/历史/产业链/个股/回测/日报/研究笔记/ask_company） |
 | **Claude Skill** | [`skills/stock-sentinel/`](skills/stock-sentinel/SKILL.md) | 教 AI 正确理解四维框架与解读规范 |
 | **AI 日报** | `/v1/daily-report` | 每日 cron 后由 Grok（便宜档，经 OpenRouter）自动生成中英双语信号解读，可配 `AI_REPORT_MODEL` |
@@ -73,7 +73,7 @@
 | Enterprise | $999/年 | 100,000 | 365 天 | 500 | 数据再分发许可（另议）、SLA |
 | RapidAPI | $19.99/月（RapidAPI 结算） | 20,000 | 365 天 | 50 | 经 RapidAPI 平台订阅 |
 
-每日信号与 Track Record 始终公开（网站 `/track-record` 存档不限天数；API 历史按上表 30/365 天）；付费只解锁更高配额、完整历史与自动化能力。订阅到期自动降为 Free 配额，key 不禁用。已有有效 Stripe 订阅的用户可在定价页直接切换方案（升级、降级或月付/年付互换，立即生效，差额按比例计入下一期账单）。详情见 [docs/pricing-and-ops.md](docs/pricing-and-ops.md)。
+每日信号与 Track Record 始终公开（网站 `/track-record` 存档不限天数；API 历史按上表 30/365 天）；付费只解锁更高配额、完整历史与自动化能力。订阅到期自动降为 Free 配额，key 不禁用。已有有效 Stripe 订阅的用户可在定价页直接切换方案（升级、降级或月付/年付互换，立即生效：升档立即按比例补收差额，降档差额计入下一期账单）。详情见 [docs/pricing-and-ops.md](docs/pricing-and-ops.md)。
 
 ```bash
 # 免 key 试用当前信号
@@ -126,7 +126,7 @@ StockSentinel/
 │       └── stores/auth.js
 ├── mcp/                       # MCP Server（stdio）
 ├── skills/stock-sentinel/     # Claude Skill
-└── docs/                      # 回测报告 / S5手册 / 方法论评审 / 模拟盘假设 19–26 说明（OpenAPI 规范在 backend/openapi.yaml，随 API 部署）
+└── docs/                      # 回测报告 / S5手册 / 方法论评审 / 模拟盘说明（假设 19–26 总览、假设 24/26 规则）（OpenAPI 规范在 backend/openapi.yaml，随 API 部署）
 ```
 
 ## 本地运行
@@ -154,7 +154,7 @@ GITHUB_BACKUP_TOKEN=fine_grained_pat   # 仅需该仓库 Contents 读写（可�
 ADMIN_PASSWORD=strong_password         # 强烈建议：启动种子管理员账户并封锁 ADMIN_EMAIL 抢注（116号）
 INSTANCE_ROLE=primary                  # primary(默认,云端)|replica(本机第二实例：不群发订阅邮件、不上传备份)
 BACKUP_ENCRYPTION_KEY=64_hex_chars     # 备份 AES-256-GCM 加密（可选；两实例须同钥并在密码管理器留底）
-BACKEND_PUBLIC_URL=https://api.stocksentinel.org  # 邮件一键退订链接的基址（可选，默认 Railway 域名）
+BACKEND_PUBLIC_URL=https://api.stocksentinel.org  # 邮件一键退订链接的基址（可选，默认 https://api.stocksentinel.org）
 FRONTEND_URL=https://stocksentinel.org            # 邮件/Stripe 回跳的站点地址（CORS 白名单同源）
 RESEND_FROM=Stock Sentinel <hello@sheldontek.com>          # 发件人（域名需在 Resend 验证；默认 onboarding@resend.dev 仅测试用）
 RESEND_REPLY_TO=hello@sheldontek.com                         # 回复地址（公司邮箱）
@@ -166,7 +166,7 @@ RISK_RADAR_ALERT=0                                           # 再加 1 才给�
 FED_REFRESH_ENABLED=1                                        # FOMC/月度发布即时刷新（默认开）；FED_SOURCE_DISABLED=1 可临时关掉 Fed 官网源
 RESEARCH_ENABLED=0                                           # 公司研究 Agent（自动采集/生成笔记/问答）：1=开；默认关，关时笔记只读、问答返回 400
 PAPER_PUSH_TOKEN=random_secret                               # 模拟盘状态写入令牌（POST /paper/ingest）；不配则 /paper/* 一律 404（可选）
-PAPER_READ_TOKEN=random_secret                               # 模拟盘只读看板/MCP 令牌（GET /paper/*）；与上一项成对（可选）
+PAPER_READ_TOKEN=random_secret                               # 模拟盘只读 MCP 令牌（POST /paper/mcp，Streamable HTTP）；与上一项成对（可选）
 PORT=3001
 ```
 
@@ -190,7 +190,7 @@ npm run build
 
 ## 当前状态
 
-信号体系已过十二轮专家复查与多轮方法论审查（判定逻辑 v2、防守分级、收益率曲线否决、趋势再入场、降档迟滞、capex 单季侦察兵与指引下修事件 N3、信用利差进攻否决均已实证定案），全量测试用例全过，每日云端自动运行并公开存档。capex 指引自动检测为双源（EDGAR 新闻稿 + web 检索电话会/媒体），财报后单公司 capex 快报（单季/TTM 额度同比、本财年/未来指引）自动入档，2026-12-27 起云厂商 capex 判定纳入 SpaceX（SPCX，先单季、TTM 待满 8 季）。最近一轮全面审查（128号，2026-12-27）修复了定价页错误文案无法编译、启动时提前生成当日快照、研究 Agent 关闭时问答接口仍可调用等问题；第七轮系统性审查（116号，2026-07-30）修复了 FOMC 决议日货币维闪变、N3 事件绕过降档迟滞、邮件发送库错误语义、双实例重复群发与备份互踩等 30 余处，详见 [docs/systematic-review-2026-07-30.md](docs/systematic-review-2026-07-30.md)。
+信号体系已过十二轮专家复查与多轮方法论审查（判定逻辑 v2、防守分级、收益率曲线否决、趋势再入场、降档迟滞、capex 单季侦察兵与指引下修事件 N3、信用利差进攻否决均已实证定案），全量测试用例全过，每日云端自动运行并公开存档。capex 指引自动检测为双源（EDGAR 新闻稿 + web 检索电话会/媒体），财报后单公司 capex 快报（单季/TTM 额度同比、本财年/未来指引）自动入档，2026-12-27 起云厂商 capex 判定纳入 SpaceX（SPCX，先单季、TTM 待满 8 季）。最近一轮全面审查（139号，2026-12-28）修复了前端运行时覆盖每路由描述/404 canonical、FOMC 非日程会议日期口径、`AI_REPORT_MODEL` 带前缀失效、研究问答失败不退还额度、定价/研究文案仍把已暂停的研究问答当可用卖点、API 无健康检查端点与安全头等问题（详见 tasks/todo.md 139号）；上一轮 128号（2026-12-27）修复了定价页错误文案无法编译、启动时提前生成当日快照、研究 Agent 关闭时问答接口仍可调用等问题；第七轮系统性审查（116号，2026-07-30）修复了 FOMC 决议日货币维闪变、N3 事件绕过降档迟滞、邮件发送库错误语义、双实例重复群发与备份互踩等 30 余处，详见 [docs/systematic-review-2026-07-30.md](docs/systematic-review-2026-07-30.md)。
 
 **后续迭代**：移动端原生 App / 小程序、Google OAuth 登录接入、Builder 档 Webhook 与盘中风险雷达转正。
 

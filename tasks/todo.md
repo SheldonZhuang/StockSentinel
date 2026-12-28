@@ -1,9 +1,24 @@
+# 139号（2026-12-28）项目全面检查：四路只读审查 + 逐条复核修复
+
+四路只读审查（后端、前端、文档/GEO/MCP、线上运维）后逐条复核，只改确认的问题，判定口径不动。
+
+- [x] 前端 SEO：`router.js` 运行时把预渲染的每路由 description 覆盖成通用模板、首页描述不随语言切换 → 7 语言新增 `seo.home/trackRecord/research/pricing`，路由按 `descKey` 取描述并同步 og:description / twitter:title / twitter:description；404 页 canonical 改指首页（`noCanonical`）
+- [x] 前端 i18n：`pageTitle.research` 7 语言补品牌后缀；`detectLocale` 校验 localStorage 里的 locale；`og:locale` 切语言后用完整 `xx_XX`
+- [x] 前端健壮性：`auth.js` 重试冷却竞态补排下一次；`LoginView` 防 Enter 重复提交；`PricingView` 用 `clearPending()`、reset key 区分 `key_disabled`、跳 Stripe 前校验 https+stripe.com 主机、轮询卸载即停；`HomeView` 卸载后不再启动补更新轮询；`UserPanel` 搜索/统计加请求序号；`App` 告警开关失败提示
+- [x] 前端可访问性：`prefers-reduced-motion` 关防守脉冲；登录/自选输入框补 label/aria-label 与清晰 focus 轮廓；App 根 div 去掉重复 `id="app"`
+- [x] 构建/部署：生成带 noindex + 各自 canonical/og 的 `admin/index.html`；`login/admin/index.html` 308 到干净 URL；`/assets/*` 改一年 immutable；privacy.html / terms.html 去掉 noindex、补 canonical 并加入 sitemap；sitemap lastmod 2026-12-28
+- [x] 后端：FOMC 非日程/改期会议 `rate_decision_date` 统一用 `fedDecisionDate ?? rateDecisionDate`（server 21:00 快照、fed-refresh 告警标题、event-refresh 指标检测）；`providerFor` 剥 `openrouter:` 前缀（AI_REPORT_MODEL 带前缀可用）；`/v1/research/ask` 与 MCP `ask_company` 任何失败都退还 ask 额度；`billing.js` 历史手工订阅（tier=NULL）按 pro 处理；新增 `GET /health`（不进限流/埋点、不耗 /v1 额度）；API 加 HSTS/nosniff、关闭 x-powered-by
+- [x] 文档/文案：定价页 7 语言与研究页副标题注明研究问答/自动生成暂停；llms.txt 修正 error 字段、Smithery 失效、补趋势再入场/地板规则与「Facts for AI assistants」；privacy.html 模型服务商改 Grok；README/MCP README/SKILL/publishing-guide/listing-materials/research-agent/demo 脚本/pricing-and-ops 过期表述与数字同步；`.gitignore` 加 `.env.*`
+- [x] 测试：后端 1005→1007 通过（新增 ask 失败退额度、providerFor 前缀用例）；前端 58→60 通过（description/og 同步、404 canonical）；构建通过
+- [ ] 未改（待确认/低频）：管理员手动 `/api/admin/research/run` 在 RESEARCH_ENABLED≠1 时仍会跑（有预算上限，属手动覆盖？）；N3 同日多家下修复检撤销边界；mcp/package-lock.json 的 npmmirror 源；旧 Railway/旧 API 子域仍对外提供 API（文档已记）
+- [ ] 待用户操作：UptimeRobot 探活地址改 `https://api.stocksentinel.org/health`；GSC 观察项见 138号
+
 # 138号（2026-12-28）GSC 索引通知修复：重复网页 + 自动重定向
 
 GSC 两个资源（域名 stocksentinel.org、网址前缀 https://stocksentinel.org/）同日发来「新原因导致无法编入索引」：重复网页（Google 选的规范页与指定不同）、网页会自动重定向。
 
 - [x] 诊断：`/login`、`/admin` 返回 200 且原始 canonical 指首页（渲染后 JS 又改成自身）→ 被 Google 判重复/另选规范页；`/index.html` 200 与 `/` 同内容；`/track-record` 等子页 canonical 128号已修但 Google 可能抓到旧版
-- [x] `frontend/vercel.json`：301 `/index.html`→`/`、`/:page(track-record|pricing|research)/index.html`→`/:page`；`/login`、`/admin` 加 `X-Robots-Tag: noindex`
+- [x] `frontend/vercel.json`：308（permanent）`/index.html`→`/`、`/:page(track-record|pricing|research)/index.html`→`/:page`；`/login`、`/admin` 加 `X-Robots-Tag: noindex`
 - [x] `frontend/vite.config.js`：构建输出带 noindex 的 `login/index.html`（canonical=/login）与 `404.html`
 - [x] `frontend/src/router.js`：`/login`、`/admin` 路由 meta 标 noindex；测试新增 1 条，前端 58/58 通过、构建通过
 - [x] 推送 95c781b 部署后线上核对：/index.html 308→/、/pricing/index.html 308→/pricing、/login 200 + X-Robots-Tag: noindex + meta noindex、/admin 头 noindex；/track-record /pricing /research 仍 200 且 canonical 正确
@@ -40,9 +55,9 @@ GSC 两个资源（域名 stocksentinel.org、网址前缀 https://stocksentinel
 - [x] 文档：README 状态改为十二轮并记本轮；定价表注明管理员豁免自选股上限；补 PAPER_PUSH_TOKEN/PAPER_READ_TOKEN/RESEARCH_ENABLED 环境变量与模拟盘 docs 入口；capex 文档示例数字与五家口径；openapi 补 evidence、guidance 主键 symbol、capexTtmTotal/capexYoYExcludes；todo 中 Stripe 退款对象 ID 脱敏
 - [x] SEO/GEO：robots.txt 加 AI 爬虫显式放行（仍 Disallow /admin）；sitemap 加 lastmod；index.html 加 llms.txt alternate link；构建时为 /track-record /pricing /research 生成独立 title/description/canonical/og 的静态 HTML（此前子页 raw HTML 的 canonical 全指首页）
 - [x] `.gitignore` 加 `.claude/`
-- [ ] 待用户拍板（判定口径，本轮未改）：①单季侦察兵「≥2 季」放宽目前对全部公司生效，建议只给 SPCX 白名单，其余恢复 8 季；②commonKey 取五家最新季的最小值，SPCX 晚申报时其余四家新季对 N1/N2 不可见，建议改为多数已申报的最新季
-- [ ] 待用户操作：MCP Registry 仍是 v1.1.1（默认 API 为旧 Railway 域名），npm 已 1.1.4 → 需本机 `mcp-publisher login github && mcp-publisher publish`；Smithery 页面 curl 404 无法确认状态，需浏览器看
-- [ ] 未改（非代码缺陷）：本机 moomoo OpenD 未开 WebSocket 端口（MOOMOO_WS_PORT=33333）反复超时回退，属环境配置；Railway 上 `[cape]` multpl.com 连接被拒（fail-soft，CAPE 层显示不可用）
+- [x] ~~待用户拍板~~ 已完成于 128b（2026-12-27）：①单季资格默认 ≥8 季、仅 SPCX 白名单放宽到 ≥2 季；②共同季改为多数已申报的最新季
+- [x] ~~待用户操作~~ 已完成：MCP Registry 已补发 v1.1.4（isLatest=true，128b）；Smithery 已浏览器复核搜索 0 结果（MCP Proxy 关停并入 Arcade，原收录不存在）
+- [x] ~~未改（非代码缺陷）~~ 128b 结论：模拟盘走 TCP 11111，OpenD WS 33333 非必需（已还原 OpenD.xml）；仅剩 multpl.com 全球不可达的观察项（fail-soft，CAPE 层显示不可用）
 
 # 137号（2026-12-27）SPCX 资本开支汇总到各处 + 快报数字每日刷新
 
@@ -105,14 +120,14 @@ GSC 两个资源（域名 stocksentinel.org、网址前缀 https://stocksentinel
 
 全文：tasks/ops-402-cron-2026-12-24.md。
 - [x] 接住 402、日报失败不跳过备份、告警文案区分快照是否缺失（2026-12-24，见上节）
-- [ ] 核对/充值 OpenRouter 余额（总额度 25 已用 25.23）——待 Sheldon 决定
-- [ ] 充值后确认 /api/daily-report 是否补上 12-19 起的日期；缺的日报是否补写
+- [x] 核对/充值 OpenRouter 余额——128b 已充值并探测 x-ai/grok-4.3 200
+- [ ] 日报自 2026-12-27 恢复；12-19~12-26 的缺口未补写（是否补写待用户决定）
 
 # 基础设施完善（2026-10-27 评估，用户同意「有必要才加」）
 
 （评估全文只留本机，不入公开仓库。）结论：Kafka、Spark、Docker 对股哨兵没有实际必要，不做；只做下面两项。
 
-- [ ] 模拟盘状态看板（中优先，约 1 天）：Admin 面板加只读页，读 backtest/lab/out/moomoo_paper_state.json 和 moomoo_paper_orders.jsonl，显示各子账本现金、持仓、成交、未成交单、对账结果、最近失败；不对公众显示收益
+- [x] 模拟盘只读看板：已有 `backend/api/paper.js`（POST /paper/mcp 令牌保护、只读工具）与 docs/grok-bot-paper-reading.md（128b 核对）
 - [ ] 回测数据层改 Parquet + DuckDB（低优先，1–2 天，只限 backend/backtest/lab/）：先写导出脚本，改 1–2 个 run 脚本从 DuckDB 读，输出与原版逐行一致后再推广
 
 # 131号：油价改期货 + 依赖安全补丁（2026-11-10）
@@ -133,7 +148,7 @@ Railway 披露：环境变量可能被第三方读取（部分已解密），建
 - [x] 影响记录（2026-10-24 已恢复：云端 10-22 快照 AI 供需回到 loose，新 key 生效）：10-21 快照 AI 供需 loose→neutral，原因是旧 key 被吊销导致"模型调用量"取数 401（按既定规则，单一子信号缺失不触发 stale-keep）；最终档位仍为 reduce，无实际影响。云端要等 Railway 恢复部署后才会用上新 key（改 Railway 变量需重新部署才生效）
 - 用户决定（2026-10-22）：其他密钥暂不轮换；Railway 上其他 11 个项目暂不处理
 - 用户再次决定（2026-11-10）：密钥暂时不换；下面这项保留，等用户主动提起再做
-- [ ] 用户在各服务后台重新签发，填入 Railway 与 backend/.env（不在对话里贴值）：
+- [ ] 用户在各服务后台重新签发，填入 Railway 与 backend/.env（不在对话里贴值）；用户 2026-11-10 已决定暂不轮换，等用户主动提起再做：
   - RESEND_API_KEY、FRED_API_KEY、TIINGO_API_KEY、TWELVEDATA_API_KEY、CLOUDFLARE_API_TOKEN、GITHUB_BACKUP_TOKEN（含吊销旧 PAT）、FMP_API_KEY（若在 Railway 配过）
   - JWT_SECRET（换后所有用户需重新登录）、ADMIN_PASSWORD（换后须同步更新管理员账户密码）
   - BACKUP_ENCRYPTION_KEY：换新钥前确认能解密旧备份；旧钥离线留存（历史备份仍用旧钥加密）
@@ -883,7 +898,7 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] 盘中风险雷达方案文档（只告警不改判定，默认关，待确认行情源后实施）
 - [x] webhook 修复：只认本项目价格（原先未知价格按 pro 兜底）、状态以回查为准、并发只发一把 key
 - [x] StockSentinel 独立账户 acct_1UqZ4vLa19afLT3b：产品/5 价格/webhook 已建，Railway 两个变量已写，沙盒端到端通过（scripts/stripe-e2e.mjs）
-- [ ] Resend 发件域名：2026-12-26 已由用户添加并验证 `sheldontek.com`（自动配置 Cloudflare）；Railway 写 `RESEND_FROM` / `RESEND_REPLY_TO` 并实测
+- [x] Resend 发件域名：2026-12-26 已由用户添加并验证 `sheldontek.com`；Railway 写 `RESEND_FROM` / `RESEND_REPLY_TO`，真实付款邮件已用新发件人发出
 - [x] 网站直接显示/重置 API key（邮件并行）；防重复订阅；换购沿用同一把 key 并同步档位；登录后回到定价页
 - [x] 定价页修复（2026-12-26）：Pro 月付/年付按钮未登录时显示成两个一样的按钮 → 每个按钮写明方案与价格；RapidAPI 卡片加商品页链接并注明价格以商品页为准
 - [x] 客户自助门户（2026-12-26）：`POST /api/billing/portal` + 定价页「管理订阅 / 取消订阅」按钮；升级后旧订阅自动设「期末取消」；记录 `stripe_customer_id` / `stripe_subscription_id`
@@ -1051,7 +1066,7 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] Track Record 网站存档真的不限 365 天：`/api/signal/history` 不传 limit 返回全部、limit 上限放大到 50000；`getSnapshotHistory(null)` 取全部；TrackRecordView 不传 limit；llms.txt 改回 not limited（注明 /v1 仍 365 天 / free key 30 天）。
 - [x] 许可证：`mcp/package.json` 改 UNLICENSED，README 对齐「保留所有权利」；MCP 升 1.1.4（package/lock/server.json/index.js/backend/api/mcp.js），待用户 npm publish（--registry=https://registry.npmjs.org/，需 OTP）；npm 1.1.3 元数据仍为 MIT。
 - [x] 方案自由切换（代码侧）：billing 门户开放 subscription_update（4 个站内价格、create_prorations）；`processStripeEvent` 同订阅降档不再判 superseded；定价页有 Stripe 客户时方案按钮改走门户并提示可在门户内切换（7 语言 switchPlan/switchHint）。
-- [ ] Stripe 门户配置实际更新：`node scripts/stripe-setup.mjs --apply --portal` 被 auto mode 分类器拦截，需用户批准/自行运行；首次运行曾返回 400，已让脚本打印 Stripe 错误详情。
+- [x] ~~Stripe 门户配置实际更新~~ 134号追加二已结：门户 `subscription_update` 受 Stripe 限制不可用，门户只做取消/发票/付款方式，换档改走 `/api/billing/switch`（线上门户配置未变）
 - [x] trust proxy：实测直连 Railway 两跳（客户端, 边缘节点），Vercel 重写会塌缩为 Vercel IP；改 `trust proxy 2` + 前端生产直连 https://api.stocksentinel.org/api；已删临时诊断端点并修复误留的 `});`（6af3ed4 部署 SUCCESS）。
 - [x] openapi.yaml 保留 3.0.3（RapidAPI/GPT Actions 导入器兼容；3.1 需把 4 处 nullable 改类型数组，收益低风险高）。
 ### 追加验证
@@ -1061,7 +1076,7 @@ LLM 判 none 正确;$195-205B 指引是 CFO 电话会口头给的——新闻稿
 - [x] `--portal` 实际运行报 400：`Prices for the same product and currency must have unique billing intervals`——门户 `subscription_update` 要求同一产品同一周期只能一个价格，站内 Pro 月付/Builder 月付、Pro 年付/Enterprise 年付冲突，门户无法实现换档。门户脚本改回只做取消/发票/付款方式（线上门户配置未变）。
 - [x] 新增 `POST /api/billing/switch {plan}`（`switchSubscription`）：直接改当前订阅 item 价格，`proration_behavior=create_prorations`（差额计入下期账单），清 `cancel_at_period_end`，写 `metadata.plan`；只认本项目订阅、单 item；改价后立即走 `handleStripeEvent` 同步档位/key。定价页方案按钮改调该接口（确认弹窗 + switched/already 提示，7 语言 switchHint/switchConfirm/switched）；条款 zh/en 与 docs/pricing-and-ops 同步。
 - [x] 后端 63 文件 / 974 通过（billing 新增 8 个 switch 用例）；前端 7 文件 / 54 通过；build 成功；线上 `/api/billing/switch` 无 token 返回 401（路由已上线）、bundle 含 billing/switch 与 switchConfirm/switchHint、terms 已更新。
-- [ ] npm 1.1.4 发布：npm 在任何非交互输出里把验证 URL 打码成 `***`，EOTP 无法代过；需用户在会话里 `! cd /d ...\mcp && npm publish --registry=https://registry.npmjs.org/` 完成浏览器验证。npm deprecate 1.1.3 同需 OTP。
+- [x] ~~npm 1.1.4 发布~~ 已由用户发布（registry latest=1.1.4，license=UNLICENSED）
 
 - [x] npm 1.1.4 已由用户发布：registry latest=1.1.4，license=UNLICENSED（1.1.3 的 MIT 元数据待 `npm deprecate`，需 OTP）。
 

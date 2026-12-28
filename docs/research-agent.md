@@ -46,7 +46,7 @@
 - 10-Q / 10-K 落地后生成**正式版**；
 - 失败当天最多重试 3 次。
 
-开关：`RESEARCH_ENABLED=1`，且只在主实例上运行。
+开关：`RESEARCH_ENABLED=1`，且只在主实例上运行。**2026-12-27 起默认关闭**（未设或 ≠1）：自动生成与 `POST /v1/research/ask` 问答停用（返回 400 `{error:'refused', message:'research agent is disabled'}`），已生成的笔记仍可只读浏览。
 
 **模型选择**（`models.js`，用户 2026-12-27 改）：Claude 在本机与云端 OpenRouter 上都不可用，已去掉；只用 Grok 系列（经 OpenRouter），按任务分两档：
 1. 研究 Agent、指引检测：最新 Grok（`tier='top'`）；

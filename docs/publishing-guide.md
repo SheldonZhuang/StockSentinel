@@ -50,7 +50,7 @@
 以后更新版本：改代码 → package.json 与 server.json 版本号同步+1 → npm publish →
 `mcp-publisher login github && mcp-publisher publish`
 
-### 3a-2. Smithery（第三方MCP目录，可选加分项）✅ 已收录且描述已自新（2026-08-16）
+### 3a-2. Smithery（第三方MCP目录，可选加分项）❌ 已失效（2026-12-27 复核：MCP Proxy 已于 10-31 关停并入 Arcade，搜索 0 结果，原收录不存在）
 
 **2026-12-27 复核**：smithery.ai 上该页 curl 返回 404（Smithery 对已知服务器同样 404，无法据此判定是否下架），需浏览器人工确认。
 
@@ -68,7 +68,7 @@
    - BASIC 免费：25 请求/日（引流）
    - PRO：$19.99/月，20,000 请求/日（2026-12-26 已改价生效，Recommended）
    - ULTRA：已隐藏（原 $49.99 30万/月 与 PRO 额度重复；已有订阅者保留到期）
-5. 点 **Make API Public** 上架。RapidAPI 用户调用时平台会转发请求到你的 Railway 域名
+5. 点 **Make API Public** 上架。RapidAPI 用户调用时平台会转发请求到你的 API 域名（api.stocksentinel.org）
 
 ### 3c. GPT Store（ChatGPT 生态）⏸ 暂缓（需 ChatGPT Plus，用户拍板等有 Plus 再做；材料已备好可随时开工）
 
@@ -111,7 +111,7 @@
 | meta/OG/JSON-LD | 首页 `index.html` | 搜索引擎产品卡（WebSite+SoftwareApplication 结构化数据 + 各档 Offer），lang=zh-CN |
 | API 自发现 | `https://api.stocksentinel.org/v1/openapi.yaml` | GPT Actions/AI Agent 从 API 宿主直接拿规范；info 内互链网站与 llms.txt |
 | 首页公开只读 | `/` 不再要求登录 | 爬虫可见真实内容（原先只能看到登录页）——收录的前提 |
-| 干净 URL / noindex（138号，2026-12-28） | `frontend/vercel.json`、`vite.config.js` | `/index.html` 及子页 `.../index.html` 301 到干净 URL；`/login`、`/admin`、`404.html` 输出 `noindex`（响应头 + meta），消除 GSC「重复网页/规范网页不同」；尾斜杠 308、http/www/旧子域 301 属正常跳转 |
+| 干净 URL / noindex（138号，2026-12-28） | `frontend/vercel.json`、`vite.config.js` | `/index.html` 及子页 `.../index.html` 308（permanent）到干净 URL；`/login`、`/admin`、`404.html` 输出 `noindex`（响应头 + meta），消除 GSC「重复网页/规范网页不同」；尾斜杠 308、http/www/旧子域 301 属正常跳转 |
 
 **提交清单（2026-08-16 状态核查）**：
 
@@ -130,7 +130,7 @@
 4. ⏸ **GPT Store**（3c，暂缓——需 ChatGPT Plus 账号，用户拍板等有 Plus 再做）：
    全字段粘贴材料见 [listing-materials.md](listing-materials.md) ③；
    公开发布必填的隐私政策页已上线：`https://stocksentinel.org/privacy.html`（另有 `/terms.html` 服务条款）
-5. ✅ **Smithery 已收录且描述已自新**：https://smithery.ai/servers/sdzhuang/stock-sentinel-mcp（82/100；收录时 6 工具，现为 8 工具，目录描述待更新为 listing-materials.md ①）；
+5. ❌ **Smithery 收录已失效**（2026-12-27 复核：MCP Proxy 已关停并入 Arcade，搜索 0 结果）；`smithery.yaml` 仅留档；
    2026-08-16 实测 Overview 已自动聚合为新框架文案，全页无 SMH-SPY 旧字样——无需手动替换
 
 ---

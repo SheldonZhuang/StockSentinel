@@ -15,7 +15,7 @@
 | `get_backtest_summary` | 26年回测结论（6场危机捕获 + 8段牛市捕获率 + 策略vs买入持有） |
 | `get_daily_report` | AI 生成的每日中英双语信号解读 |
 | `get_research_note` | 某公司某财季的 SEC 申报结构化研究笔记（每个数字/结论附出处） |
-| `ask_company` | 就一家公司提问，答案只依据其 SEC 申报，逐句附出处（需 API key，free 每日 5 次；研究 Agent 关闭时返回 400 `research agent is disabled`，已生成的笔记仍可只读） |
+| `ask_company` | 就一家公司提问，答案只依据其 SEC 申报，逐句附出处（需 API key，free 每日 5 次；研究 Agent 关闭时返回 `{error:'refused', message:'research agent is disabled'}`（HTTP 400；无 key 为 403 `api_key_required`），已生成的笔记仍可只读） |
 
 ## 快速接入（Claude Desktop）
 
@@ -44,7 +44,7 @@
 - free key：每日 250 次（注册用户可在定价页自助领取）
 - Pro 10,000 次/日（$9/月 或 $79/年）；Builder 50,000 次/日（$29/月）；Enterprise 100,000 次/日（$999/年）；RapidAPI 20,000 次/日（$19.99/月）
 - `get_signal_history`：无 key 与 free key 最多返回最近 30 天；Pro 及以上最多 365 天（网站 /track-record 存档不限天数）
-- 订阅与 key 自助获取：https://stocksentinel.org/pricing（已订阅用户可在定价页直接切换方案，差额按比例计入下期账单）
+- 订阅与 key 自助获取：https://stocksentinel.org/pricing（已订阅用户可在定价页直接切换方案：升档立即按比例补收差额，降档差额计入下一期账单）
 - 当前 npm 版本：1.1.4（`stock-sentinel-mcp`，UNLICENSED）
 
 ## 本地开发
