@@ -150,3 +150,26 @@ describe('134号：redirect 指回 /login 自身时不死循环', () => {
     expect(router.currentRoute.value.path).toBe('/');
   });
 });
+
+describe('2026-12-28：GSC 重复页修复——/login 与 /admin 标记 noindex', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.head.innerHTML = '<meta name="description" content="home desc">';
+    const auth = useAuthStore();
+    auth.user.value = null;
+    auth.checked.value = false;
+    auth._resetInitState();
+    vi.clearAllMocks();
+  });
+
+  it('/login 页面带 noindex', async () => {
+    vi.resetModules();
+    const router = await buildRouter();
+    await router.push('/login');
+    await router.isReady();
+    expect(router.currentRoute.value.path).toBe('/login');
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+    await router.push('/');
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+  });
+});

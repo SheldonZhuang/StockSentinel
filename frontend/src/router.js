@@ -35,12 +35,13 @@ const routes = [
   {
     path: '/login',
     component: () => import('./views/LoginView.vue'),
-    meta: { titleKey: 'pageTitle.login' },
+    // 2026-12-28：/login 与首页 canonical 冲突会被判重复页，明确 noindex
+    meta: { titleKey: 'pageTitle.login', noindex: true },
   },
   {
     path: '/admin',
     component: () => import('./views/AdminView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'pageTitle.admin' },
+    meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'pageTitle.admin', noindex: true },
   },
   {
     // 未知路径显示 404 页；线上由 dist/404.html 承载，HTTP 状态码也是 404（见 vite.config.js）

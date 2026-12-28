@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // 未匹配任何文件或路由的请求由 Vercel 返回 404.html 并带 404 状态码；
@@ -33,8 +33,13 @@ const emitPages = {
   configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
   closeBundle() {
     const indexPath = resolve(outDir, 'index.html');
-    copyFileSync(indexPath, resolve(outDir, '404.html'));
     const base = readFileSync(indexPath, 'utf8');
+    // 2026-12-28：GSC 报「重复网页/Google 选择的规范网页与用户指定的不同」。
+    // 404.html 与 /login 不应被收录：加 noindex，避免它们以首页 canonical 进入索引。
+    const noindex = html => html.replace('</head>', '    <meta name="robots" content="noindex" />\n  </head>');
+    writeFileSync(resolve(outDir, '404.html'), noindex(base));
+    mkdirSync(resolve(outDir, 'login'), { recursive: true });
+    writeFileSync(resolve(outDir, 'login', 'index.html'), noindex(base).replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${SITE}/login$2`));
     for (const [route, meta] of Object.entries(SEO_PAGES)) {
       const url = `${SITE}/${route}`;
       const html = base
