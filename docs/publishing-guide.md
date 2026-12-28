@@ -111,6 +111,7 @@
 | meta/OG/JSON-LD | 首页 `index.html` | 搜索引擎产品卡（WebSite+SoftwareApplication 结构化数据 + 各档 Offer），lang=zh-CN |
 | API 自发现 | `https://api.stocksentinel.org/v1/openapi.yaml` | GPT Actions/AI Agent 从 API 宿主直接拿规范；info 内互链网站与 llms.txt |
 | 首页公开只读 | `/` 不再要求登录 | 爬虫可见真实内容（原先只能看到登录页）——收录的前提 |
+| 干净 URL / noindex（138号，2026-12-28） | `frontend/vercel.json`、`vite.config.js` | `/index.html` 及子页 `.../index.html` 301 到干净 URL；`/login`、`/admin`、`404.html` 输出 `noindex`（响应头 + meta），消除 GSC「重复网页/规范网页不同」；尾斜杠 308、http/www/旧子域 301 属正常跳转 |
 
 **提交清单（2026-08-16 状态核查）**：
 

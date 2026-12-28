@@ -1,3 +1,14 @@
+# 138号（2026-12-28）GSC 索引通知修复：重复网页 + 自动重定向
+
+GSC 两个资源（域名 stocksentinel.org、网址前缀 https://stocksentinel.org/）同日发来「新原因导致无法编入索引」：重复网页（Google 选的规范页与指定不同）、网页会自动重定向。
+
+- [x] 诊断：`/login`、`/admin` 返回 200 且原始 canonical 指首页（渲染后 JS 又改成自身）→ 被 Google 判重复/另选规范页；`/index.html` 200 与 `/` 同内容；`/track-record` 等子页 canonical 128号已修但 Google 可能抓到旧版
+- [x] `frontend/vercel.json`：301 `/index.html`→`/`、`/:page(track-record|pricing|research)/index.html`→`/:page`；`/login`、`/admin` 加 `X-Robots-Tag: noindex`
+- [x] `frontend/vite.config.js`：构建输出带 noindex 的 `login/index.html`（canonical=/login）与 `404.html`
+- [x] `frontend/src/router.js`：`/login`、`/admin` 路由 meta 标 noindex；测试新增 1 条，前端 58/58 通过、构建通过
+- [x] 推送 95c781b 部署后线上核对：/index.html 308→/、/pricing/index.html 308→/pricing、/login 200 + X-Robots-Tag: noindex + meta noindex、/admin 头 noindex；/track-record /pricing /research 仍 200 且 canonical 正确
+- [ ] 待用户操作（GSC）：在 GSC「网页索引编制」报告对两类问题点「验证修复」；必要时对首页和三个子页「请求编入索引」。尾斜杠 308、http/www/旧子域 301 属正常跳转，无需处理
+
 # 128b号（2026-12-27）用户拍板：单季侦察兵资格白名单 + 多数已申报共同季
 
 - [x] 单季资格恢复默认 ≥8 季，仅 `SCOUT_PARTIAL_SYMBOLS: ['SPCX']` 放宽到 ≥2 季（config/ai-chain.config.js）
