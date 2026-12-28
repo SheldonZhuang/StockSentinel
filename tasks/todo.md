@@ -9,9 +9,10 @@
 - [x] 构建/部署：生成带 noindex + 各自 canonical/og 的 `admin/index.html`；`login/admin/index.html` 308 到干净 URL；`/assets/*` 改一年 immutable；privacy.html / terms.html 去掉 noindex、补 canonical 并加入 sitemap；sitemap lastmod 2026-12-28
 - [x] 后端：FOMC 非日程/改期会议 `rate_decision_date` 统一用 `fedDecisionDate ?? rateDecisionDate`（server 21:00 快照、fed-refresh 告警标题、event-refresh 指标检测）；`providerFor` 剥 `openrouter:` 前缀（AI_REPORT_MODEL 带前缀可用）；`/v1/research/ask` 与 MCP `ask_company` 任何失败都退还 ask 额度；`billing.js` 历史手工订阅（tier=NULL）按 pro 处理；新增 `GET /health`（不进限流/埋点、不耗 /v1 额度）；API 加 HSTS/nosniff、关闭 x-powered-by
 - [x] 文档/文案：定价页 7 语言与研究页副标题注明研究问答/自动生成暂停；llms.txt 修正 error 字段、Smithery 失效、补趋势再入场/地板规则与「Facts for AI assistants」；privacy.html 模型服务商改 Grok；README/MCP README/SKILL/publishing-guide/listing-materials/research-agent/demo 脚本/pricing-and-ops 过期表述与数字同步；`.gitignore` 加 `.env.*`
-- [x] 测试：后端 1005→1007 通过（新增 ask 失败退额度、providerFor 前缀用例）；前端 58→60 通过（description/og 同步、404 canonical）；构建通过
-- [ ] 未改（待确认/低频）：管理员手动 `/api/admin/research/run` 在 RESEARCH_ENABLED≠1 时仍会跑（有预算上限，属手动覆盖？）；N3 同日多家下修复检撤销边界；mcp/package-lock.json 的 npmmirror 源；旧 Railway/旧 API 子域仍对外提供 API（文档已记）
-- [ ] 待用户操作：UptimeRobot 探活地址改 `https://api.stocksentinel.org/health`；GSC 观察项见 138号
+- [x] 测试：后端 1005→1008 通过（新增 ask 失败退额度、providerFor 前缀、研究 Agent 关闭时 admin 触发 409 用例）；前端 58→60 通过（description/og 同步、404 canonical）；构建通过
+- [x] 用户追问后续处理（2026-12-28）：①研究 Agent 确认已关（Railway `RESEARCH_ENABLED=0`，2026-12-27 起默认关）；`/api/admin/research/ingest`、`/run` 在关闭时返回 409 `research_disabled`，需显式 `{force:true}` 覆盖（仍受预算上限）；②N3 同日多家下修：复检撤销前查附近 3 天内其它 `direction=cut` 档案行，有则保留 override 并改写备注（`setAdminSignal(..., active.expires_at, note, 'auto-detector')`），无才撤销；③`server.js` 加旧 API 主机 308 → `api.stocksentinel.org`（`api.stocksentinel.sheldontek.com`、`*.up.railway.app`；railway.app 的 `/health` 例外直接 200）；④`mcp/package-lock.json` 93 处 npmmirror 改回 `registry.npmjs.org`（integrity 不变）
+- [x] Railway 三域名结论：只保留 `api.stocksentinel.org` 为对外入口；旧自定义子域代码层 308 兼容旧客户端；Railway 默认域名不能删，也 308 到主域（`/health` 例外）
+- [x] UptimeRobot（2026-12-28 用户登录后）：原唯一监控 `api.szhousingsentinel.cn/health`（已 Down 2mo 29d/404）已不在列表，现为 0 个监控；用户指示不新建。账户注销按钮被 auto mode 分类器拦截未执行，待用户自行在 Account details 点 Delete account 并点邮件验证链接（或明确授权后再试）
 
 # 138号（2026-12-28）GSC 索引通知修复：重复网页 + 自动重定向
 
