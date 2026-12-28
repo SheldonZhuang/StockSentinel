@@ -55,6 +55,20 @@ describe('/v1/research/ask', () => {
     expect(askCompany).toHaveBeenCalledTimes(5);
   });
 
+  it('模型调用抛错时退还当日额度（2026-12-28）', async () => {
+    const key = 'free-key-refund-test';
+    askCompany.mockRejectedValueOnce(new Error('openrouter timeout'));
+    const first = await request(app).post('/v1/research/ask').set('X-API-Key', key).send({ ticker: 'NVDA', question: 'q0' });
+    expect(first.status).toBe(500);
+    // 退还后仍应能用满 5 次
+    for (let i = 0; i < 5; i++) {
+      const r = await request(app).post('/v1/research/ask').set('X-API-Key', key).send({ ticker: 'NVDA', question: `q${i + 1}` });
+      expect(r.status).toBe(200);
+    }
+    const sixth = await request(app).post('/v1/research/ask').set('X-API-Key', key).send({ ticker: 'NVDA', question: 'q6' });
+    expect(sixth.status).toBe(429);
+  });
+
   it('额度函数：pro 50 次；不同调用方各自计数', () => {
     expect(takeAskQuota({ keyId: 1, tier: 'pro', identifier: 'p' })).toBe(null);
     expect(takeAskQuota({ keyId: null, identifier: 'ip:1' })).toMatchObject({ status: 403 });

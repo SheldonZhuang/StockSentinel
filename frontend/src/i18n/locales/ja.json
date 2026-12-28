@@ -463,7 +463,7 @@
     "trackRecord": "シグナル履歴 — Stock Sentinel",
     "login": "ログイン — Stock Sentinel",
     "admin": "管理画面 — Stock Sentinel",
-    "research": "企業リサーチノート",
+    "research": "企業リサーチノート — Stock Sentinel",
     "notFound": "ページが見つかりません — Stock Sentinel",
     "pricing": "料金 — Stock Sentinel"
   },
@@ -473,7 +473,7 @@
   "research": {
     "navLink": "企業リサーチ",
     "title": "AI サプライチェーン企業のリサーチノート",
-    "subtitle": "SEC 提出書類から自動生成。各記述に出典を付記し、数値は XBRL またはプログラムが解析した決算表から取得、ガイダンスとの比較はプログラムが計算します。",
+    "subtitle": "SEC 提出書類から自動生成。各記述に出典を付記し、数値は XBRL またはプログラムが解析した決算表から取得、ガイダンスとの比較はプログラムが計算します。 現在、自動生成と Q&A は一時停止中です。既存のノートは引き続き閲覧できます。",
     "empty": "リサーチノートはまだありません。",
     "companies": "企業",
     "quarters": "会計四半期",
@@ -541,13 +541,13 @@
     "proName": "Pro",
     "proMonthly": "$9/月",
     "proYearly": "$79/年",
-    "proFeatures": "ウォッチリスト無制限\n365日分の全 API 履歴\n10,000回/日\nリサーチ Q&A 50回/日",
+    "proFeatures": "ウォッチリスト無制限\n365日分の全 API 履歴\n10,000回/日\nリサーチ Q&A 50回/日（一時停止中）",
     "builderName": "Builder",
     "builderPrice": "$29/月",
-    "builderFeatures": "365日分のAPI履歴\n1日50,000回\n日中リスクレーダー（シャドー運用）\nWebhook（計画中）\nリサーチQ&A 1日200回",
+    "builderFeatures": "365日分のAPI履歴\n1日50,000回\n日中リスクレーダー（シャドー運用）\nWebhook（計画中）\nリサーチQ&A 1日200回（一時停止中）",
     "entName": "Enterprise",
     "entPrice": "$999/年",
-    "entFeatures": "100,000回/日\nデータ再配布ライセンス（個別協議）\nSLA・優先サポート\nリサーチ Q&A 500回/日",
+    "entFeatures": "100,000回/日\nデータ再配布ライセンス（個別協議）\nSLA・優先サポート\nリサーチ Q&A 500回/日（一時停止中）",
     "rapidName": "RapidAPI",
     "rapidPrice": "$19.99/月",
     "rapidFeatures": "20,000回/日\nRapidAPI 経由で請求",
@@ -585,5 +585,11 @@
     "renewResumed": "自動更新を再開しました。",
     "paymentFailed": "お支払いに失敗しました。お支払い方法を変更して再試行してください。",
     "pastDue": "未払いの請求があります。先に「サブスクリプション管理」でお支払い方法を更新してください。"
+  },
+  "seo": {
+    "home": "Stock Sentinel：AI需給・金融・財政・行政の4次元データで米国株の攻撃/防御シグナルを毎日更新。FOMC の決定や月次のマクロ発表は当日から反映。毎日アーカイブされ訂正履歴を残す公開 Track Record、過去検証、オープン REST API・MCP サーバー・Claude Skill を提供。研究参考用であり投資助言ではありません。",
+    "trackRecord": "Stock Sentinel の公開シグナルアーカイブ：毎日の攻撃/防御段階と4次元データをすべて保存し、誰でも検証できる訂正履歴を残しています。研究参考用であり投資助言ではありません。",
+    "research": "Stock Sentinel の企業リサーチノート：SEC 提出書類から生成。各記述に出典を付記し、数値は XBRL またはプログラムが解析した決算表から取得。",
+    "pricing": "Stock Sentinel の料金：Free / Pro / Builder / Enterprise / RapidAPI。オープン REST API、MCP サーバー、企業リサーチ Q&A を提供。"
   }
 }

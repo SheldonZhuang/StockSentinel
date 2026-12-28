@@ -5,6 +5,7 @@
       <input
         v-model="newSymbol"
         :placeholder="$t('watchlist.addPlaceholder')"
+        :aria-label="$t('watchlist.addPlaceholder')"
         @keyup.enter="addStock"
         class="add-input"
         maxlength="10"
@@ -239,7 +240,7 @@ onMounted(loadWatchlist);
   font-size: var(--fs-lg);
   text-transform: uppercase;
 }
-.add-input:focus { outline: none; border-color: var(--border-focus); }
+.add-input:focus { outline: 2px solid var(--border-focus); outline-offset: 1px; border-color: var(--border-focus); }
 .add-btn {
   background: var(--green-bg);
   color: var(--green);

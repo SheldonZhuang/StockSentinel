@@ -209,24 +209,29 @@ const pageSize = ref(50);
 const search = ref('');
 const loading = ref(false);
 const usersError = ref(false);
+let usersSeq = 0; // 2026-12-28：快速搜索/翻页时丢弃过期响应
+let statsSeq = 0;
 
 // 与后端 TIER_DAILY_LIMITS 同值仅作展示（权威值在 public.js，429 响应会给真实上限）
 const TIER_LIMITS = { free: 250, pro: 10000, builder: 50000, enterprise: 100000, rapidapi: 20000 };
 
 async function loadUsers(p = 1) {
+  const seq = ++usersSeq;
   loading.value = true;
   usersError.value = false;
   try {
     const res = await api.adminListUsers(search.value.trim(), p);
+    if (seq !== usersSeq) return;
     users.value = res.users;
     total.value = res.total;
     page.value = res.page;
     pageSize.value = res.pageSize;
   } catch (e) {
+    if (seq !== usersSeq) return;
     console.error(e);
     usersError.value = true;
   } finally {
-    loading.value = false;
+    if (seq === usersSeq) loading.value = false;
   }
 }
 
@@ -370,10 +375,14 @@ const statsDays = ref(30);
 const statsError = ref(false);
 
 async function loadStats() {
+  const seq = ++statsSeq;
   try {
-    endpointStats.value = await api.adminEndpointStats(statsDays.value);
+    const res = await api.adminEndpointStats(statsDays.value);
+    if (seq !== statsSeq) return;
+    endpointStats.value = res;
     statsError.value = false;
   } catch (e) {
+    if (seq !== statsSeq) return;
     console.error(e);
     statsError.value = true;
   }

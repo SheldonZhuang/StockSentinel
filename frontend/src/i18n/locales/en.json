@@ -463,7 +463,7 @@
     "trackRecord": "Track Record — Stock Sentinel",
     "login": "Log in — Stock Sentinel",
     "admin": "Admin — Stock Sentinel",
-    "research": "Company research notes",
+    "research": "Company research notes — Stock Sentinel",
     "notFound": "Page not found — Stock Sentinel",
     "pricing": "Pricing — Stock Sentinel"
   },
@@ -473,7 +473,7 @@
   "research": {
     "navLink": "Research",
     "title": "AI supply-chain company research notes",
-    "subtitle": "Generated from SEC filings. Every statement cites its source; numbers come from XBRL or program-parsed earnings tables, and guidance verdicts are computed by the program.",
+    "subtitle": "Generated from SEC filings. Every statement cites its source; numbers come from XBRL or program-parsed earnings tables, and guidance verdicts are computed by the program. Automatic generation and Q&A are currently paused; existing notes remain readable.",
     "empty": "No research notes yet.",
     "companies": "Companies",
     "quarters": "Fiscal quarters",
@@ -541,13 +541,13 @@
     "proName": "Pro",
     "proMonthly": "$9/mo",
     "proYearly": "$79/yr",
-    "proFeatures": "Unlimited watchlist\nFull 365-day API history\n10,000 requests/day\n50 research Q&A/day",
+    "proFeatures": "Unlimited watchlist\nFull 365-day API history\n10,000 requests/day\n50 research Q&A/day (paused)",
     "builderName": "Builder",
     "builderPrice": "$29/mo",
-    "builderFeatures": "Full 365-day API history\n50,000 requests/day\nIntraday risk radar (shadow mode)\nWebhooks (planned)\n200 research Q&A/day",
+    "builderFeatures": "Full 365-day API history\n50,000 requests/day\nIntraday risk radar (shadow mode)\nWebhooks (planned)\n200 research Q&A/day (paused)",
     "entName": "Enterprise",
     "entPrice": "$999/yr",
-    "entFeatures": "100,000 requests/day\nData redistribution licence (by agreement)\nSLA & priority support\n500 research Q&A/day",
+    "entFeatures": "100,000 requests/day\nData redistribution licence (by agreement)\nSLA & priority support\n500 research Q&A/day (paused)",
     "rapidName": "RapidAPI",
     "rapidPrice": "$19.99/mo",
     "rapidFeatures": "20,000 requests/day\nBilled through RapidAPI",
@@ -585,5 +585,11 @@
     "renewResumed": "Auto-renewal resumed.",
     "paymentFailed": "Payment failed. Please update your payment method and try again.",
     "pastDue": "Your subscription has an unpaid invoice. Please update your payment method under Manage subscription first."
+  },
+  "seo": {
+    "home": "Stock Sentinel: a four-dimension data-driven (AI supply-demand / monetary / fiscal / administrative) attack/defense signal for US equities, updated daily, with FOMC decisions and monthly macro releases taking effect the same day. Public daily-archived Track Record with a corrections log, full backtest, open REST API, MCP Server and Claude Skill. Research reference only, not investment advice.",
+    "trackRecord": "Stock Sentinel public signal archive: every daily attack/defense tier and its four-dimension data, archived in full with a corrections log anyone can verify. Research reference only, not investment advice.",
+    "research": "Stock Sentinel company research notes: generated from SEC filings, every statement cites its source, numbers come from XBRL or program-parsed earnings tables.",
+    "pricing": "Stock Sentinel pricing: Free, Pro, Builder, Enterprise and RapidAPI plans with open REST API, MCP Server and company research Q&A."
   }
 }

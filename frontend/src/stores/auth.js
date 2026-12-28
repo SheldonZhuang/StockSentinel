@@ -13,7 +13,12 @@ const RETRY_COOLDOWN_MS = 5000;
 // 128号补上：失败后 5 秒自动再跑一次 init，成功即止
 function scheduleRetry() {
   if (retryTimer || typeof setTimeout === 'undefined') return;
-  retryTimer = setTimeout(() => { retryTimer = null; init().catch(() => {}); }, RETRY_COOLDOWN_MS);
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    // 冷却期内 lastFailAt 可能被 loadUserAfterAuth 刷新：补排下一次，否则重试链中断（2026-12-28）
+    if (lastFailAt && Date.now() - lastFailAt < RETRY_COOLDOWN_MS) { scheduleRetry(); return; }
+    init().catch(() => {});
+  }, RETRY_COOLDOWN_MS);
   retryTimer?.unref?.();
 }
 
@@ -21,7 +26,7 @@ async function init() {
   if (checked.value) return;
   // 路由守卫与 App onMounted 会并发调用，飞行中共享同一次初始化；
   // 完成后清空，之后是否重跑由 checked 决定（测试会重置 checked）
-  if (!initPromise && lastFailAt && Date.now() - lastFailAt < RETRY_COOLDOWN_MS) return;
+  if (!initPromise && lastFailAt && Date.now() - lastFailAt < RETRY_COOLDOWN_MS) { scheduleRetry(); return; }
   initPromise ??= (async () => {
     const token = localStorage.getItem('token');
     if (!token) { checked.value = true; return; }

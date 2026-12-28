@@ -78,6 +78,7 @@ const report = ref(null);
 const catchingUp = ref(false);
 let pollTimer = null;
 let pollTries = 0;
+let unmounted = false;
 
 function stopCatchUpPolling(done = false) {
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
@@ -107,7 +108,7 @@ async function loadSignal() {
     const res = await api.getSignal();
     // 后端无快照时返回 {status:'loading'}（HTTP 200），视同加载中，否则维度卡会渲染出 undefined 的 i18n key
     signal.value = res?.finalSignal ? res : null;
-    if (res?.catchUp) startCatchUpPolling();
+    if (res?.catchUp && !unmounted) startCatchUpPolling();
     // 决议日即时重算（127号）：FOMC 决议当天后端会同步读 Fed 声明，并在响应前重建载荷，
     // 故本次响应已是决议后的方向，前端无需额外轮询——rateSource 仅用于说明取值来源
     // （'fed_statement' = 决议声明，'fred' = 日更序列）
@@ -117,7 +118,7 @@ async function loadSignal() {
   }
 }
 
-onUnmounted(() => stopCatchUpPolling());
+onUnmounted(() => { unmounted = true; stopCatchUpPolling(); });
 
 onMounted(async () => {
   await loadSignal();

@@ -110,7 +110,14 @@ function rememberKey(userId, key) {
   freshKeys.set(userId, { key, at: Date.now() });
 }
 const TIER_RANK = { pro: 1, builder: 2, enterprise: 3 };
-const rankOf = user => (isSubscriptionActive(user) ? TIER_RANK[user.subscription_tier] || 0 : 0);
+// 2026-12-28：历史手工订阅用户 subscription_tier 为 NULL，订阅有效时兜底 pro（与 storage.effectiveTierFor 一致）；
+// 显式 free 不算付费档
+const paidTierOf = user => {
+  if (!isSubscriptionActive(user)) return null;
+  const tier = user.subscription_tier ?? 'pro';
+  return TIER_RANK[tier] ? tier : null;
+};
+const rankOf = user => TIER_RANK[paidTierOf(user)] || 0;
 const isStripeKey = (k, userId) => k.user_id === userId && !k.disabled && String(k.name || '').startsWith('Stripe ');
 
 async function ensureTierKey(userId, tier, deps) {
@@ -291,7 +298,7 @@ export async function switchSubscription(userId, planKey, deps = {}) {
   if (!target || !target.priceId) return { status: 400, body: { error: 'unknown_plan', plans: Object.keys(BILLING_PLANS) } };
   const user = await getUser(userId);
   if (!user) return { status: 404, body: { error: 'user not found' } };
-  if (!isSubscriptionActive(user) || !TIER_RANK[user.subscription_tier]) {
+  if (!paidTierOf(user)) {
     return { status: 403, body: { error: 'no_active_subscription' } };
   }
   const subId = user.stripe_subscription_id;
@@ -417,7 +424,7 @@ router.post('/checkout', requireAuth, ipRateLimit({ max: 10, keyFn: req => `u:${
 router.post('/portal', requireAuth, ipRateLimit({ max: 10, keyFn: req => `u:${req.user.id}` }), asyncRoute(async (req, res) => {
   if (!process.env.STRIPE_SECRET_KEY) return res.status(503).json({ error: 'billing_not_configured' });
   const user = await getUserById(req.user.id);
-  if (!isSubscriptionActive(user) || !TIER_RANK[user.subscription_tier]) return res.status(403).json({ error: 'no_active_subscription' });
+  if (!paidTierOf(user)) return res.status(403).json({ error: 'no_active_subscription' });
   if (!user.stripe_customer_id) return res.status(409).json({ error: 'no_customer' });
   const params = { customer: user.stripe_customer_id, return_url: `${FRONTEND_URL()}/pricing` };
   if (stripeCfg.portalConfigurationId) params.configuration = stripeCfg.portalConfigurationId;
@@ -463,8 +470,9 @@ router.get('/key', requireAuth, asyncRoute(async (req, res) => {
 router.post('/free-key', requireAuth, ipRateLimit({ max: 5, keyFn: req => `u:${req.user.id}` }), asyncRoute(async (req, res) => {
   const user = await getUserById(req.user.id);
   if (!user) return res.status(404).json({ error: 'user not found' });
-  if (isSubscriptionActive(user) && TIER_RANK[user.subscription_tier]) {
-    return res.status(409).json({ error: 'already_subscribed', tier: user.subscription_tier });
+  const paidTier = paidTierOf(user);
+  if (paidTier) {
+    return res.status(409).json({ error: 'already_subscribed', tier: paidTier });
   }
   const keys = await listApiKeys();
   const existing = keys.find(k => k.user_id === user.id && isFreeNamed(k));
@@ -498,7 +506,8 @@ function withUserLock(userId, fn) {
 router.post('/key/reset', requireAuth, ipRateLimit({ max: 5, keyFn: req => `u:${req.user.id}` }), asyncRoute(async (req, res) => {
   const result = await withUserLock(req.user.id, async () => {
     const user = await getUserById(req.user.id);
-    const paid = isSubscriptionActive(user) && TIER_RANK[user.subscription_tier];
+    const paidTier = paidTierOf(user);
+    const paid = !!paidTier;
     const keys = await listApiKeys();
     const match = paid ? (k => k.user_id === user.id && isStripeNamed(k)) : (k => k.user_id === user.id && isFreeNamed(k));
     const all = keys.filter(match);
@@ -506,7 +515,7 @@ router.post('/key/reset', requireAuth, ipRateLimit({ max: 5, keyFn: req => `u:${
     if (!paid && !all.length) return { status: 403, body: { error: 'no_active_subscription' } };
     if (!old.length && all.length) return { status: 403, body: { error: 'key_disabled', message: 'API key was disabled by an administrator' } };
     for (const k of old) await setApiKeyDisabled(k.id, true);
-    const tier = paid ? user.subscription_tier : 'free';
+    const tier = paid ? paidTier : 'free';
     const name = paid ? `Stripe ${tier}` : 'Free';
     const key = 'sk_ss_' + crypto.randomBytes(24).toString('hex');
     await createApiKey(key, name, tier, user.id);

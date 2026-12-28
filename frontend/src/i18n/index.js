@@ -7,9 +7,11 @@ import es from './locales/es.json';
 import ja from './locales/ja.json';
 import ko from './locales/ko.json';
 
+const SUPPORTED_LOCALES = ['zh', 'en', 'fr', 'de', 'es', 'ja', 'ko'];
+
 function detectLocale() {
   const saved = localStorage.getItem('locale');
-  if (saved) return saved;
+  if (saved && SUPPORTED_LOCALES.includes(saved)) return saved;
   const lang = navigator.language?.toLowerCase() || 'en';
   if (lang.startsWith('zh')) return 'zh';
   if (lang.startsWith('fr')) return 'fr';
@@ -28,13 +30,15 @@ export const i18n = createI18n({
 });
 
 export const LOCALE_TAGS = { zh: 'zh-CN', en: 'en', fr: 'fr', de: 'de', es: 'es', ja: 'ja', ko: 'ko' };
+// OG 规范要求 language_TERRITORY，切换语言后不能写裸语言码（2026-12-28）
+const OG_LOCALES = { zh: 'zh_CN', en: 'en_US', fr: 'fr_FR', de: 'de_DE', es: 'es_ES', ja: 'ja_JP', ko: 'ko_KR' };
 
 /** 同步 <html lang> 与 og:locale（读屏、翻译工具、分享卡片都按它判断语言） */
 export function applyDocumentLang(lang) {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = LOCALE_TAGS[lang] || 'en';
   const og = document.querySelector('meta[property="og:locale"]');
-  if (og) og.setAttribute('content', (LOCALE_TAGS[lang] || 'en').replace('-', '_'));
+  if (og) og.setAttribute('content', OG_LOCALES[lang] || 'en_US');
 }
 
 export function setLocale(lang) {

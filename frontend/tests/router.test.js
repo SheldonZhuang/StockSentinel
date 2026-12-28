@@ -112,7 +112,32 @@ describe('router auth guard', () => {
     expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
     await router.push('/');
     expect(document.querySelector('meta[name="robots"]')).toBeNull();
-    expect(document.querySelector('meta[name="description"]').getAttribute('content')).toBe('home desc');
+    // 2026-12-28：description 改由每路由本地化 key 提供，不再沿用静态 DOM 文本
+    expect(document.querySelector('meta[name="description"]').getAttribute('content')).toContain('Stock Sentinel');
+  });
+
+  it('each public route sets its own localized description and og/twitter cards (2026-12-28)', async () => {
+    vi.resetModules();
+    document.head.innerHTML = '<meta name="description" content="x"><meta property="og:description" content="x">'
+      + '<meta name="twitter:title" content="x"><meta name="twitter:description" content="x">'
+      + '<link rel="canonical" href="https://stocksentinel.org/">';
+    const router = await buildRouter();
+    await router.push('/pricing');
+    await router.isReady();
+    const desc = document.querySelector('meta[name="description"]').getAttribute('content');
+    expect(desc).toContain('pricing');
+    expect(document.querySelector('meta[property="og:description"]').getAttribute('content')).toBe(desc);
+    expect(document.querySelector('meta[name="twitter:description"]').getAttribute('content')).toBe(desc);
+    expect(document.querySelector('link[rel="canonical"]').getAttribute('href')).toBe('https://stocksentinel.org/pricing');
+  });
+
+  it('404 page canonical points back to the homepage (2026-12-28)', async () => {
+    vi.resetModules();
+    document.head.innerHTML = '<link rel="canonical" href="https://stocksentinel.org/">';
+    const router = await buildRouter();
+    await router.push('/no-such-page');
+    await router.isReady();
+    expect(document.querySelector('link[rel="canonical"]').getAttribute('href')).toBe('https://stocksentinel.org/');
   });
 
   it('switching language updates the document title', async () => {

@@ -463,7 +463,7 @@
     "trackRecord": "Historial de señales — Stock Sentinel",
     "login": "Iniciar sesión — Stock Sentinel",
     "admin": "Administración — Stock Sentinel",
-    "research": "Notas de investigación",
+    "research": "Notas de investigación — Stock Sentinel",
     "notFound": "Página no encontrada — Stock Sentinel",
     "pricing": "Precios — Stock Sentinel"
   },
@@ -473,7 +473,7 @@
   "research": {
     "navLink": "Investigación",
     "title": "Notas de investigación de empresas de la cadena de IA",
-    "subtitle": "Generadas a partir de presentaciones ante la SEC. Cada afirmación cita su fuente; las cifras provienen de XBRL o de tablas analizadas por el programa, y la comparación con la guía la calcula el programa.",
+    "subtitle": "Generadas a partir de presentaciones ante la SEC. Cada afirmación cita su fuente; las cifras provienen de XBRL o de tablas analizadas por el programa, y la comparación con la guía la calcula el programa. La generación automática y las preguntas están en pausa por ahora; las notas existentes siguen siendo consultables.",
     "empty": "Aún no hay notas de investigación.",
     "companies": "Empresas",
     "quarters": "Trimestres fiscales",
@@ -541,13 +541,13 @@
     "proName": "Pro",
     "proMonthly": "$9/mes",
     "proYearly": "$79/año",
-    "proFeatures": "Lista de seguimiento ilimitada\nHistorial API completo de 365 días\n10.000 solicitudes/día\n50 consultas de investigación/día",
+    "proFeatures": "Lista de seguimiento ilimitada\nHistorial API completo de 365 días\n10.000 solicitudes/día\n50 consultas de investigación/día (en pausa)",
     "builderName": "Builder",
     "builderPrice": "$29/mes",
-    "builderFeatures": "Historial API completo de 365 días\n50.000 solicitudes/día\nRadar de riesgo intradía (modo sombra)\nWebhooks (planificado)\n200 preguntas de investigación/día",
+    "builderFeatures": "Historial API completo de 365 días\n50.000 solicitudes/día\nRadar de riesgo intradía (modo sombra)\nWebhooks (planificado)\n200 preguntas de investigación/día (en pausa)",
     "entName": "Enterprise",
     "entPrice": "$999/año",
-    "entFeatures": "100.000 solicitudes/día\nLicencia de redistribución de datos (a convenir)\nSLA y soporte prioritario\n500 consultas de investigación/día",
+    "entFeatures": "100.000 solicitudes/día\nLicencia de redistribución de datos (a convenir)\nSLA y soporte prioritario\n500 consultas de investigación/día (en pausa)",
     "rapidName": "RapidAPI",
     "rapidPrice": "$19,99/mes",
     "rapidFeatures": "20.000 solicitudes/día\nFacturado a través de RapidAPI",
@@ -585,5 +585,11 @@
     "renewResumed": "Renovación automática reanudada.",
     "paymentFailed": "No se pudo procesar el pago. Actualiza tu método de pago e inténtalo de nuevo.",
     "pastDue": "Tu suscripción tiene una factura pendiente. Actualiza primero el método de pago en «Gestionar suscripción»."
+  },
+  "seo": {
+    "home": "Stock Sentinel: señal de ataque/defensa para acciones de EE. UU. basada en cuatro dimensiones de datos (oferta-demanda de IA, monetaria, fiscal y administrativa), actualizada a diario; las decisiones del FOMC y los datos macro mensuales surten efecto el mismo día. Track Record público archivado a diario con registro de correcciones, backtest completo, API REST abierta, servidor MCP y Claude Skill. Solo referencia de investigación, no asesoramiento de inversión.",
+    "trackRecord": "Archivo público de señales de Stock Sentinel: cada nivel de ataque/defensa y sus datos de cuatro dimensiones, archivados íntegramente con un registro de correcciones verificable por cualquiera. Solo referencia de investigación, no asesoramiento de inversión.",
+    "research": "Notas de investigación de Stock Sentinel: generadas a partir de presentaciones ante la SEC, cada afirmación cita su fuente, las cifras provienen de XBRL o de tablas analizadas por el programa.",
+    "pricing": "Precios de Stock Sentinel: planes Free, Pro, Builder, Enterprise y RapidAPI con API REST abierta, servidor MCP y preguntas y respuestas de investigación sobre empresas."
   }
 }

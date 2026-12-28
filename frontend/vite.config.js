@@ -38,8 +38,18 @@ const emitPages = {
     // 404.html 与 /login 不应被收录：加 noindex，避免它们以首页 canonical 进入索引。
     const noindex = html => html.replace('</head>', '    <meta name="robots" content="noindex" />\n  </head>');
     writeFileSync(resolve(outDir, '404.html'), noindex(base));
-    mkdirSync(resolve(outDir, 'login'), { recursive: true });
-    writeFileSync(resolve(outDir, 'login', 'index.html'), noindex(base).replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${SITE}/login$2`));
+    // /login 与 /admin：noindex + 各自的 canonical/og:url（此前 /admin 只有响应头，HTML 里 canonical 指首页）
+    for (const [route, title] of [['login', '登录 — 股哨兵'], ['admin', '后台管理 — 股哨兵']]) {
+      const url = `${SITE}/${route}`;
+      const html = noindex(base)
+        .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
+        .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${url}$2`)
+        .replace(/(<meta property="og:url" content=")[^"]*(")/, `$1${url}$2`)
+        .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${esc(title)}$2`)
+        .replace(/(<meta name="twitter:title" content=")[^"]*(")/, `$1${esc(title)}$2`);
+      mkdirSync(resolve(outDir, route), { recursive: true });
+      writeFileSync(resolve(outDir, route, 'index.html'), html);
+    }
     for (const [route, meta] of Object.entries(SEO_PAGES)) {
       const url = `${SITE}/${route}`;
       const html = base

@@ -302,7 +302,7 @@ paths:
                         sources: { type: array, items: { type: object, additionalProperties: true }, description: 'type=data（指标表）或 filing（SEC 原文：链接、字符区间、逐字引文）' }
                   unverified: { type: integer, description: 被丢弃的未通过核对的句子数 }
                   disclaimer: { type: string }
-        "400": { description: "拒答（买卖建议/目标价/股价预测）、参数不合法，或研究 Agent 已关闭（error: research agent is disabled；2026-12-27 起默认关闭，笔记只读不受影响）" }
+        "400": { description: "拒答（买卖建议/目标价/股价预测）、参数不合法，或研究 Agent 已关闭（error=refused，message=research agent is disabled；2026-12-27 起默认关闭，笔记只读不受影响；无 key 先返回 403 api_key_required）" }
         "401": { description: "invalid_api_key（无效或已重置的 key）" }
         "403": { description: 需要 API key }
         "429": { description: 当日 ask 次数用尽 }

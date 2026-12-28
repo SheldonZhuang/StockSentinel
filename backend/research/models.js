@@ -18,7 +18,8 @@ export const isAllowedModel = id => ALLOWED.test(String(id || ''));
 
 /** 模型 id → 调用信息（全部走 OpenRouter） */
 export function providerFor(id) {
-  return { provider: 'openrouter', url: `${OR_BASE}/chat/completions`, key: process.env.OPENROUTER_API_KEY, model: id };
+  // 2026-12-28：白名单允许 openrouter: 前缀（钉住模型用），发给 OpenRouter 前必须剥掉
+  return { provider: 'openrouter', url: `${OR_BASE}/chat/completions`, key: process.env.OPENROUTER_API_KEY, model: String(id || '').replace(/^openrouter:/i, '') };
 }
 
 const orPrice = m => ({ in: Number(m.pricing?.prompt) * 1e6, out: Number(m.pricing?.completion) * 1e6 });

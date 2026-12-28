@@ -159,7 +159,8 @@ export function buildSnapshotPatch(evaluation, macroData) {
     patch.fred_rate = macroData.currentRate;
     patch.fred_rate_prev = macroData.prevRate;
     patch.rate_source = macroData.rateSource ?? 'fred';
-    if (macroData.rateDecisionDate) patch.rate_decision_date = macroData.rateDecisionDate;
+    const effRateDate = macroData.fedDecisionDate ?? macroData.rateDecisionDate;
+    if (effRateDate) patch.rate_decision_date = effRateDate;
   }
   if (evaluation.fiscalInputs) {
     const p = evaluation.fiscalInputs;
@@ -203,7 +204,7 @@ export function detectPublishedIndicators(macroData, policyData, snapshot) {
   if (!snapshot) return [];
   // 每项：快照列名（存参考期的列） + 本次值 + 展示名
   const checks = [
-    ['rate_decision_date', macroData?.rateDecisionDate, 'FOMC 决议日'],
+    ['rate_decision_date', macroData?.fedDecisionDate ?? macroData?.rateDecisionDate, 'FOMC 决议日'],
     ['core_pce_period_date', macroData?.corePcePeriodDate, '核心PCE同比'],
     ['trimmed_pce_1m_period_date', macroData?.trimmedPce1mPeriodDate, '截尾均值PCE(1个月)'],
     ['trimmed_pce_period_date', macroData?.trimmedPcePeriodDate, '截尾均值PCE(6个月)'],

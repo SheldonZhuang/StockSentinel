@@ -223,7 +223,7 @@ export async function runFedDecisionRefresh({
   // 决议日 14:00 的档位变化正是最需要人来复核的场景
   if (monetary !== snapshot.monetary_signal || finalSignal !== prevEffective || macroData.currentRate !== snapshot.fred_rate) {
     await alert(process.env.ADMIN_EMAIL, {
-      stage: `FOMC 决议即时生效（${macroData.rateDecisionDate} ${macroData.fedDecisionAction}）`,
+      stage: `FOMC 决议即时生效（${decisionDate} ${macroData.fedDecisionAction}）`,
       error: `利率 ${snapshot.fred_rate}% → ${macroData.currentRate}%（Fed 官方声明，FRED 序列尚未更新）`
         + `；货币维 ${snapshot.monetary_signal} → ${monetary}；最终档位 ${prevEffective} → ${finalSignal}`
         + `；已生效于 ${today} 快照（${snapshot.date} 的历史行不改写），21:00 完整管道会再核一遍`,

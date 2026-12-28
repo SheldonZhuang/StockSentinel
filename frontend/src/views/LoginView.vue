@@ -5,12 +5,12 @@
 
       <form @submit.prevent="submit" class="login-form">
         <div class="field">
-          <label>{{ $t('auth.email') }}</label>
-          <input v-model="email" type="email" required autocomplete="email" />
+          <label for="login-email">{{ $t('auth.email') }}</label>
+          <input id="login-email" v-model="email" type="email" required autocomplete="email" />
         </div>
         <div class="field">
-          <label>{{ $t('auth.password') }}</label>
-          <input v-model="password" type="password" required :minlength="isRegister ? 8 : undefined"
+          <label for="login-password">{{ $t('auth.password') }}</label>
+          <input id="login-password" v-model="password" type="password" required :minlength="isRegister ? 8 : undefined"
                  :autocomplete="isRegister ? 'new-password' : 'current-password'" />
         </div>
         <div v-if="error" class="error">{{ error }}</div>
@@ -43,6 +43,7 @@ const loading = ref(false);
 const error = ref('');
 
 async function submit() {
+  if (loading.value) return; // Enter 键提交绕过按钮 disabled，防重复提交（2026-12-28）
   error.value = '';
   loading.value = true;
   try {
@@ -98,7 +99,7 @@ async function submit() {
   padding: 10px 12px;
   font-size: var(--fs-lg);
 }
-.field input:focus { outline: none; border-color: var(--border-focus); }
+.field input:focus { outline: 2px solid var(--border-focus); outline-offset: 1px; border-color: var(--border-focus); }
 
 .error { font-size: var(--fs-md); color: var(--red); }
 

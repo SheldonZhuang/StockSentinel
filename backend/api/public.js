@@ -364,7 +364,9 @@ router.post('/research/ask', express.json({ limit: '4kb' }), asyncRoute(async (r
     if (out.refused) { refundAskQuota(req.usageMeta); return res.status(400).json({ error: 'refused', message: out.refused }); }
     res.json(withDisclaimer(out));
   } catch (err) {
-    if (err?.name === 'BudgetExceededError') { refundAskQuota(req.usageMeta); return res.status(503).json({ error: 'budget_exhausted', message: 'ask is paused for this month (budget cap reached)' }); }
+    // 2026-12-28：任何未产生回答的失败都退还额度（此前仅预算耗尽退还，模型超时/输出非 JSON 白扣）
+    refundAskQuota(req.usageMeta);
+    if (err?.name === 'BudgetExceededError') { return res.status(503).json({ error: 'budget_exhausted', message: 'ask is paused for this month (budget cap reached)' }); }
     throw err;
   }
 }));

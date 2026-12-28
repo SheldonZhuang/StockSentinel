@@ -107,7 +107,9 @@ async function resetKey() {
   if (!window.confirm(t('pricing.keyResetConfirm'))) return;
   resetting.value = true;
   keyError.value = false;
-  try { apiKey.value = await api.resetMyApiKey(); } catch { keyError.value = true; } finally { resetting.value = false; }
+  try { apiKey.value = await api.resetMyApiKey(); }
+  catch (e) { keyError.value = e.status === 403 && e.code === 'key_disabled' ? 'keyDisabled' : true; }
+  finally { resetting.value = false; }
 }
 // 客户自助门户：取消订阅（期末生效）、看发票、改付款方式
 async function openPortal() {
@@ -210,6 +212,7 @@ async function waitForActivation() {
         if (keyAppeared || subChanged) { activated = true; break; }
       }
       await new Promise(r => setTimeout(r, 2000));
+      if (!alive) return;
     }
   } finally {
     clearPending();
@@ -286,9 +289,11 @@ async function checkout(plan) {
   } catch { /* 隐私模式下不可用时回退到成功页现读 */ }
   try {
     const res = await api.billingCheckout(plan);
+    const u = new URL(res.url);
+    if (u.protocol !== 'https:' || !/(^|\.)stripe\.com$/.test(u.hostname)) throw new Error('unexpected checkout host');
     window.location.href = res.url;
   } catch (e) {
-    sessionStorage.removeItem(PENDING_KEY);
+    clearPending();
     console.error(e);
     banner.value = e.status === 409 ? 'already' : 'error';
   } finally {

@@ -463,7 +463,7 @@
     "trackRecord": "Historique des signaux — Stock Sentinel",
     "login": "Connexion — Stock Sentinel",
     "admin": "Administration — Stock Sentinel",
-    "research": "Notes de recherche",
+    "research": "Notes de recherche — Stock Sentinel",
     "notFound": "Page introuvable — Stock Sentinel",
     "pricing": "Tarifs — Stock Sentinel"
   },
@@ -473,7 +473,7 @@
   "research": {
     "navLink": "Recherche",
     "title": "Notes de recherche sur les sociétés de la chaîne IA",
-    "subtitle": "Générées à partir des dépôts SEC. Chaque affirmation cite sa source ; les chiffres viennent du XBRL ou de tableaux analysés par le programme, et la comparaison aux prévisions est calculée par le programme.",
+    "subtitle": "Générées à partir des dépôts SEC. Chaque affirmation cite sa source ; les chiffres viennent du XBRL ou de tableaux analysés par le programme, et la comparaison aux prévisions est calculée par le programme. La génération automatique et les questions-réponses sont actuellement en pause ; les notes existantes restent consultables.",
     "empty": "Aucune note de recherche pour l'instant.",
     "companies": "Sociétés",
     "quarters": "Trimestres fiscaux",
@@ -541,13 +541,13 @@
     "proName": "Pro",
     "proMonthly": "$9/mois",
     "proYearly": "$79/an",
-    "proFeatures": "Liste de suivi illimitée\nHistorique API complet sur 365 jours\n10 000 requêtes/jour\n50 questions recherche/jour",
+    "proFeatures": "Liste de suivi illimitée\nHistorique API complet sur 365 jours\n10 000 requêtes/jour\n50 questions recherche/jour (en pause)",
     "builderName": "Builder",
     "builderPrice": "$29/mois",
-    "builderFeatures": "Historique API complet sur 365 jours\n50 000 requêtes/jour\nRadar de risque intraday (mode ombre)\nWebhooks (prévu)\n200 questions recherche/jour",
+    "builderFeatures": "Historique API complet sur 365 jours\n50 000 requêtes/jour\nRadar de risque intraday (mode ombre)\nWebhooks (prévu)\n200 questions recherche/jour (en pause)",
     "entName": "Enterprise",
     "entPrice": "$999/an",
-    "entFeatures": "100 000 requêtes/jour\nLicence de redistribution des données (sur devis)\nSLA et support prioritaire\n500 questions recherche/jour",
+    "entFeatures": "100 000 requêtes/jour\nLicence de redistribution des données (sur devis)\nSLA et support prioritaire\n500 questions recherche/jour (en pause)",
     "rapidName": "RapidAPI",
     "rapidPrice": "$19,99/mois",
     "rapidFeatures": "20 000 requêtes/jour\nFacturé via RapidAPI",
@@ -585,5 +585,11 @@
     "renewResumed": "Renouvellement automatique rétabli.",
     "paymentFailed": "Paiement refusé. Veuillez mettre à jour votre moyen de paiement et réessayer.",
     "pastDue": "Votre abonnement a une facture impayée. Mettez d'abord à jour votre moyen de paiement dans « Gérer l'abonnement »."
+  },
+  "seo": {
+    "home": "Stock Sentinel : signal attaque/défense pour les actions américaines, piloté par quatre dimensions de données (offre-demande IA / monétaire / budgétaire / administrative), mis à jour chaque jour ; décisions du FOMC et publications macro mensuelles prises en compte le jour même. Track Record public archivé au quotidien avec journal des corrections, backtest complet, API REST ouverte, serveur MCP et Claude Skill. À but de recherche uniquement, pas un conseil en investissement.",
+    "trackRecord": "Archive publique des signaux Stock Sentinel : chaque palier attaque/défense et ses données à quatre dimensions, archivés intégralement avec un journal des corrections vérifiable par tous. À but de recherche uniquement, pas un conseil en investissement.",
+    "research": "Notes de recherche Stock Sentinel : générées à partir des dépôts SEC, chaque affirmation cite sa source, les chiffres proviennent du XBRL ou de tableaux analysés par le programme.",
+    "pricing": "Tarifs Stock Sentinel : offres Free, Pro, Builder, Enterprise et RapidAPI, avec API REST ouverte, serveur MCP et questions-réponses de recherche sur les entreprises."
   }
 }

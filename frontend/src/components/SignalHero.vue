@@ -334,6 +334,9 @@ const snapshotStaleAlert = computed(() => {
   0%, 100% { box-shadow: 0 0 24px var(--glow-red); }
   50% { box-shadow: 0 0 48px var(--glow-red); }
 }
+@media (prefers-reduced-motion: reduce) {
+  .hero-badge.defense.active { animation: none; }
+}
 
 .hero-date { font-size: var(--fs-sm); color: var(--text-4); }
 

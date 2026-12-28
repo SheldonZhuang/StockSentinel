@@ -1,5 +1,5 @@
 <template>
-  <div id="app">
+  <div class="app-root">
     <!-- 导航栏 -->
     <nav class="navbar">
       <router-link to="/" class="nav-brand">
@@ -67,7 +67,7 @@ import { setLocale } from './i18n/index.js';
 import { api } from './api/client.js';
 import { ref, onMounted } from 'vue';
 
-const { locale } = useI18n();
+const { locale, t } = useI18n();
 const router = useRouter();
 const auth = useAuthStore();
 
@@ -100,6 +100,8 @@ async function toggleAlerts() {
     auth.user.value = { ...auth.user.value, emailAlerts: next };
   } catch (e) {
     console.error('Failed to toggle alerts', e);
+    // 2026-12-28：失败要提示并保持原状态（原本静默，用户以为已切换）
+    if (typeof window !== 'undefined' && window.alert) window.alert(t('error.fetchFailed'));
   }
 }
 

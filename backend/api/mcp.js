@@ -133,8 +133,9 @@ function buildServer(usageMeta = {}) {
         if (out.refused) refundAskQuota(usageMeta);
         return asText(out.refused ? { error: 'refused', message: out.refused } : out);
       } catch (err) {
+        // 2026-12-28：任何未产生回答的失败都退还额度（与 /v1/research/ask 一致）
+        refundAskQuota(usageMeta);
         if (err?.name === 'BudgetExceededError') {
-          refundAskQuota(usageMeta);
           return asText({ error: 'budget_exhausted', message: 'ask is paused for this month (budget cap reached)' });
         }
         throw err;

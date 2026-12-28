@@ -98,6 +98,22 @@ if (!process.env.JWT_SECRET) {
 // 客户端自带的 X-Forwarded-For 头当真实 IP，全部 IP 限流可被旋转伪造头绕过
 app.set('trust proxy', (process.env.INSTANCE_ROLE || 'primary') === 'replica' ? false : 2);
 
+// 2026-12-28：安全响应头 + 去掉 x-powered-by（API 此前裸奔，仅 CORS/限流头）
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Strict-Transport-Security', 'max-age=63072000');
+  next();
+});
+
+// 2026-12-28：轻量健康检查（不经过 /api 的限流/埋点、不消耗 /v1 免 key 日额度），
+// 供 UptimeRobot 等 5 分钟探活使用；返回最新快照日期便于一眼看出数据是否停更
+app.get('/health', asyncRoute(async (req, res) => {
+  const snap = await getLatestSnapshot().catch(() => null);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ status: 'ok', latestSnapshot: snap?.date || null, time: new Date().toISOString() });
+}));
+
 const allowedOrigins = [
   'http://localhost:5173',
   // 2026-12-26 晚起主域名为 stocksentinel.org（www 一并放行）；旧子域与旧 Vercel 域名保留，
@@ -620,7 +636,8 @@ async function runDailyUpdateInner() {
     fredTrimmedPce12mPrev: macroData.prevTrimmedPce12m,
     trimmedPce12mPeriodDate: macroData.trimmedPce12mPeriodDate,
     trimmedPce12mReleaseDate: macroData.trimmedPce12mReleaseDate,
-    rateDecisionDate: macroData.rateDecisionDate,
+    // 2026-12-28：临时/改期会议以 Fed 声明自带日期为准，与 fed-refresh 即时刷新同一口径
+    rateDecisionDate: macroData.fedDecisionDate ?? macroData.rateDecisionDate,
     balanceSheetPeriodDate: macroData.balanceSheetPeriodDate,
     balanceSheetReleaseDate: macroData.balanceSheetReleaseDate,
     balanceSheetStatus: macroData.balanceSheetStatus,
