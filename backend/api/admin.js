@@ -29,7 +29,7 @@ import { invalidateKeyCache } from './public.js';
 import { flushCallLogs } from '../utils/usage-log.js';
 import { getCapeState } from '../utils/cape.js';
 import { getIngestStatus, runIngest, isIngestRunning } from '../research/ingest.js';
-import { runResearchPipeline, isResearchPipelineRunning } from '../research/pipeline.js';
+import { runResearchPipeline, isResearchPipelineRunning, researchEnabled } from '../research/pipeline.js';
 
 const router = express.Router();
 const VALID_SIGNALS = ['loose', 'neutral', 'tight'];
@@ -366,7 +366,9 @@ router.get('/research/status', requireAdmin, asyncRoute(async (req, res) => {
 }));
 
 // POST /api/admin/research/ingest — 手动触发增量采集（后台跑，立即返回；同进程互斥）
+// 2026-12-28：研究 Agent 关闭（RESEARCH_ENABLED≠1）时默认拒绝，需显式 {force:true} 才覆盖（避免误触发产生模型费用）
 router.post('/research/ingest', requireAdmin, asyncRoute(async (req, res) => {
+  if (!researchEnabled() && req.body?.force !== true) return res.status(409).json({ error: 'research_disabled', message: 'Research agent is disabled (RESEARCH_ENABLED≠1); pass {force:true} to override' });
   if (isIngestRunning()) return res.status(409).json({ error: 'already running' });
   const tickers = Array.isArray(req.body?.tickers) ? req.body.tickers.filter(t => typeof t === 'string').slice(0, 20) : undefined;
   runIngest({ tickers, trigger: 'manual' }).catch(err => console.error('[research] manual ingest failed:', err.message));
@@ -374,7 +376,9 @@ router.post('/research/ingest', requireAdmin, asyncRoute(async (req, res) => {
 }));
 
 // POST /api/admin/research/run — 手动跑一轮完整管线（采集 → Wiki → 到期笔记），后台执行；受同一预算上限约束
+// 2026-12-28：研究 Agent 关闭时默认拒绝；显式 {force:true} 才允许手动覆盖（仍受预算上限约束）
 router.post('/research/run', requireAdmin, asyncRoute(async (req, res) => {
+  if (!researchEnabled() && req.body?.force !== true) return res.status(409).json({ error: 'research_disabled', message: 'Research agent is disabled (RESEARCH_ENABLED≠1); pass {force:true} to override' });
   if (isResearchPipelineRunning()) return res.status(409).json({ error: 'already running' });
   runResearchPipeline({ trigger: 'manual' }).catch(err => console.error('[research] manual pipeline failed:', err.message));
   res.status(202).json({ started: true });

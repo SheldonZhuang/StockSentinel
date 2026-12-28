@@ -491,13 +491,25 @@ export async function processCapexGuidance() {
       if (prevRec?.auto_event_created === 1 && record.direction !== 'cut') {
         const active = await getActiveAdminSignal('capex_guidance');
         if (active && (active.note || '').includes(f.symbol)) {
-          await setAdminSignal('capex_guidance', 'auto', null,
-            `120号复检纠偏自动撤销：${f.symbol} ${f.filingDate} 首晚web源误判cut，复检方向=${record.direction}`, 'auto-recheck');
-          console.warn(`[guidance] ⚠️ AUTO N3 REVOKED: ${f.symbol} ${f.filingDate} 复检方向=${record.direction}，已撤销首晚误报的 capex_guidance override，请人工复核`);
-          sendOpsAlert(process.env.ADMIN_EMAIL, {
-            stage: `N3 复检纠偏：${f.symbol} 首晚 web 源误判下修已自动撤销`,
-            error: `复检方向=${record.direction}；如确有下修请在管理面板人工重新录入 N3`,
-          }).catch(() => {});
+          // 2026-12-28：同日多家下修时 createN3Event 只录第一条 override，其余家复检前靠这条兜底。
+          // 撤销前检查附近 3 天内是否还有别家 direction=cut 的档案行——有则保留 override 并改写备注，
+          // 否则会把另一家仍有效的下修一起撤掉。
+          const nearbyCut = (await getRecentGuidance(50).catch(() => [])).filter(r =>
+            r.accession !== f.accession && r.symbol !== f.symbol && r.direction === 'cut' && r.filing_date
+            && Math.abs(Date.parse(r.filing_date) - Date.parse(f.filingDate)) <= 3 * 86400000);
+          if (nearbyCut.length) {
+            const note = `[自动检测] ${nearbyCut.map(r => `${r.symbol} ${r.filing_date}`).join('、')} capex指引下修（同期另一家复检后仍为下修，保留 N3；${f.symbol} 已复检纠偏）`;
+            await setAdminSignal('capex_guidance', 'tight', active.expires_at, note, 'auto-detector');
+            console.warn(`[guidance] AUTO N3 KEPT: ${f.symbol} 复检纠偏，但同期 ${nearbyCut.map(r => r.symbol).join(',')} 仍为 cut，保留 capex_guidance override`);
+          } else {
+            await setAdminSignal('capex_guidance', 'auto', null,
+              `120号复检纠偏自动撤销：${f.symbol} ${f.filingDate} 首晚web源误判cut，复检方向=${record.direction}`, 'auto-recheck');
+            console.warn(`[guidance] ⚠️ AUTO N3 REVOKED: ${f.symbol} ${f.filingDate} 复检方向=${record.direction}，已撤销首晚误报的 capex_guidance override，请人工复核`);
+            sendOpsAlert(process.env.ADMIN_EMAIL, {
+              stage: `N3 复检纠偏：${f.symbol} 首晚 web 源误判下修已自动撤销`,
+              error: `复检方向=${record.direction}；如确有下修请在管理面板人工重新录入 N3`,
+            }).catch(() => {});
+          }
         }
       }
     } catch (err) {

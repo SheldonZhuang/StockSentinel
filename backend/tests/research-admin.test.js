@@ -41,12 +41,21 @@ describe('/api/admin/research', () => {
     await request(app).post('/api/admin/research/ingest').set('Authorization', `Bearer ${tokenFor(alice)}`).expect(403);
   });
 
+  it('研究 Agent 关闭时（RESEARCH_ENABLED≠1）手动触发返回 409 research_disabled，带 force 才放行（2026-12-28）', async () => {
+    const auth = { Authorization: `Bearer ${tokenFor(admin)}` };
+    delete process.env.RESEARCH_ENABLED;
+    const denied = await request(app).post('/api/admin/research/run').set(auth).send({}).expect(409);
+    expect(denied.body.error).toBe('research_disabled');
+    const deniedIngest = await request(app).post('/api/admin/research/ingest').set(auth).send({ tickers: ['MSFT'] }).expect(409);
+    expect(deniedIngest.body.error).toBe('research_disabled');
+  });
+
   it('管理员：空库返回结构；手动触发 202，跑完后状态里有本次运行与失败记录', async () => {
     const auth = { Authorization: `Bearer ${tokenFor(admin)}` };
     const empty = await request(app).get('/api/admin/research/status').set(auth).expect(200);
     expect(empty.body).toMatchObject({ running: false, lastRun: null, coverage: [], issues: [] });
 
-    await request(app).post('/api/admin/research/ingest').set(auth).send({ tickers: ['MSFT'] }).expect(202);
+    await request(app).post('/api/admin/research/ingest').set(auth).send({ tickers: ['MSFT'], force: true }).expect(202);
     await vi.waitFor(() => expect(ingest.isIngestRunning()).toBe(false));
     const st = await request(app).get('/api/admin/research/status').set(auth).expect(200);
     expect(st.body.lastRun).toMatchObject({ trigger: 'manual' });

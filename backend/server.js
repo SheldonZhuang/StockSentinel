@@ -106,6 +106,18 @@ app.use((req, res, next) => {
   next();
 });
 
+// 2026-12-28：旧 API 主机名（旧自定义子域、Railway 默认域名）308 到 api.stocksentinel.org，
+// 统一对外入口；railway.app 的 /health 例外（Railway 健康检查可能打默认域名，需直接 200）
+app.use((req, res, next) => {
+  const host = String(req.headers.host || '').toLowerCase().split(':')[0];
+  const isOldCustom = host === 'api.stocksentinel.sheldontek.com';
+  const isRailwayDefault = host.endsWith('.up.railway.app');
+  if ((isOldCustom || isRailwayDefault) && !(isRailwayDefault && req.path === '/health')) {
+    return res.redirect(308, `https://api.stocksentinel.org${req.originalUrl}`);
+  }
+  next();
+});
+
 // 2026-12-28：轻量健康检查（不经过 /api 的限流/埋点、不消耗 /v1 免 key 日额度），
 // 供 UptimeRobot 等 5 分钟探活使用；返回最新快照日期便于一眼看出数据是否停更
 app.get('/health', asyncRoute(async (req, res) => {
