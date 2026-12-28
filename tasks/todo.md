@@ -7,7 +7,10 @@ GSC 两个资源（域名 stocksentinel.org、网址前缀 https://stocksentinel
 - [x] `frontend/vite.config.js`：构建输出带 noindex 的 `login/index.html`（canonical=/login）与 `404.html`
 - [x] `frontend/src/router.js`：`/login`、`/admin` 路由 meta 标 noindex；测试新增 1 条，前端 58/58 通过、构建通过
 - [x] 推送 95c781b 部署后线上核对：/index.html 308→/、/pricing/index.html 308→/pricing、/login 200 + X-Robots-Tag: noindex + meta noindex、/admin 头 noindex；/track-record /pricing /research 仍 200 且 canonical 正确
-- [ ] 待用户操作（GSC）：在 GSC「网页索引编制」报告对两类问题点「验证修复」；必要时对首页和三个子页「请求编入索引」。尾斜杠 308、http/www/旧子域 301 属正常跳转，无需处理
+- [x] GSC 实查（2026-12-28，Playwright 登录状态）：两个资源各 1 个受影响 URL，都是首页 `https://stocksentinel.org/`（12-26 抓取）。**真因**：网址检查显示 Google 选择的规范网址是旧 Vercel 默认域名 `https://stock-sentinel-eight.vercel.app/`（现已 301 到 stocksentinel.org，实测 / 与 /pricing 均 301，Google 数据滞后）
+- [x] GSC 操作：域名资源 + 网址前缀资源均点「验证修正情况」→ 验证已开始（开始日期 2026/12/28）；首页显示「已请求编入索引」；/track-record、/pricing、/research 逐个「请求编入索引」成功（均提示已加入优先抓取队列）
+- [x] 重定向那类：域名资源下仅 `http://stocksentinel.org/` 一条（http→https），正常跳转，无需处理；网址前缀资源无此类
+- [ ] 待观察（1-2 周）：GSC 验证结果；若首页仍选旧 Vercel 域为规范页，再查 `stock-sentinel-eight.vercel.app` 的 301 是否在 12-27 之后才生效
 
 # 128b号（2026-12-27）用户拍板：单季侦察兵资格白名单 + 多数已申报共同季
 
