@@ -52,7 +52,7 @@ ETF_POOL = ('US.SOXL',)                                    # 假跌破抄底允�
 SECTOR_ETF = {'半导体': 'US.SOXX'}                         # 板块名 → 板块 ETF；没有对应板块 ETF 的用 QQQ
 INVERSE_ETF = {'US.SNDK': 'US.SNDQ',                      # 标的 → 反向 ETF（12：用反向 ETF 表达做空）
                'US.SOXL': 'US.SOXS', 'US.SOXX': 'US.SOXS',
-               'US.QQQ': 'US.SQQQ'}                       # TQQQ 是假设 19–23 的底层标的，H24 不碰；反向表达用 SQQQ
+               'US.QQQ': 'US.SQQQ', 'US.TQQQ': 'US.SQQQ'} # TQQQ 本身不交易（H20/21/22 按券商 TQQQ 持股对账，会干扰）；反向表达用 SQQQ
 
 
 # ---------------------------------------------------------------- 纯计算（有单元测试）
