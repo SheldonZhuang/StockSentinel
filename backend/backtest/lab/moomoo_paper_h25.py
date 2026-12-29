@@ -37,7 +37,7 @@ def decide(prev, tier, month_end, shares, cash, px, w):
 
 def new_state(today):
     return {'created': today, 'invested': mp.INIT_USD, 'cash': mp.INIT_USD, 'shares': 0, 'prev_tier': None, 'last_run': None,
-            'last_month_funded': None, 'inflight': None, 'contributions': [{'d': today, 'usd': mp.INIT_USD}], 'fees': 0.0}
+            'last_month_funded': today[:7], 'inflight': None, 'contributions': [{'d': today, 'usd': mp.INIT_USD}], 'fees': 0.0}
 
 
 def load():

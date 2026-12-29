@@ -32,9 +32,15 @@ def test_sell_all_on_defense():
 
 
 def test_month_end_neutral_deploys_reduce_only_saves():
-    s = h25.new_state('d'); s['prev_tier'] = 'reduce'
+    s = h25.new_state('2026-11-30'); s['prev_tier'] = 'reduce'
     go(s, 'reduce', me=True); assert s['shares'] == 0 and s['invested'] > 51000
     inv = s['invested']; go(s, 'neutral', me=True); assert s['shares'] > 0 and s['invested'] == inv  # 同月不重复入金
+
+
+def test_creation_month_not_funded_again():
+    s = h25.new_state('2026-12-27')
+    go(s, 'reduce', me=True, day='2026-12-31'); assert s['invested'] == 51000  # 创建当月月末不再入金（对齐 H24/H26）
+    go(s, 'reduce', me=True, day='2027-01-29'); assert s['invested'] == pytest.approx(51000 + 3000 / 7.8)
 
 
 @pytest.mark.parametrize('prev,tier,me', [('defense', 'reduce', False), ('neutral', 'neutral', True)])
