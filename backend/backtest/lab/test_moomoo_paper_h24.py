@@ -371,3 +371,23 @@ def test_margin_exposure_cap():
     assert q and q * 100.6 <= 0.25 * 51000 + 1e-6                # 250% 上限只剩 25% 敞口
     e.margin = False
     assert e._size(C, 0.0025, 100.6, 97.99, 5e9) == 0            # 不用杠杆时上限 100%，已超 → 不开
+
+
+def test_short_via_inverse_etf(monkeypatch):
+    monkeypatch.setitem(h.INVERSE_ETF, C, 'US.SNDQ')
+    b, s, e, clock, _ = engine()
+    e.cands = {}
+    e.env = {'QQQ': 'bear'}
+    e.shorts = {C: {'adr': 0.06, 'e9': 101, 'e21': 103, 'ind': 'X', 'sector': 'US.QQQ', 'first': True,
+                    'prev_high': 105, 'prev_close': 100, 'r20': -0.2}}
+    b.high = 100.5; b.px = 99.5; e.tick(CLOSE)
+    b.px = 98.4; b.low = 98.4; e.tick(CLOSE)
+    assert C not in s['positions']
+    p = s['positions']['US.SNDQ']
+    assert p['via'] == 'inverse_etf' and p['underlying'] == C and p['side'] == 'long' and p['kind'] == '反弹做空'
+    assert p['stop'] == round(98.4 * (1 - (100.51 - 98.4) / 98.4), 2)
+    assert s['attempts'][C] == 1 and s['new_short_today']['n'] == 1 and e._long_count() == 0
+    clock['t'] = datetime(2026, 12, 28, 15, 51, tzinfo=h.ET)
+    p['und_above9'] = True
+    e.tick(CLOSE)
+    assert not s['positions'] and s['trades'][0]['reason'] == '标的收盘站上 EMA9'

@@ -8,6 +8,7 @@
 - 做空 `ENABLE_SHORTS=true`。moomoo 模拟盘只接受普通 SELL/BUY：空仓提交 SELL 自动转为卖空，空头持仓提交 BUY 自动买回平仓（2026-12-29 实测，`SELL_SHORT` 会被拒）。
 - 融资 `ALLOW_MARGIN=true`：QQQ 多头且账户净值高于已投入本金时，多头总敞口上限 250%；其余时间 100%。
 - 杠杆 ETF / 反向 ETF `ALLOW_LEVERAGED_ETF=true`：假跌破抄底可用 SOXL；暴涨后做空观察池含 SLV、GLD、SOXL、USO。
+- 做空的两种表达（12）：默认融券卖空（空仓 SELL 自动转卖空、空单 BUY 自动买回）；映射表里有对应反向 ETF 的标的改买反向 ETF（当前：SNDK→SNDQ、SOXL/SOXX→SOXS、QQQ→SQQQ；TQQQ 是假设 19–23 的底层标的，H24 不碰）。反向 ETF 止损价 = ETF 买价 ×（1 − 标的止损幅度），出场沿用对应做空规则；信号与成交记录写明 `via`（融券 / inverse_etf）。
 
 ## 1. 账户与仓位
 - 独立子账本 H24，本金 $51,000，每月加 3000 港元（约 $384.62）。

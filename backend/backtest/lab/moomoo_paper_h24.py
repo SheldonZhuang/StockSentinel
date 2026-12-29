@@ -50,6 +50,9 @@ QUERY_GAP = 4          # 查订单间隔秒数：moomoo 限每 30 秒 10 次，�
 SPIKE_ETFS = ('US.SLV', 'US.GLD', 'US.SOXL', 'US.USO')     # 不在股票筛选器里的高波动 ETF 池（暴涨后做空观察）
 ETF_POOL = ('US.SOXL',)                                    # 假跌破抄底允许的杠杆 ETF（案例是 SOXL）
 SECTOR_ETF = {'半导体': 'US.SOXX'}                         # 板块名 → 板块 ETF；没有对应板块 ETF 的用 QQQ
+INVERSE_ETF = {'US.SNDK': 'US.SNDQ',                      # 标的 → 反向 ETF（12：用反向 ETF 表达做空）
+               'US.SOXL': 'US.SOXS', 'US.SOXX': 'US.SOXS',
+               'US.QQQ': 'US.SQQQ'}                       # TQQQ 是假设 19–23 的底层标的，H24 不碰；反向表达用 SQQQ
 
 
 # ---------------------------------------------------------------- 纯计算（有单元测试）
@@ -682,6 +685,13 @@ class Engine:
         held = k[k['time_key'].str[:10] >= p['date']]
         if (held['close'] > held['e9']).any():
             p['above9'] = True
+        if p.get('via') == 'inverse_etf':                      # 空头出场看标的本身是否站上 EMA9
+            try:
+                ku = self.b.daily(p['underlying'])
+                p['und_above9'] = bool(ku['close'].iloc[-1] > ku['e9'].iloc[-1])
+            except RuntimeError:
+                pass
+            return
         if p.get('side', 'long') != 'long':
             return
         # 在 EMA9 下方买的回调，买入时 EMA9 就高于买入价；要等站上 EMA9 且收盘有盈利才移，否则次日必被卖出
@@ -772,9 +782,10 @@ class Engine:
                                 'side': side, 'date': s['day'], 'kind': why['kind'], 'ind': why['ind'], 'last': avg, 'pnl': -fee,
                                 'above9': False, 'r3': False, 'ext': False, 'vol': False, 'fast': False, 'sector_exit': False,
                                 'e9': None, 'e21': None, 'v20': None, 'vmax': None, 'adr': why.get('adr'), 'days': 0,
-                                'sector': why.get('sector'), 'qqq_entry': self.qqq_close, 't0': self.now().isoformat(timespec='seconds')}
-        s['attempts'][code] = s['attempts'].get(code, 0) + 1
-        key = 'new_short_today' if side == 'short' else 'new_today'
+                                'sector': why.get('sector'), 'via': why.get('via'), 'underlying': why.get('underlying'), 'und_above9': False,
+                                'qqq_entry': self.qqq_close, 't0': self.now().isoformat(timespec='seconds')}
+        s['attempts'][why.get('signal_code', code)] = s['attempts'].get(why.get('signal_code', code), 0) + 1
+        key = 'new_short_today' if side == 'short' or why.get('count_short') else 'new_today'
         prev = s.get(key, {})
         s[key] = {'d': s['day'], 'n': (prev.get('n', 0) if prev.get('d') == s['day'] else 0) + 1}
         self.px[code] = avg
@@ -862,6 +873,26 @@ class Engine:
         log(f"{'平空' if short else '卖出'} {code} {n} 股 @ {avg}（{reason}）")
         self.notify(f"假设24 {'平空' if short else '卖出'} {code[3:]}：{reason}", [f'{n} 股 @ ${avg:.2f}，开仓价 ${entry:.2f}'] + self.summary())
 
+    def manage_inverse(self, c, p, px, close):
+        """反向 ETF 表达的空头：仓位是 ETF 多头，出场按对应的做空规则"""
+        late = self.now() >= close - timedelta(minutes=10)
+        part = max(1, math.floor(p['init_qty'] * 0.15))
+        risk = p['entry'] - p['init_stop']
+        if px <= p['stop']:
+            return self.sell(c, p['qty'], '止损' if p['stop'] < p['entry'] else '保本止损')
+        if p['kind'] in ('暴涨后做空', '第二次做空'):
+            if not p['fast'] and (px >= p['entry'] * 1.05 or px >= p['entry'] + 3 * risk):
+                self.sell(c, part, '快速下跌减仓', 'fast')
+            if c in self.s['positions'] and p['days'] >= 3:
+                return self.sell(c, p['qty'], '持有 3 日到期')
+        if c in self.s['positions'] and not p['r3'] and px >= p['entry'] + 3 * risk:
+            self.sell(c, part, '3R 减仓', 'r3')
+        if c in self.s['positions'] and late:
+            if not p['sector_exit'] and self.sector_break(p):
+                self.sell(c, max(1, math.floor(p['qty'] * 0.5)), '板块跌破 EMA9 减半', 'sector_exit')
+            if c in self.s['positions'] and p.get('und_above9'):
+                self.sell(c, p['qty'], '标的收盘站上 EMA9')
+
     def sector_break(self, p):
         st = self.s.get('sectors', {}).get(p.get('sector')) or {}
         return st.get('above_e9') is False
@@ -871,6 +902,8 @@ class Engine:
         self.px[c] = p['last'] = px
         late = self.now() >= close - timedelta(minutes=10)
         part = max(1, math.floor(p['init_qty'] * 0.15))
+        if p.get('via') == 'inverse_etf':
+            return self.manage_inverse(c, p, px, close)
         if p.get('side') == 'short':
             risk = p['init_stop'] - p['entry']
             if px >= p['stop']:
@@ -1050,8 +1083,40 @@ class Engine:
         low = float(done['low'].iloc[-1])
         return round(low - 0.01, 2), str(done['time_key'].iloc[-1])
 
+    def _open_inverse(self, c, etf, kind, cd, stock_px, stock_stop, risk, info, sector):
+        """用反向 ETF 表达空头：买 ETF，止损幅度按标的换算，止损价按 ETF 自身价格"""
+        s = self.s
+        d = (stock_stop - stock_px) / stock_px
+        x = (self.b.snapshot([etf]) or {}).get(etf)
+        ask = float((x or {}).get('ask_price') or 0)
+        why = (self.block or ('停手中' if s['halt_today'] else None) or ('持仓已满 4 只' if len(s['positions']) >= MAX_POS else None)
+               or ('当天已交易 2 次' if s['attempts'].get(c, 0) >= 2 else None)
+               or ('当天做空已满 2 笔' if self._short_count() >= 2 else None)
+               or ('反向ETF无报价' if ask <= 0 else None))
+        if why:
+            return self.reject(c, kind, why, **info)
+        stop = round(ask * (1 - d), 2)
+        info = {**info, 'etf': etf, 'etf_entry': ask}
+        qty = self._size(etf, risk, ask, stop, None, side='long')
+        if qty < 1:
+            return self.reject(c, kind, '股数不足 1 股或敞口/总风险已满', stop=stop, **info)
+        limit = round(ask * (1 + CHASE), 2)
+        why = {'kind': kind, 'stop': stop, 'ind': cd['ind'], 'adr': None, 'side': 'long', 'via': 'inverse_etf', 'underlying': c,
+               'sector': sector, 'count_short': True, 'signal_code': c}
+        n, avg, fee = self.trade(etf, TrdSide.BUY, qty, limit, why, 20)
+        append(SIGNALS_F, {'code': c, 'kind': kind, 'result': '成交' if n else '未成交', 'stop': stop, 'risk': risk, 'qty': qty,
+                           'filled': n, 'avg': avg, 'side': 'long', 'via': 'inverse_etf', 'etf': etf,
+                           'env': self.env.get('QQQ'), 'sector': sector, **info})
+        if n:
+            self.book_open(etf, n, avg, fee, why)
+            log(f'买入反向ETF {etf} {n} 股 @ {avg}（{kind}，标的 {c}，止损 {stop}）')
+            self.notify(f'假设24 买入反向ETF {etf[3:]}：{kind}', [f'{n} 股 @ ${avg:.2f}，止损 ${stop:.2f}，标的 {c[3:]}'] + self.summary())
+
     def _open_short(self, c, x, kind, cd, stop, risk, info, sector=None):
         s = self.s
+        etf = INVERSE_ETF.get(c) if ALLOW_LEVERAGED_ETF else None
+        if etf:
+            return self._open_inverse(c, etf, kind, cd, float(x['bid_price'] or x['last_price']), stop, risk, info, sector)
         bid = float(x['bid_price'] or 0)
         trig = info['trigger']
         limit = round(trig * (1 - CHASE), 2)
