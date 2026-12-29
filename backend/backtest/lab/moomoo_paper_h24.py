@@ -33,13 +33,23 @@ SIGNALS_F = os.path.join(OUT, 'h24_signals.jsonl')
 
 INIT_USD, MONTHLY_USD = mp.INIT_USD, mp.MONTHLY_USD
 WATCH_DAYS, WATCH_ADD, WATCH_MAX = 15, 10, 100
-RISK_FULL, RISK_LOW = 0.005, 0.0025
+RISK_FULL, RISK_LOW = 0.003, 0.0025      # v2：主档 0.3%，试水/减半 0.25%
 MAX_STOP, MIN_STOP = 0.03, 0.005
-MAX_POS, MAX_ONE, MAX_RISK = 4, 0.20, 0.02
+SPIKE_MIN_STOP = 0.003                   # 12A.2：暴涨后做空止损下限放宽到 0.3%
+MAX_POS, MAX_RISK = 4, 0.02
+MAX_ONE = 0.50                           # 10.5：加杠杆时单只上限 50% 仓位计算资金
+MAX_ONE_NOMARGIN = 0.20
+MAX_LONG_EXP, MAX_LONG_EXP_NOMARGIN = 2.5, 1.0
 SMALL_CAP = 2e9
+ENABLE_SHORTS = True                     # v2 第 0 节：模拟盘学习时打开
+ALLOW_MARGIN = True
+ALLOW_LEVERAGED_ETF = True
 CHASE = 0.003          # 限价最多高出触发价 0.3%
 POLL = 3
 QUERY_GAP = 4          # 查订单间隔秒数：moomoo 限每 30 秒 10 次，与假设 19–23 共用额度
+SPIKE_ETFS = ('US.SLV', 'US.GLD', 'US.SOXL', 'US.USO')     # 不在股票筛选器里的高波动 ETF 池（暴涨后做空观察）
+ETF_POOL = ('US.SOXL',)                                    # 假跌破抄底允许的杠杆 ETF（案例是 SOXL）
+SECTOR_ETF = {'半导体': 'US.SOXX'}                         # 板块名 → 板块 ETF；没有对应板块 ETF 的用 QQQ
 
 
 # ---------------------------------------------------------------- 纯计算（有单元测试）
@@ -52,6 +62,15 @@ def indicators(k):
     k['v20'] = k['volume'].rolling(20).mean()
     k['avwap'] = _avwap(k)
     return k
+
+
+def weekly_ema9(kw):
+    """周线收盘价 EMA9（12A.1：9 周 EMA）"""
+    return kw['close'].ewm(span=9, adjust=False).mean()
+
+
+def ema_up(k, col='e21'):
+    return k[col].iloc[-1] > k[col].iloc[-6]
 
 
 def _avwap(k):
@@ -122,7 +141,7 @@ def is_breakout(k):
     return False
 
 
-def pick_stop(entry, day_low, bar_low, adr):
+def pick_stop(entry, day_low, bar_low, adr, min_stop=MIN_STOP):
     """先当天最低，再触发 K 线最低；返回 (止损价, 拒绝原因)"""
     cap = min(MAX_STOP, 0.5 * adr)
     why = '止损距离超过上限'
@@ -131,18 +150,135 @@ def pick_stop(entry, day_low, bar_low, adr):
             continue
         stop = round(low - 0.01, 2)
         d = (entry - stop) / entry
-        if MIN_STOP <= d <= cap:
+        if min_stop <= d <= cap:
             return stop, None
-        if d < MIN_STOP:
-            why = '止损距离不足 0.5%'
+        if d < min_stop:
+            why = f'止损距离不足 {min_stop:.1%}'
     return None, why
 
 
-def size(equity, cash, risk, entry, stop, cap, open_risk):
+def pick_short_stop(entry, day_high, bar_high, adr, min_stop=MIN_STOP):
+    """做空止损：先当天最高，再触发 K 线最高，加 0.01；返回 (止损价, 拒绝原因)"""
+    cap = min(MAX_STOP, 0.5 * adr)
+    why = '止损距离超过上限'
+    for high in (day_high, bar_high):
+        if not high or high <= 0:
+            continue
+        stop = round(high + 0.01, 2)
+        d = (stop - entry) / entry
+        if min_stop <= d <= cap:
+            return stop, None
+        if d < min_stop:
+            why = f'止损距离不足 {min_stop:.1%}'
+    return None, why
+
+
+def sizing_capital(invested, equity):
+    """10.4：盈利只计入一半（本金+定投为基准；净值低于基准时直接用净值）"""
+    return invested + 0.5 * (equity - invested) if equity > invested else equity
+
+
+def margin_ok(qqq, equity, invested):
+    """10.5：只有 QQQ 多头且账户净值高于基准资金时，允许总敞口超过 100%"""
+    return ALLOW_MARGIN and qqq == 'bull' and equity > invested
+
+
+def exposure_of(positions, px, side=None):
+    return sum(p['qty'] * px.get(c, p['last']) for c, p in positions.items() if side is None or p.get('side', 'long') == side)
+
+
+def size(equity, risk, entry, stop, cap, open_risk, capital=None, max_one=None, room=None, side='long'):
+    """股数 = 向下取整(最多亏损 / 每股止损距离)，再受单只上限、总敞口余量、总风险 2% 限制"""
+    cap_cap = capital if capital else equity
+    max_one = MAX_ONE if max_one is None else max_one
+    rps = (entry - stop) if side == 'long' else (stop - entry)
+    if rps <= 0:
+        return 0
     budget = min(equity * risk * (0.5 if cap and cap < SMALL_CAP else 1), equity * MAX_RISK - open_risk)
     if budget <= 0:
         return 0
-    return max(0, math.floor(min(budget / (entry - stop), equity * MAX_ONE / entry, cash / entry)))
+    by_cap = cap_cap * max_one / entry
+    if room is not None:
+        by_cap = min(by_cap, max(room, 0) / entry)
+    return max(0, math.floor(min(budget / rps, by_cap)))
+
+
+def qqq_support(k):
+    """7A.1：QQQ 的支撑位（最近明显波段低点，或未回补的向上跳空缺口上沿）。返回 (支撑价, 距离比例) 或 (None, None)"""
+    if len(k) < 30:
+        return None, None
+    a = k.iloc[-1]
+    adr = a.adr
+    prev_low = k['low'].iloc[-25:-2].min()
+    levels = [prev_low]
+    for i in range(len(k) - 30, len(k) - 2):
+        if k['low'].iloc[i] > k['high'].iloc[i - 1] and k['low'].iloc[i + 1:].min() > k['high'].iloc[i - 1]:
+            levels.append(k['high'].iloc[i - 1])
+    near = [s for s in levels if abs(a.close - s) / a.close <= adr]
+    if not near:
+        return None, None
+    s = min(near, key=lambda x: abs(a.close - x))
+    return float(s), float((a.close - s) / a.close)
+
+
+def is_rebound_short(k, sector_below50=True):
+    """12：反弹做空日线资格。个股必须在 50 日 EMA 下方（在 50 日上方不做），均线空头排列且 EMA21 向下"""
+    if len(k) < 55 or not sector_below50:
+        return False
+    a = k.iloc[-1]
+    return bool(a.close < a.e50 and a.e9 < a.e21 and a.e21 < k['e21'].iloc[-6] and a.close < a.e21)
+
+
+def sector_state(k):
+    """板块 ETF：是否跌破 50 日 EMA、是否是跌破后的第一次反弹"""
+    if len(k) < 55:
+        return {'below50': False, 'first': False}
+    a = k.iloc[-1]
+    below = a.close < a.e50
+    extra = {'e9': float(a.e9), 'above_e9': bool(a.close > a.e9)}
+    if not below:
+        return {'below50': False, 'first': False, **extra}
+    above = k.index[k['close'] >= k['e50']]
+    broke = len(k) - 1 - above[-1] if len(above) else 99
+    up_days = [k['close'].iloc[i] > k['close'].iloc[i - 1] for i in range(max(1, len(k) - broke), len(k) - 1)]
+    first = broke <= 10 and a.close > k['close'].iloc[-2] and not any(up_days)
+    return {'below50': True, 'first': bool(first), **extra}
+
+
+def spike_qualified(k, kw):
+    """12A.1：收盘价偏离 9 周 EMA 的幅度 ≥ 10 × ADR20"""
+    if len(k) < 30 or len(kw) < 12:
+        return False, 0.0
+    e9w = float(weekly_ema9(kw).iloc[-1])
+    dev = (float(k['close'].iloc[-1]) - e9w) / e9w
+    return bool(dev >= 10 * float(k['adr'].iloc[-1])), float(dev)
+
+
+def second_short_setup(k, lookback=60):
+    """12A.4：第一次见顶后跌 ≥20%，反弹盘中突破前高但收盘回到前高下方。返回 (是否成立, 前高价)"""
+    if len(k) < lookback + 2:
+        return False, None
+    w = k.iloc[-lookback:]
+    a = w.iloc[-1]
+    prior = w.iloc[:-1]
+    peak = float(prior['high'].max())
+    low_after = float(prior['low'].iloc[prior['high'].values.argmax():].min()) if len(prior) else peak
+    if (peak - low_after) / peak < 0.20:
+        return False, None
+    if a['high'] > peak and a['close'] < peak:
+        return True, peak
+    return False, None
+
+
+def intraday_vwap(k):
+    """当天分钟线的成交量加权均价（典型价格）；没有分钟线返回 None"""
+    if k is None or len(k) == 0 or 'volume' not in k:
+        return None
+    tp = (k['high'] + k['low'] + k['close']) / 3
+    v = k['volume'].fillna(0)
+    if v.sum() <= 0:
+        return None
+    return float((tp * v).sum() / v.sum())
 
 
 # ---------------------------------------------------------------- 账本
@@ -151,14 +287,18 @@ def new_state(today):
             'contributions': [{'d': today, 'usd': INIT_USD}], 'last_month_funded': today[:7],
             'positions': {}, 'watch': {}, 'breadth': [], 'trades': [], 'orders': {}, 'attempts': {},
             'loss_streak': 0, 'halt_days': 0, 'halt_today': None, 'low_risk': False, 'dd_mode': False,
-            'day': None, 'last_scan': None, 'eod_done': None, 'fees': 0.0}
+            'day': None, 'last_scan': None, 'eod_done': None, 'fees': 0.0,
+            'watch_short': {}, 'spike_watch': {}, 'second_short': {}, 'sectors': {}}
 
 
 def load():
     if not os.path.exists(STATE_F):
         return None
     with open(STATE_F, encoding='utf-8') as f:
-        return json.load(f)
+        s = json.load(f)
+    for k, v in (('watch_short', {}), ('spike_watch', {}), ('second_short', {}), ('sectors', {})):
+        s.setdefault(k, v)
+    return s
 
 
 def save(s):
@@ -246,6 +386,45 @@ class Broker24(mp.Broker):
             raise RuntimeError(f'选股失败：{d}')
         return d[1], [x.stock_code for x in d[2]]
 
+    def weekly(self, code):
+        """周线（12A 的 9 周 EMA）"""
+        r, d = self.q.subscribe([code], [SubType.K_WEEK], subscribe_push=False)
+        if r != RET_OK:
+            raise RuntimeError(f'订阅周线失败 {code}：{d}')
+        r, k = self.q.get_cur_kline(code, 120, KLType.K_WEEK, AuType.QFQ)
+        if r != RET_OK:
+            raise RuntimeError(f'周线失败 {code}：{k}')
+        return k
+
+    def screen_short(self):
+        """弱势股：市值 >1 亿、成交额 >5000 万、价格在 EMA21 下方，按当日涨幅降序（找反弹到阻力位的）"""
+        def acc(field, lo, days=1, sort=None):
+            f = AccumulateFilter(); f.stock_field = field; f.days = days; f.is_no_filter = False; f.filter_min = lo
+            if sort:
+                f.sort = sort
+            return f
+        cap = SimpleFilter(); cap.stock_field = StockField.MARKET_VAL; cap.filter_min = 1e8; cap.is_no_filter = False
+        ma = CustomIndicatorFilter(); ma.ktype = KLType.K_DAY; ma.stock_field1 = StockField.PRICE
+        ma.stock_field2 = StockField.EMA; ma.stock_field2_para = [21]; ma.relative_position = RelativePosition.LESS; ma.is_no_filter = False
+        fs = [cap, acc(StockField.TURNOVER, 5e7), ma, acc(StockField.CHANGE_RATE, -100, 1, SortDir.DESCEND)]
+        r, d = self.q.get_stock_filter(Market.US, fs, begin=0, num=30)
+        if r != RET_OK:
+            raise RuntimeError(f'弱势股筛选失败：{d}')
+        return [x.stock_code for x in d[2]]
+
+    def positions(self):
+        """带方向：多头为正、空头为负"""
+        r, d = self.t.position_list_query(trd_env=mp.ENV, acc_id=mp.ACC_ID, refresh_cache=True)
+        if r != RET_OK:
+            raise RuntimeError(f'持仓查询失败：{d}')
+        out = {}
+        for _, row in d.iterrows():
+            q = float(row['qty'])
+            if q == 0:
+                continue
+            out[row['code']] = -abs(q) if str(row.get('position_side', '')).upper().startswith('SHORT') else q
+        return out
+
     def common_stocks(self, codes):
         r, d = self.q.get_stock_basicinfo(Market.US, SecurityType.STOCK, codes)
         if r != RET_OK:
@@ -288,16 +467,26 @@ class Engine:
         self.max_new, self.risk, self.env = 0, 0.0, {}
         self.px = {}
         self.block = None
+        self.fb, self.shorts, self.spikes, self.second = {}, {}, {}, {}
+        self.cap, self.margin, self.qqq_bull = None, False, False
+        self.qqq_close, self.qqq_r20 = None, None
 
     # ---- 估值
+    @staticmethod
+    def _dir(p):
+        return -1 if p.get('side', 'long') == 'short' else 1
+
     def equity(self):
-        return self.s['cash'] + sum(p['qty'] * self.px.get(c, p['last']) for c, p in self.s['positions'].items())
+        return self.s['cash'] + sum(self._dir(p) * p['qty'] * self.px.get(c, p['last']) for c, p in self.s['positions'].items())
 
     def nav(self):
         return self.equity() / self.s['units']
 
     def open_risk(self):
-        return sum(p['qty'] * max(p['entry'] - p['stop'], 0) for p in self.s['positions'].values())
+        return sum(p['qty'] * (p['stop'] - p['entry'] if self._dir(p) < 0 else p['entry'] - p['stop']) for p in self.s['positions'].values())
+
+    def long_exposure(self):
+        return sum(p['qty'] * self.px.get(c, p['last']) for c, p in self.s['positions'].items() if self._dir(p) > 0)
 
     def reject(self, code, kind, why, **kw):
         key = (code, kind, why)
@@ -338,10 +527,52 @@ class Engine:
                 del s['watch'][c]
         for c, _ in sorted(s['watch'].items(), key=lambda x: x[1]['days'])[WATCH_MAX:]:
             del s['watch'][c]
+        # 3.4 大盘走弱时不跟跌的股票优先（QQQ 20 日收益为负或收盘在 EMA21 下方；个股 20 日收益高于 QQQ 且仍在 EMA21 上方）
+        qk = self.b.daily('US.QQQ')
+        self.qqq_r20 = float(qk['close'].iloc[-1] / qk['close'].iloc[-21] - 1)
+        weak = self.qqq_r20 < 0 or qk['close'].iloc[-1] < qk['e21'].iloc[-1]
+        for c, w in s['watch'].items():
+            k = self.b.daily(c)
+            w['no_follow'] = bool(weak and float(k['close'].iloc[-1] / k['close'].iloc[-21] - 1) > self.qqq_r20
+                                  and k['close'].iloc[-1] > k['e21'].iloc[-1])
+        # 板块 ETF 状态（12：50 日 EMA、跌破后第一次反弹）
+        s['sectors'] = {etf: sector_state(self.b.daily(etf)) for etf in sorted(set(SECTOR_ETF.values()) | {'US.QQQ'})}
+        # 12A 暴涨后做空观察：涨幅榜前 20 + 高波动 ETF 池，偏离 9 周 EMA ≥ 10 × ADR20
+        if ENABLE_SHORTS and ALLOW_LEVERAGED_ETF:
+            for w in s['spike_watch'].values():
+                w['days'] = w.get('days', 0) + 1
+            for c in list(dict.fromkeys([*codes[:20], *SPIKE_ETFS])):
+                try:
+                    k, kw = self.b.daily(c), self.b.weekly(c)
+                except RuntimeError as ex:
+                    log(f'暴涨观察跳过 {c}：{ex}')
+                    continue
+                ok, dev = spike_qualified(k, kw)
+                if ok:
+                    cur = s['spike_watch'].get(c, {'days': 0})
+                    s['spike_watch'][c] = {'d': d, 'dev': round(dev, 4), 'days': cur['days'] if cur.get('d') == d else 0}
+                elif c in s['spike_watch'] and s['spike_watch'][c].get('d') != d:
+                    del s['spike_watch'][c]
+            for c in list(s['spike_watch']):
+                if s['spike_watch'][c]['days'] > 15:
+                    del s['spike_watch'][c]
+            # 12A.4 第二次做空：跌 ≥20% 后反弹突破前高未站稳
+            for c in list(dict.fromkeys([*s['spike_watch'], *s['second_short']])):
+                ok2, peak = second_short_setup(self.b.daily(c)) if not c.startswith(mp.UNDERLYING) else (False, None)
+                if ok2:
+                    s['second_short'][c] = {'d': d, 'peak': peak}
+            for c in list(s['second_short']):
+                if s['second_short'][c]['d'] < d:
+                    old = s['second_short'][c]
+                    # 信号出现后保留 3 个交易日等触发
+                    old['age'] = old.get('age', 0) + 1
+                    if old['age'] > 3:
+                        del s['second_short'][c]
         s['breadth'] = (s['breadth'] + [{'d': d, 'n': int(n)}])[-40:]
         s['last_scan'] = d
         save(s)
-        log(f"选股 {d}：{n} 只通过，新加 {len(rows)} 只，名单共 {len(s['watch'])} 只")
+        log(f"选股 {d}：{n} 只通过，新加 {len(rows)} 只，名单共 {len(s['watch'])} 只；"
+            f"暴涨观察 {len(s['spike_watch'])} 只，二次做空 {len(s['second_short'])} 只，强于大盘 {sum(1 for w in s['watch'].values() if w.get('no_follow'))} 只")
 
     # ---- 开盘前
     def start_day(self, today):
@@ -358,12 +589,19 @@ class Engine:
                 s['contributions'].append({'d': today, 'usd': MONTHLY_USD})
                 s['last_month_funded'] = today[:7]
             save(s)
-        q, i = (index_state(self.b.daily(x, today)) for x in ('US.QQQ', 'US.IWM'))
+        qk, ik = self.b.daily('US.QQQ', today), self.b.daily('US.IWM', today)
+        q, i = index_state(qk), index_state(ik)
         br = breadth_state([x['n'] for x in s['breadth']])
         self.max_new, self.risk = allowance(q, i, br)
-        self.env = {'QQQ': q, 'IWM': i, 'breadth': br, 'max_new': self.max_new, 'risk': self.risk}
+        self.cap = sizing_capital(s['invested'], self.equity())
+        self.margin = margin_ok(q, self.equity(), s['invested'])
+        self.qqq_bull = q == 'bull'
+        self.qqq_close = float(qk['close'].iloc[-1])
+        self.env = {'QQQ': q, 'IWM': i, 'breadth': br, 'max_new': self.max_new, 'risk': self.risk,
+                    'margin': self.margin, 'sizing_capital': round(self.cap, 2)}
         for c, p in s['positions'].items():
             self.update_daily(p, self.b.daily(c, today))
+        # A/B：回调、突破
         self.cands = {}
         for c, w in s['watch'].items():
             k = self.b.daily(c, today)
@@ -371,24 +609,93 @@ class Engine:
             if pull or brk:
                 a = k.iloc[-1]
                 self.cands[c] = {'pull': pull, 'brk': brk, 'adr': float(a.adr), 'prev_high': float(a.high), 'cap': w['cap'], 'ind': w['ind']}
-        self.b.subscribe_intraday(list(self.cands)[:60])
-        self.cands = dict(list(self.cands.items())[:60])
-        self.b.allowed = frozenset(self.cands) | frozenset(s['positions'])
+        # 7A 假跌破抄底候选：QQQ 已回到支撑（距离 ≤ 2%）
+        self.fb = {}
+        sup, dist = qqq_support(qk)
+        if sup and dist is not None and dist <= 0.02:
+            for c in list(dict.fromkeys([*s['watch'], *ETF_POOL])):
+                if c.startswith(mp.UNDERLYING):
+                    continue
+                k = self.b.daily(c, today)
+                if len(k) < 30:
+                    continue
+                a = k.iloc[-1]
+                w = s['watch'].get(c, {})
+                self.fb[c] = {'prev_low': float(a.low), 'adr': float(a.adr), 'e9': float(a.e9), 'e21': float(a.e21),
+                              'cap': w.get('cap', 0), 'ind': w.get('ind', 'ETF'), 'support': sup}
+        # 12 反弹做空候选（只在 QQQ 空头环境）
+        self.shorts = {}
+        if ENABLE_SHORTS and q == 'bear':
+            try:
+                scodes = [c for c in self.b.screen_short() if not c.startswith(mp.UNDERLYING)][:20]
+                inds = self.b.industries(scodes) if scodes else {}
+            except RuntimeError as ex:
+                log(f'弱势股筛选失败：{ex}')
+                scodes, inds = [], {}
+            for c in scodes:
+                k = self.b.daily(c, today)
+                a = k.iloc[-1]
+                ind = inds.get(c, c)
+                etf = SECTOR_ETF.get(ind, 'US.QQQ')
+                st = s['sectors'].get(etf, {'below50': False, 'first': False})
+                if is_rebound_short(k, st['below50']):
+                    self.shorts[c] = {'adr': float(a.adr), 'e9': float(a.e9), 'e21': float(a.e21), 'ind': ind, 'sector': etf,
+                                      'first': st['first'], 'prev_high': float(a.high), 'prev_close': float(a.close),
+                                      'r20': float(k['close'].iloc[-1] / k['close'].iloc[-21] - 1)}
+        # 12A 暴涨后做空候选：先在扫描时入选观察，等跳空高开当天触发
+        self.spikes = {}
+        if ENABLE_SHORTS and ALLOW_LEVERAGED_ETF:
+            for c in s['spike_watch']:
+                k = self.b.daily(c, today)
+                a = k.iloc[-1]
+                self.spikes[c] = {'prev_close': float(a.close), 'adr': float(a.adr), 'ind': c}
+        # 12A.4 第二次做空候选
+        self.second = {}
+        if ENABLE_SHORTS:
+            for c, w in s['second_short'].items():
+                k = self.b.daily(c, today)
+                a = k.iloc[-1]
+                self.second[c] = {'prev_close': float(a.close), 'adr': float(a.adr), 'ind': c, 'peak': w['peak']}
+        allc = list(dict.fromkeys([*self.cands, *self.fb, *self.shorts, *self.spikes, *self.second]))
+        self.b.subscribe_intraday(allc[:100])
+        allc = allc[:100]
+        codes_ok = set(allc)
+        self.cands = {k: v for k, v in self.cands.items() if k in codes_ok}
+        self.fb = {k: v for k, v in self.fb.items() if k in codes_ok}
+        self.shorts = {k: v for k, v in self.shorts.items() if k in codes_ok}
+        self.spikes = {k: v for k, v in self.spikes.items() if k in codes_ok}
+        self.second = {k: v for k, v in self.second.items() if k in codes_ok}
+        self.b.allowed = frozenset(allc) | frozenset(s['positions'])
         self.reconcile()
         save(s)
-        log(f"{today} 环境 {self.env}；候选 {len(self.cands)} 只：{', '.join(self.cands) or '无'}；停手：{'是' if s['halt_today'] else '否'}")
+        log(f"{today} 环境 {self.env}；候选 {len(self.cands)} 只：{', '.join(self.cands) or '无'}；"
+            f"假跌破 {len(self.fb)}；做空 {len(self.shorts)}；暴涨 {len(self.spikes)}；二次 {len(self.second)}；停手：{'是' if s['halt_today'] else '否'}")
 
     def update_daily(self, p, k):
-        """用已收盘日线更新：是否站上过 EMA9、止损移到成本"""
+        """用已收盘日线更新：站上过 EMA9、止损移到成本、阶段高点、相对强度"""
         a = k.iloc[-1]
-        p.update(e9=float(a.e9), v20=float(a.v20), vmax=float(k['volume'].tail(19).max()))
+        p.update(e9=float(a.e9), e21=float(a.e21), v20=float(a.v20), vmax=float(k['volume'].tail(19).max()), adr=float(a.adr))
+        bar = str(a['time_key'])[:10] if 'time_key' in k.columns else ''
+        if bar and bar > p.get('date', '') and p.get('last_day') != bar:
+            p['last_day'] = bar
+            p['days'] = p.get('days', 0) + 1
         held = k[k['time_key'].str[:10] >= p['date']]
         if (held['close'] > held['e9']).any():
             p['above9'] = True
+        if p.get('side', 'long') != 'long':
+            return
         # 在 EMA9 下方买的回调，买入时 EMA9 就高于买入价；要等站上 EMA9 且收盘有盈利才移，否则次日必被卖出
         if p['above9'] and a.close > a.e9 > p['entry'] and p['stop'] < p['entry']:
             p['stop'] = p['entry']
             log(f"{p['code']} EMA9 已高于买入价，止损移到 {p['entry']:.2f}")
+        if len(held):
+            p['stage_high'] = max(p.get('stage_high') or 0.0, float(held['high'].max()))
+            qe = p.get('qqq_entry') or self.qqq_close
+            if self.qqq_close and qe:
+                p['rs'] = bool(a.close / p['entry'] - 1 > self.qqq_close / qe - 1)
+            rev = held[held['close'] > held['open']]
+            if len(rev):
+                p['rev_low'] = float(rev['low'].iloc[-1])
 
     def reconcile(self):
         # 各策略互不干扰：只看券商持股够不够自己的账；多出来的可能是同一账户里其他策略的
@@ -400,9 +707,9 @@ class Engine:
         return bad
 
     # ---- 订单：先记意图再下单，重启后按备注找回，避免漏记或重复
-    def trade(self, code, side, qty, price, why, wait, abort=None):
+    def trade(self, code, side, qty, price, why, wait, abort=None, act='open'):
         s, tag = self.s, f'H24-{uuid.uuid4().hex[:10]}'
-        s['orders'][tag] = {'code': code, 'side': 'BUY' if side == TrdSide.BUY else 'SELL', 'qty': qty, 'why': why, 'oid': None}
+        s['orders'][tag] = {'code': code, 'side': str(side).split('.')[-1], 'act': act, 'qty': qty, 'why': why, 'oid': None}
         save(s)
         try:
             s['orders'][tag]['oid'] = oid = self.b.place(code, side, qty, price, tag)
@@ -445,34 +752,51 @@ class Engine:
             if oid is None:
                 del self.s['orders'][tag]; continue
             n, avg, fee = self.settle(tag, oid, self.b.order_status(oid))
-            if n and o['side'] == 'BUY':
-                self.book_buy(o['code'], n, avg, fee, o['why'])
+            act = o.get('act') or ('open' if o['side'] in ('BUY', 'SELL_SHORT') else 'close')
+            if n and act == 'open':
+                self.book_open(o['code'], n, avg, fee, o['why'])
             elif n:
-                self.book_sell(o['code'], n, avg, fee, o['why'])
+                self.book_close(o['code'], n, avg, fee, {'reason': o['why'].get('reason', '')})
             log(f"找回中断前的订单 {oid}：成交 {n}")
         save(self.s)
 
-    def book_buy(self, code, n, avg, fee, why):
+    def book_open(self, code, n, avg, fee, why):
         s = self.s
-        s['cash'] -= n * avg + fee; s['fees'] += fee
+        side = why.get('side', 'long')
+        if side == 'short':
+            s['cash'] += n * avg - fee
+        else:
+            s['cash'] -= n * avg + fee
+        s['fees'] += fee
         s['positions'][code] = {'code': code, 'qty': n, 'init_qty': n, 'entry': avg, 'stop': why['stop'], 'init_stop': why['stop'],
-                                'date': s['day'], 'kind': why['kind'], 'ind': why['ind'], 'last': avg, 'pnl': -fee,
-                                'above9': False, 'r3': False, 'ext': False, 'vol': False, 'e9': None, 'v20': None, 'vmax': None}
+                                'side': side, 'date': s['day'], 'kind': why['kind'], 'ind': why['ind'], 'last': avg, 'pnl': -fee,
+                                'above9': False, 'r3': False, 'ext': False, 'vol': False, 'fast': False, 'sector_exit': False,
+                                'e9': None, 'e21': None, 'v20': None, 'vmax': None, 'adr': why.get('adr'), 'days': 0,
+                                'sector': why.get('sector'), 'qqq_entry': self.qqq_close, 't0': self.now().isoformat(timespec='seconds')}
         s['attempts'][code] = s['attempts'].get(code, 0) + 1
-        s['new_today'] = {'d': s['day'], 'n': (s.get('new_today', {}).get('n', 0) if s.get('new_today', {}).get('d') == s['day'] else 0) + 1}
+        key = 'new_short_today' if side == 'short' else 'new_today'
+        prev = s.get(key, {})
+        s[key] = {'d': s['day'], 'n': (prev.get('n', 0) if prev.get('d') == s['day'] else 0) + 1}
         self.px[code] = avg
         save(s)
 
-    def book_sell(self, code, n, avg, fee, why):
+    def book_close(self, code, n, avg, fee, why):
         s, p = self.s, self.s['positions'][code]
-        s['cash'] += n * avg - fee; s['fees'] += fee
-        p['qty'] -= n; p['pnl'] += n * (avg - p['entry']) - fee
+        side = p.get('side', 'long')
+        if side == 'short':
+            s['cash'] -= n * avg + fee
+            p['pnl'] += n * (p['entry'] - avg) - fee
+        else:
+            s['cash'] += n * avg - fee
+            p['pnl'] += n * (avg - p['entry']) - fee
+        s['fees'] += fee
+        p['qty'] -= n
         if why.get('flag'):
             p[why['flag']] = True
         if p['qty'] <= 0:
-            risk = p['init_qty'] * (p['entry'] - p['init_stop'])
-            t = {'code': code, 'kind': p['kind'], 'in': p['date'], 'out': s['day'], 'entry': p['entry'], 'exit': avg, 'qty': p['init_qty'],
-                 'pnl': round(p['pnl'], 2), 'R': round(p['pnl'] / risk, 2) if risk > 0 else None, 'reason': why['reason']}
+            risk = p['init_qty'] * ((p['init_stop'] - p['entry']) if side == 'short' else (p['entry'] - p['init_stop']))
+            t = {'code': code, 'kind': p['kind'], 'side': side, 'in': p['date'], 'out': s['day'], 'entry': p['entry'], 'exit': avg,
+                 'qty': p['init_qty'], 'pnl': round(p['pnl'], 2), 'R': round(p['pnl'] / risk, 2) if risk > 0 else None, 'reason': why['reason']}
             s['trades'].append(t)
             del s['positions'][code]
             self.after_close(t)
@@ -495,7 +819,7 @@ class Engine:
             self.resolve_orders()
             self.block = None
             self.reconcile()
-        codes = list(dict.fromkeys([*s['positions'], *self.cands]))
+        codes = list(dict.fromkeys([*s['positions'], *self.cands, *self.fb, *self.shorts, *self.spikes, *self.second]))
         if not codes:
             return
         snap = self.b.snapshot(codes)
@@ -509,28 +833,67 @@ class Engine:
             for c in list(self.cands):
                 if c in live:
                     self.try_entry(c, live[c])
+            for c in list(self.fb):
+                if c in live:
+                    self.try_fb(c, live[c])
+            if ENABLE_SHORTS:
+                for c in list(self.shorts):
+                    if c in live:
+                        self.try_short(c, live[c])
+                for c in list(self.spikes):
+                    if c in live:
+                        self.try_spike(c, live[c], '暴涨后做空')
+                for c in list(self.second):
+                    if c in live:
+                        self.try_spike(c, live[c], '第二次做空')
 
     def sell(self, code, qty, reason, flag=None):
         p = self.s['positions'][code]
         qty = min(int(qty), p['qty'])
         if qty <= 0:
             return
-        n, avg, fee = self.trade(code, TrdSide.SELL, qty, None, {'reason': reason, 'flag': flag}, 15)
+        short = p.get('side') == 'short'
+        n, avg, fee = self.trade(code, TrdSide.BUY if short else TrdSide.SELL, qty, None, {'reason': reason}, 15, act='close')
         if not n:
-            log(f'{code} {reason} 卖单未成交，下一轮重试')
+            log(f'{code} {reason} 平仓单未成交，下一轮重试')
             return
         entry = p['entry']
-        self.book_sell(code, n, avg, fee, {'reason': reason, 'flag': flag})
-        log(f'卖出 {code} {n} 股 @ {avg}（{reason}）')
-        self.notify(f'假设24 卖出 {code[3:]}：{reason}', [f'{n} 股 @ ${avg:.2f}，买入价 ${entry:.2f}'] + self.summary())
+        self.book_close(code, n, avg, fee, {'reason': reason, 'flag': flag})
+        log(f"{'平空' if short else '卖出'} {code} {n} 股 @ {avg}（{reason}）")
+        self.notify(f"假设24 {'平空' if short else '卖出'} {code[3:]}：{reason}", [f'{n} 股 @ ${avg:.2f}，开仓价 ${entry:.2f}'] + self.summary())
+
+    def sector_break(self, p):
+        st = self.s.get('sectors', {}).get(p.get('sector')) or {}
+        return st.get('above_e9') is False
 
     def manage(self, c, x, close):
         p, px = self.s['positions'][c], float(x['last_price'])
         self.px[c] = p['last'] = px
+        late = self.now() >= close - timedelta(minutes=10)
+        part = max(1, math.floor(p['init_qty'] * 0.15))
+        if p.get('side') == 'short':
+            risk = p['init_stop'] - p['entry']
+            if px >= p['stop']:
+                return self.sell(c, p['qty'], '止损' if p['stop'] > p['entry'] else '保本止损')
+            if p['kind'] in ('暴涨后做空', '第二次做空'):
+                if not p['fast'] and (px <= p['entry'] * 0.95 or px <= p['entry'] - 3 * risk):
+                    self.sell(c, part, '快速下跌减仓', 'fast')
+                if c in self.s['positions'] and p['days'] >= 3:
+                    return self.sell(c, p['qty'], '持有 3 日到期')
+            if c in self.s['positions'] and not p['r3'] and px <= p['entry'] - 3 * risk:
+                self.sell(c, part, '3R 减仓', 'r3')
+            if c in self.s['positions'] and late and p['e9']:
+                if not p['sector_exit'] and self.sector_break(p):
+                    self.sell(c, max(1, math.floor(p['qty'] * 0.5)), '板块跌破 EMA9 减半', 'sector_exit')
+                if c in self.s['positions'] and px > p['e9']:
+                    self.sell(c, p['qty'], '收盘站上 EMA9')
+            return
         if px <= p['stop']:
             return self.sell(c, p['qty'], '止损' if p['stop'] < p['entry'] else '保本止损')
-        part = max(1, math.floor(p['init_qty'] * 0.15))
-        late = self.now() >= close - timedelta(minutes=10)
+        if p['kind'] == '假跌破抄底':                                   # 7A.3：接近均线就止盈，不跟随 EMA9
+            if p['e9'] and any(px >= e * (1 - 0.3 * p['adr']) for e in (p['e9'], p['e21'] or p['e9'])):
+                return self.sell(c, p['qty'], '到达均线止盈')
+            return
         if late and p['e9']:
             e9 = p['e9'] + 0.2 * (px - p['e9'])
             vol = float(x['volume'] or 0)
@@ -541,7 +904,39 @@ class Engine:
         if c in self.s['positions'] and not p['r3'] and px >= p['entry'] + 3 * (p['entry'] - p['init_stop']):
             self.sell(c, part, '3R 减仓', 'r3')
         if c in self.s['positions'] and late and p['e9'] and p['above9'] and px < p['e9'] + 0.2 * (px - p['e9']):
+            if p.get('rs') and p.get('e21') and px > p['e21']:          # 11.4 相对强度仍在：不卖，只上移止损
+                ns = round(p['rev_low'] - 0.01, 2) if p.get('rev_low') else None
+                if ns and p['stop'] < ns < px:
+                    p['stop'] = ns
+                    log(f"{c} 回撤但强于 QQQ，止损上移到 {ns:.2f}")
+                return
             self.sell(c, p['qty'], '收盘跌破 EMA9')
+
+    def _long_count(self):
+        n = self.s.get('new_today', {})
+        return n.get('n', 0) if n.get('d') == self.s['day'] else 0
+
+    def _short_count(self):
+        n = self.s.get('new_short_today', {})
+        return n.get('n', 0) if n.get('d') == self.s['day'] else 0
+
+    def _max_one(self):
+        return MAX_ONE if self.margin else MAX_ONE_NOMARGIN
+
+    def _room(self, side):
+        if side != 'long':
+            return None
+        return (MAX_LONG_EXP if self.margin else MAX_LONG_EXP_NOMARGIN) * self.cap - self.long_exposure()
+
+    def _size(self, c, risk, entry, stop, cap, side='long'):
+        return size(self.equity(), risk, entry, stop, cap, self.open_risk(), capital=self.cap,
+                    max_one=self._max_one(), room=self._room(side), side=side)
+
+    def _common_block(self, c):
+        s = self.s
+        return (self.block or ('停手中' if s['halt_today'] else None)
+                or ('持仓已满 4 只' if len(s['positions']) >= MAX_POS else None)
+                or ('当天已交易 2 次' if s['attempts'].get(c, 0) >= 2 else None))
 
     def try_entry(self, c, x):
         s, cd, now = self.s, self.cands[c], self.now()
@@ -576,13 +971,10 @@ class Engine:
         if not self.seen.pop(key, False):
             return
         info = {'trigger': trig, 'price': px, 'adr': round(cd['adr'], 4)}
-        new = s.get('new_today', {})
-        n_new = new.get('n', 0) if new.get('d') == s['day'] else 0
         risk = RISK_LOW if self.reduced() else self.risk
-        why = (self.block or ('停手中' if s['halt_today'] else None) or ('市场环境不合格' if not self.max_new else None)
-               or ('当天新开仓已满' if n_new >= self.max_new else None) or ('持仓已满 4 只' if len(s['positions']) >= MAX_POS else None)
-               or ('当天已买过 2 次' if s['attempts'].get(c, 0) >= 2 else None)
-               or ('同行业已有持仓' if any(p['ind'] == cd['ind'] for p in s['positions'].values()) else None))
+        why = (self._common_block(c) or ('市场环境不合格' if not self.max_new else None)
+               or ('当天新开仓已满' if self._long_count() >= self.max_new else None)
+               or ('同行业已有持仓' if any(p.get('side', 'long') == 'long' and p['ind'] == cd['ind'] for p in s['positions'].values()) else None))
         ask = float(x['ask_price'] or 0)
         limit = round(trig * (1 + CHASE), 2)
         if not why and (ask <= 0 or ask > limit):
@@ -592,16 +984,162 @@ class Engine:
         stop, why = pick_stop(ask, float(x['low_price']), bar_low, cd['adr'])
         if why:
             return self.reject(c, kind, why, **info)
-        qty = size(self.equity(), s['cash'], risk, limit, stop, cd['cap'], self.open_risk())
+        qty = self._size(c, risk, limit, stop, cd['cap'])
         if qty < 1:
-            return self.reject(c, kind, '股数不足 1 股或总风险已满', stop=stop, **info)
-        why = {'kind': kind, 'stop': stop, 'ind': cd['ind']}
+            return self.reject(c, kind, '股数不足 1 股或敞口/总风险已满', stop=stop, **info)
+        why = {'kind': kind, 'stop': stop, 'ind': cd['ind'], 'adr': cd['adr'], 'side': 'long'}
         n, avg, fee = self.trade(c, TrdSide.BUY, qty, limit, why, 20)
-        append(SIGNALS_F, {'code': c, 'kind': kind, 'result': '成交' if n else '未成交', 'stop': stop, 'risk': risk, 'qty': qty, 'filled': n, 'avg': avg, **info})
+        append(SIGNALS_F, {'code': c, 'kind': kind, 'result': '成交' if n else '未成交', 'stop': stop, 'risk': risk, 'qty': qty,
+                           'filled': n, 'avg': avg, 'side': 'long', 'env': self.env.get('QQQ'), 'cap': round(self.cap, 2), **info})
         if n:
-            self.book_buy(c, n, avg, fee, why)
+            self.book_open(c, n, avg, fee, why)
             log(f'买入 {c} {n} 股 @ {avg}（{kind}，止损 {stop}）')
             self.notify(f'假设24 买入 {c[3:]}：{kind}', [f'{n} 股 @ ${avg:.2f}，止损 ${stop:.2f}（{(avg - stop) / avg:.2%}），风险 {risk:.2%}'] + self.summary())
+
+    def try_fb(self, c, x):
+        """7A 假跌破抄底：跌破前一日低点后 5 分钟内收回，在被跌破的低点附近买入"""
+        s, fx, now = self.s, self.fb[c], self.now()
+        if c in s['positions']:
+            return
+        px = float(x['last_price'])
+        level = fx['prev_low']
+        if 'broken' not in fx:
+            if px < level:
+                fx.update(broken=True, break_low=min(px, float(x['low_price'] or px)), t=now)
+            return
+        fx['break_low'] = min(fx['break_low'], float(x['low_price'] or px), px)
+        if now - fx['t'] > timedelta(minutes=5):
+            fx.pop('broken', None)
+            return
+        if px <= level:
+            return
+        info = {'trigger': level, 'price': px, 'adr': round(fx['adr'], 4), 'break_low': round(fx['break_low'], 2)}
+        blocked_env = self.max_new == 0
+        risk = (RISK_LOW if self.reduced() else RISK_FULL) if blocked_env else (RISK_LOW if self.reduced() else self.risk)
+        cap_new = 1 if blocked_env else self.max_new
+        why = (self._common_block(c) or ('当天新开仓已满' if self._long_count() >= cap_new else None)
+               or ('同行业已有持仓' if any(p.get('side', 'long') == 'long' and p['ind'] == fx['ind'] for p in s['positions'].values()) else None))
+        ask = float(x['ask_price'] or 0)
+        limit = round(level * (1 + CHASE), 2)
+        if not why and (ask <= 0 or ask > limit):
+            why = '价格已高出触发价 0.3%'
+        stop = round(fx['break_low'] - 0.01, 2)
+        d = (ask - stop) / ask if ask else 0
+        if not why and not (MIN_STOP <= d <= min(MAX_STOP, 0.5 * fx['adr'])):
+            why = '止损距离超过上限' if d > min(MAX_STOP, 0.5 * fx['adr']) else f'止损距离不足 {MIN_STOP:.1%}'
+        if why:
+            return self.reject(c, '假跌破抄底', why, **info)
+        qty = self._size(c, risk, limit, stop, fx['cap'])
+        if qty < 1:
+            return self.reject(c, '假跌破抄底', '股数不足 1 股或敞口/总风险已满', stop=stop, **info)
+        why = {'kind': '假跌破抄底', 'stop': stop, 'ind': fx['ind'], 'adr': fx['adr'], 'side': 'long'}
+        n, avg, fee = self.trade(c, TrdSide.BUY, qty, limit, why, 20)
+        append(SIGNALS_F, {'code': c, 'kind': '假跌破抄底', 'result': '成交' if n else '未成交', 'stop': stop, 'risk': risk, 'qty': qty,
+                           'filled': n, 'avg': avg, 'side': 'long', 'env': self.env.get('QQQ'), 'support': fx['support'], **info})
+        if n:
+            self.book_open(c, n, avg, fee, why)
+            log(f'买入 {c} {n} 股 @ {avg}（假跌破抄底，止损 {stop}）')
+            self.notify(f'假设24 买入 {c[3:]}：假跌破抄底', [f'{n} 股 @ ${avg:.2f}，止损 ${stop:.2f}（{(avg - stop) / avg:.2%}），风险 {risk:.2%}'] + self.summary())
+
+    def prev_bar_low(self, c, now):
+        k = self.b.bars(c, 5)
+        stamp, today = now.strftime('%Y-%m-%d %H:%M:%S'), now.strftime('%Y-%m-%d')
+        done = k[(k['time_key'].str[:10] == today) & (k['time_key'] <= stamp)]
+        if not len(done):
+            return None, None
+        low = float(done['low'].iloc[-1])
+        return round(low - 0.01, 2), str(done['time_key'].iloc[-1])
+
+    def _open_short(self, c, x, kind, cd, stop, risk, info, sector=None):
+        s = self.s
+        bid = float(x['bid_price'] or 0)
+        trig = info['trigger']
+        limit = round(trig * (1 - CHASE), 2)
+        why = (self.block or ('停手中' if s['halt_today'] else None) or ('持仓已满 4 只' if len(s['positions']) >= MAX_POS else None)
+               or ('当天已交易 2 次' if s['attempts'].get(c, 0) >= 2 else None)
+               or ('当天做空已满 2 笔' if self._short_count() >= 2 else None)
+               or ('价格已低于触发价 0.3%' if bid <= 0 or bid < limit else None))
+        if why:
+            return self.reject(c, kind, why, **info)
+        qty = self._size(c, risk, limit, stop, None, side='short')
+        if qty < 1:
+            return self.reject(c, kind, '股数不足 1 股或总风险已满', stop=stop, **info)
+        why = {'kind': kind, 'stop': stop, 'ind': cd['ind'], 'adr': cd['adr'], 'side': 'short', 'sector': sector}
+        try:
+            n, avg, fee = self.trade(c, TrdSide.SELL, qty, limit, why, 20)   # 空仓 SELL 在模拟盘自动转为卖空
+        except RuntimeError as ex:                       # 模拟盘若不支持融券卖空：记录并放弃该候选，不反复试
+            self.reject(c, kind, f'券商拒绝做空：{str(ex)[:80]}', **info)
+            for m in (self.shorts, self.spikes, self.second):
+                m.pop(c, None)
+            return
+        append(SIGNALS_F, {'code': c, 'kind': kind, 'result': '成交' if n else '未成交', 'stop': stop, 'risk': risk, 'qty': qty,
+                           'filled': n, 'avg': avg, 'side': 'short', 'env': self.env.get('QQQ'), 'sector': sector, **info})
+        if n:
+            self.book_open(c, n, avg, fee, why)
+            log(f'做空 {c} {n} 股 @ {avg}（{kind}，止损 {stop}）')
+            self.notify(f'假设24 做空 {c[3:]}：{kind}', [f'{n} 股 @ ${avg:.2f}，止损 ${stop:.2f}（{(stop - avg) / avg:.2%}），风险 {risk:.2%}'] + self.summary())
+
+    def try_short(self, c, x):
+        """12 反弹做空：反弹到下行 EMA9/21 附近后，5 分钟 K 线跌破前一根低点才做空"""
+        s, cd, now = self.s, self.shorts[c], self.now()
+        if c in s['positions']:
+            return
+        px = float(x['last_price'])
+        high = float(x['high_price'] or px)
+        if high < min(cd['e9'], cd['e21']) * 0.99:       # 当天还没反弹到下行均线附近
+            return
+        trig, bar = self.prev_bar_low(c, now)
+        if not trig:
+            return
+        key = (c, '反弹做空', bar)
+        if px > trig:
+            self.seen[key] = True
+            return
+        if not self.seen.pop(key, False):
+            return
+        info = {'trigger': trig, 'price': px, 'adr': round(cd['adr'], 4), 'sector': cd['sector'], 'first_rebound': cd['first']}
+        bid = float(x['bid_price'] or 0)
+        stop, why = pick_short_stop(bid or px, high, float(x['high_price'] or high), cd['adr'])
+        if why:
+            return self.reject(c, '反弹做空', why, **info)
+        risk = RISK_LOW if self.reduced() else RISK_FULL
+        self._open_short(c, x, '反弹做空', cd, stop, risk, info, cd['sector'])
+
+    def try_spike(self, c, x, kind):
+        """12A 暴涨后做空 / 第二次做空：跳空高开 → 跌破当天 VWAP → 反弹不破日高 → 5 分钟跌破前低"""
+        s, cd, now = self.s, (self.spikes if kind == '暴涨后做空' else self.second)[c], self.now()
+        if c in s['positions']:
+            return
+        px = float(x['last_price'])
+        op = float(x['open_price'] or 0)
+        if not op or op <= cd['prev_close']:              # 必须跳空高开
+            return
+        k = self.b.bars(c, 1)
+        today = now.strftime('%Y-%m-%d')
+        vwap = intraday_vwap(k[k['time_key'].str[:10] == today])
+        if not vwap:
+            return
+        if px < vwap:
+            cd['below_vwap'] = True
+        if not cd.get('below_vwap'):
+            return
+        trig, bar = self.prev_bar_low(c, now)
+        if not trig:
+            return
+        key = (c, kind, bar)
+        if px > trig:
+            self.seen[key] = True
+            return
+        if not self.seen.pop(key, False):
+            return
+        high = float(x['high_price'] or px)
+        info = {'trigger': trig, 'price': px, 'adr': round(cd['adr'], 4), 'vwap': round(vwap, 2), 'open': op}
+        bid = float(x['bid_price'] or 0)
+        stop, why = pick_short_stop(bid or px, high, high, cd['adr'], min_stop=SPIKE_MIN_STOP)
+        if why:
+            return self.reject(c, kind, why, **info)
+        risk = (RISK_LOW if self.reduced() else 0.01) if kind == '暴涨后做空' else (RISK_LOW if self.reduced() else RISK_FULL)
+        self._open_short(c, x, kind, cd, stop, risk, info, None)
 
     def reduced(self):
         t = self.s['trades']

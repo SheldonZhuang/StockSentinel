@@ -113,7 +113,7 @@ def build(b, h24, e):
             '假设21': {'TQQQ': s['H21']['shares'], 'option': o(s['H21']['option']), 'cash': s['H21']['cash_stock'] + s['H21']['cash_opt']},
             '假设22': {'TQQQ': s['H22']['shares'], 'target_leverage': s['H22'].get('target'), 'cash': s['H22']['cash']},
             '假设23': {k: s.get('H23', {}).get(k) for k in ('code', 'qty', 'avg', 'target')},
-            '假设24': {'cash': round(h24['cash'], 2), 'holdings': [{k: p[k] for k in ('code', 'qty', 'entry', 'stop', 'last', 'date', 'kind')} for p in h24['positions'].values()]},
+            '假设24': {'cash': round(h24['cash'], 2), 'holdings': [{k: p[k] for k in ('code', 'qty', 'entry', 'stop', 'last', 'date', 'kind', 'side')} for p in h24['positions'].values()]},
             **x_pos,
         },
         'h24': {'environment': e.env, 'halted': bool(h24['halt_today']), 'halt_days_left': h24['halt_days'],
